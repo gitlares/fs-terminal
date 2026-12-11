@@ -165,9 +165,12 @@ tools or the CLI:
 | `terminals_list` | `fsterm list` | Terminals with their project, agent, state and folder |
 | `terminal_send` | `fsterm send --pane ID TEXT` | Types a message there and presses Enter |
 | `terminal_wait` | `fsterm wait ID` | Waits until that agent is done or needs you, and returns its reply |
+| `terminal_read` | `fsterm read ID` | What that terminal shows (its recent output), to check what it did |
 
 What an agent sends runs in the other terminal as if you typed it, so keep it off unless you
-want agents to coordinate. Listing and waiting work either way.
+want agents to coordinate. Listing and waiting work either way; sending to and reading another
+terminal need the switch. Messages go straight into the other agent's terminal as a prompt (no
+queue to poll), so it answers at once and `terminal_wait` brings its reply back.
 
 ### Updates
 

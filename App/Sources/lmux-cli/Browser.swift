@@ -148,6 +148,12 @@ let mcpTools: [[String: Any]] = [
                   "text": ["type": "string"],
                   "enter": ["type": "boolean", "description": "Press Enter after the text (default true)."]],
                  required: ["pane", "text"]),
+    terminalTool("terminal_read", "Read what another terminal shows: its recent output as text (an agent's conversation, a "
+                 + "command's results). Use it to check what another agent did; for file changes, run git diff in its folder. "
+                 + "Needs Settings → Agents can talk to each other.",
+                 ["pane": ["type": "string"],
+                  "lines": ["type": "integer", "description": "How many of the last lines (default 200, at most 3000)."]],
+                 required: ["pane"]),
     terminalTool("terminal_wait", "Wait until a terminal's agent finishes its turn or needs the user, and return its state and "
                  + "its last reply.",
                  ["pane": ["type": "string"],
@@ -190,6 +196,12 @@ private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: A
         let enter = args["enter"] as? Bool ?? true
         let r = browserRequest(["cmd": "send", "pane": pane, "text": enter ? t + "\n" : t], timeout: 10)
         return r["ok"] as? Bool == true ? text("sent to \(pane)") : text(r["error"] as? String ?? "failed", error: true)
+    case "terminal_read":
+        guard let pane = args["pane"] as? String else { return text("pane is required", error: true) }
+        let r = browserRequest(["cmd": "read_pane", "pane": pane, "rows": args["lines"] as? Int ?? 200], timeout: 10)
+        guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
+        let head = "\(clean(r["agent"]).isEmpty ? "shell" : clean(r["agent"])) | \(clean(r["state"])) | \(clean(r["cwd"]))"
+        return text(head + "\n\n" + clean(r["text"], keepNewlines: true))
     default:  // terminal_wait
         guard let pane = args["pane"] as? String else { return text("pane is required", error: true) }
         let until = args["until"] as? String ?? "settled"

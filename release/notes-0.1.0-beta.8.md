@@ -1,0 +1,2 @@
+- **Agents can check each other's work:** `terminal_read` (MCP) and `fsterm read ID` return what another terminal shows, so an agent can review what another one did. Like sending, reading another terminal needs Settings → Agents can talk to each other.
+- Together with `terminals_list`, `terminal_send` and `terminal_wait` (beta.7): ask an agent in another terminal to do something, wait for its answer, and read what it did.

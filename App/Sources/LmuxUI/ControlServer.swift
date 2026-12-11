@@ -368,6 +368,24 @@ extension LmuxController {
             case .paneBusy:
                 return ["ok": false, "error": "that pane is busy rewinding Claude Code; try again in a moment"]
             }
+        case "read_pane":
+            // FS Terminal: what another terminal shows (its scrollback as text), for an agent to see
+            // what another one did. Only from inside FS Terminal, and for another terminal only with
+            // Settings → Agents can talk to each other.
+            guard let id = req["pane"] as? String, let p = pane(id: id) else {
+                return ["ok": false, "error": "no such pane: \(req["pane"] as? String ?? "")"]
+            }
+            guard let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int) else {
+                return ["ok": false, "error": "reading a terminal only works from inside FS Terminal"]
+            }
+            if caller !== p, !allowCrossPaneSend {
+                return ["ok": false, "error": "agents can't read other terminals: the user can turn on "
+                        + "Settings → Agents can talk to each other"]
+            }
+            let rows = min(max(req["rows"] as? Int ?? 200, 10), 3000)
+            var text = p.surface.screenText(rows: rows)
+            while text.hasSuffix("\n") || text.hasSuffix(" ") { text.removeLast() }
+            return ["ok": true, "text": text, "state": p.display.stateName, "agent": p.agentName ?? "", "cwd": p.cwd ?? ""]
         case "notify":
             guard let text = req["text"] as? String else { return ["ok": false, "error": "notify needs text"] }
             // The calling pane is the one its token names; LMUX_PANE_ID alone is only a hint.

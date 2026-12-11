@@ -23,9 +23,10 @@ func usage() -> Never {
            fsterm send [--pane ID] TEXT
            fsterm notify [--title TITLE] TEXT
            fsterm list [--json]
+           fsterm read [--pane] ID [--lines N]   (what another terminal shows)
            fsterm wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
            fsterm browser …          (built-in browser for agents; `fsterm browser` for help)
-           fsterm mcp                (MCP server on stdio: the browser_* tools)
+           fsterm mcp                (MCP server on stdio: browser_* and terminal_* tools)
 
     """.utf8))
     exit(2)
@@ -261,6 +262,10 @@ case "notify":
     if let p = env["LMUX_PANE_ID"], !p.isEmpty { req["pane"] = p }
 case "list":
     req = ["cmd": "list"]
+case "read":
+    let (o, rest) = parse(args.dropFirst(), options: ["--pane", "--lines"])
+    guard let pane = o["--pane"] ?? rest.first else { fail("read needs --pane ID (fsterm list shows them)") }
+    req = ["cmd": "read_pane", "pane": pane, "rows": Int(o["--lines"] ?? "") ?? 200]
 case "wait":
     wait(args.dropFirst())
 case "browser":
@@ -296,6 +301,7 @@ if cmd == "list" {
         }
     }
 }
+if cmd == "read" { print(clean(r["text"], keepNewlines: true)) }
 if cmd == "new-workspace" || cmd == "new-tab" {
     print("workspace \(r["workspace"] as? String ?? "") pane \(r["pane"] as? String ?? "")")
 }
