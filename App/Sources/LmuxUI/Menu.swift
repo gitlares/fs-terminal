@@ -21,12 +21,21 @@ import LmuxTerminal
 // Secure Keyboard Entry (app menu; also Ghostty's `toggle_secure_input`).
 
 extension LmuxController {
+    /// FS Terminal: Sparkle's "Check for Updates…" (set by the app when an updater runs).
+    public static var updateCheck: (AnyObject, Selector)?
+
     public func buildMainMenu() {
         let main = NSMenu()
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "About FS Terminal", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        // FS Terminal: part of the menu itself, so a rebuild (theme, shortcuts) keeps it.
+        if let (target, action) = Self.updateCheck {
+            let item = NSMenuItem(title: "Check for Updates…", action: action, keyEquivalent: "")
+            item.target = target
+            appMenu.addItem(item)
+        }
         appMenu.addItem(.separator())
         add(appMenu, "Settings…", #selector(openSettings), ghostty: "open_config", fallback: (",", .command))
         add(appMenu, "Import from cmux…", #selector(menuImportFromCmux(_:)))

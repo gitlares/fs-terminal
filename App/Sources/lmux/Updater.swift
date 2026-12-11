@@ -1,4 +1,5 @@
 import AppKit
+import LmuxUI
 import Sparkle
 
 /// FS Terminal: updates through Sparkle (EdDSA-signed appcast). Started only in a bundle that
@@ -17,16 +18,11 @@ final class Updater {
 
     func startIfConfigured() {
         guard controller == nil, isConfigured else { return }
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
-        addMenuItem()
+        let c = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        controller = c
+        // "Check for Updates…" under About: built into the menu, so every rebuild keeps it.
+        LmuxController.updateCheck = (c, #selector(SPUStandardUpdaterController.checkForUpdates(_:)))
+        app?.buildMainMenu()
     }
-
-    /// "Check for Updates…" right under About in the app menu.
-    private func addMenuItem() {
-        guard let appMenu = NSApp.mainMenu?.items.first?.submenu, let controller else { return }
-        let item = NSMenuItem(title: "Check for Updates…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
-                              keyEquivalent: "")
-        item.target = controller
-        appMenu.insertItem(item, at: min(1, appMenu.numberOfItems))
-    }
+    weak var app: LmuxController?
 }

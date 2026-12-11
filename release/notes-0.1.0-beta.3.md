@@ -1,0 +1,2 @@
+- **Fix:** "Check for Updates…" is back in the FS Terminal menu (a menu rebuild dropped it). From this version on, updates install from there.
+- The repository no longer carries lmux's website and translated READMEs; the product site is https://gitlares.github.io/fs-terminal/ (served from `docs/`).

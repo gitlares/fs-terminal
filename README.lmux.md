@@ -1,3 +1,7 @@
+> **This is the original README of [lmux](https://github.com/sooftware/lmux) by Soohwan Kim, kept for
+> credit and reference.** FS Terminal is a fork of it; see [README.md](https://github.com/sooftware/lmux/blob/main/README.md). Links to lmux's
+> translations and docs site point to the original project.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
@@ -77,7 +81,7 @@ Terminal apps these days ship with a browser, SSH workspaces, even PR badges. Wi
 - **Korean input that just works.**<br>
   I'm a Korean developer, so this one's personal. No dropped or mangled syllables while you type, and Hangul takes up exactly two cells. Japanese and Chinese (Pinyin, Zhuyin) [got the same treatment](https://lmux.dev/docs/korean-input/#chinese-and-japanese-input): the caret shows inside the text you're composing, arrow keys stay with the IME, and `⌃C` is still Ctrl+C. [한국어로 보기 →](https://lmux.dev/docs/ko/)
 
-It also has tabs in every pane, session titles from Claude Code, 26 themes and copy-as-markdown. See **[all features](docs/features.md)** for the rest.
+It also has tabs in every pane, session titles from Claude Code, 26 themes and copy-as-markdown. See **[all features](https://github.com/sooftware/lmux/blob/main/docs/features.md)** for the rest.
 
 ## Installation
 
@@ -132,7 +136,7 @@ Docs: [lmux.dev/docs](https://lmux.dev/docs/)
 | toggle the sidebar                            | `⌃⌘S`                                            |
 | theme, font and the rest                      | `⌘,`                                             |
 
-Short GIFs of the agent ring, History, taking a turn back and Korean input are in [the tour](docs/tour.md).
+Short GIFs of the agent ring, History, taking a turn back and Korean input are in [the tour](https://github.com/sooftware/lmux/blob/main/docs/tour.md).
 
 ## lmux vs cmux
 
@@ -190,10 +194,10 @@ Anything from typo fixes to whole modules is welcome, as long as it fits the rul
 > Yes. The Codex CLI gets status, notifications, resume on restart, its own session titles, History and copy as markdown. Edit, remove and undo send are Claude Code only. Codex asks once to trust lmux's hooks ("Trust all and continue"); until you do, it runs without them.
 
 **Other agents? Linux?**
-> Any CLI runs in it. Resume, History and the hover actions are built for Claude Code and Codex, the two I live in, but any agent gets status and notifications by reporting its state the way Codex does, with one escape sequence (OSC 7501): `printf '\e]7501;state=blocked:app=my-agent\e\\'`, printed by `my-agent` itself ([how](docs/agents.md#any-agent-osc-7501)). Linux and Windows, no. lmux is native AppKit on libghostty, and a port would be a different app.
+> Any CLI runs in it. Resume, History and the hover actions are built for Claude Code and Codex, the two I live in, but any agent gets status and notifications by reporting its state the way Codex does, with one escape sequence (OSC 7501): `printf '\e]7501;state=blocked:app=my-agent\e\\'`, printed by `my-agent` itself ([how](https://github.com/sooftware/lmux/blob/main/docs/agents.md#any-agent-osc-7501)). Linux and Windows, no. lmux is native AppKit on libghostty, and a port would be a different app.
 
 **Does it phone home?**
-> No. lmux makes no network calls at all. No telemetry, no crash reports, not even an update check (Homebrew does that). Everything it writes to disk, and how to remove it, is listed in [one paragraph on the features page](docs/features.md#what-does-lmux-write-to-disk-and-how-do-i-remove-it).
+> No. lmux makes no network calls at all. No telemetry, no crash reports, not even an update check (Homebrew does that). Everything it writes to disk, and how to remove it, is listed in [one paragraph on the features page](https://github.com/sooftware/lmux/blob/main/docs/features.md#what-does-lmux-write-to-disk-and-how-do-i-remove-it).
 
 More questions: [FAQ](https://lmux.dev/docs/faq/)
 

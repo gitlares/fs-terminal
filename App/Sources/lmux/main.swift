@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
         openPendingDirectories()
         if !headless {
+            Updater.shared.app = controller
             Updater.shared.startIfConfigured()
             NSApp.activate(ignoringOtherApps: true)
             // Coming from cmux: offer to bring the setup over first, then the hooks.
