@@ -31,6 +31,8 @@ let package = Package(
     dependencies: [
         // Agent-awareness libraries (hooks socket, state machine, installer).
         .package(path: "../Core"),
+        // FS Terminal: in-app updates (signed appcast).
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     targets: [
         // Symlink to vendor/ghostty/macos/GhosttyKit.xcframework (built from
@@ -51,11 +53,13 @@ let package = Package(
                            .product(name: "LmuxHooks", package: "Core"),
                            .product(name: "LmuxTranscript", package: "Core"),
                            .product(name: "LmuxSessions", package: "Core")],
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            swiftSettings: [.swiftLanguageMode(.v5)],
+            // FS Terminal: the browser panel. Linked, not started: WebKit runs only once a browser opens.
+            linkerSettings: [.linkedFramework("WebKit")]
         ),
         .executableTarget(
             name: "lmux",
-            dependencies: ["LmuxUI", "LmuxTerminal", "GhosttyKit"],
+            dependencies: ["LmuxUI", "LmuxTerminal", "GhosttyKit", .product(name: "Sparkle", package: "Sparkle")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         // `lmux` command-line client (bundled as Contents/Resources/bin/lmux).

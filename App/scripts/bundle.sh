@@ -33,15 +33,21 @@ fi
 (cd "$APP_DIR/../Core" && swift build -c "$CONFIG" --product lmux-hook)
 HOOK="$(cd "$APP_DIR/../Core" && swift build -c "$CONFIG" --show-bin-path)/lmux-hook"
 
-OUT="$APP_DIR/build/lmux.app"
+OUT="$APP_DIR/build/FS Terminal.app"
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/ghostty/themes" "$OUT/Contents/Resources/Fonts" \
          "$OUT/Contents/Resources/bin"
 cp "$BIN" "$OUT/Contents/MacOS/lmux"
 # Helpers on PATH inside panes: `lmux` (CLI) and `lmux-hook` (installed into Claude Code settings).
 cp "$BINDIR/lmux-cli" "$OUT/Contents/Resources/bin/lmux"
+# FS Terminal: the same CLI under its own name (`fsterm browser …`, `fsterm mcp`).
+ln -s lmux "$OUT/Contents/Resources/bin/fsterm"
 cp "$HOOK" "$OUT/Contents/Resources/bin/lmux-hook"
 cp "$APP_DIR/../assets/AppIcon.icns" "$OUT/Contents/Resources/AppIcon.icns"
+# FS Terminal: Sparkle (updates) ships next to the binary, found through an rpath.
+mkdir -p "$OUT/Contents/Frameworks"
+ditto "$BINDIR/Sparkle.framework" "$OUT/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$OUT/Contents/MacOS/lmux" 2>/dev/null || true
 
 # libghostty resources. Ghostty finds them by looking for
 # Contents/Resources/terminfo/78/xterm-ghostty next to the executable.
@@ -67,13 +73,16 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleExecutable</key><string>lmux</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
-	<key>CFBundleIdentifier</key><string>dev.lmux.app</string>
+	<key>CFBundleIdentifier</key><string>dev.fsterminal.app</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>lmux</string>
-	<key>CFBundleDisplayName</key><string>lmux</string>
+	<key>CFBundleName</key><string>FS Terminal</string>
+	<key>CFBundleDisplayName</key><string>FS Terminal</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.0.1</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>__VERSION__</string>
+	<key>CFBundleVersion</key><string>__BUILD__</string>
+	<key>SUFeedURL</key><string>__FEED__</string>
+	<key>SUPublicEDKey</key><string>__EDKEY__</string>
+	<key>SUEnableAutomaticChecks</key><true/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -90,20 +99,20 @@ cat > "$OUT/Contents/Info.plist" <<'PLIST'
 	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 	<!-- TCC prompts for programs running in a pane are attributed to lmux; without these keys macOS
 	     denies (or kills) them silently. Same set and wording as Ghostty's macOS app. -->
-	<key>NSAppleEventsUsageDescription</key><string>A program running in lmux would like to use AppleScript.</string>
-	<key>NSAudioCaptureUsageDescription</key><string>A program running in lmux would like to access your system's audio.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key><string>A program running in lmux would like to use Bluetooth.</string>
-	<key>NSCalendarsUsageDescription</key><string>A program running in lmux would like to access your Calendar.</string>
-	<key>NSCameraUsageDescription</key><string>A program running in lmux would like to use the camera.</string>
-	<key>NSContactsUsageDescription</key><string>A program running in lmux would like to access your Contacts.</string>
-	<key>NSLocalNetworkUsageDescription</key><string>A program running in lmux would like to access the local network.</string>
-	<key>NSLocationUsageDescription</key><string>A program running in lmux would like to access your location information.</string>
-	<key>NSMicrophoneUsageDescription</key><string>A program running in lmux would like to use your microphone.</string>
-	<key>NSMotionUsageDescription</key><string>A program running in lmux would like to access motion data.</string>
-	<key>NSPhotoLibraryUsageDescription</key><string>A program running in lmux would like to access your Photo Library.</string>
-	<key>NSRemindersUsageDescription</key><string>A program running in lmux would like to access your reminders.</string>
-	<key>NSSpeechRecognitionUsageDescription</key><string>A program running in lmux would like to use speech recognition.</string>
-	<key>NSSystemAdministrationUsageDescription</key><string>A program running in lmux requires elevated privileges.</string>
+	<key>NSAppleEventsUsageDescription</key><string>A program running in FS Terminal would like to use AppleScript.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>A program running in FS Terminal would like to access your system's audio.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>A program running in FS Terminal would like to use Bluetooth.</string>
+	<key>NSCalendarsUsageDescription</key><string>A program running in FS Terminal would like to access your Calendar.</string>
+	<key>NSCameraUsageDescription</key><string>A program running in FS Terminal would like to use the camera.</string>
+	<key>NSContactsUsageDescription</key><string>A program running in FS Terminal would like to access your Contacts.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>A program running in FS Terminal would like to access the local network.</string>
+	<key>NSLocationUsageDescription</key><string>A program running in FS Terminal would like to access your location information.</string>
+	<key>NSMicrophoneUsageDescription</key><string>A program running in FS Terminal would like to use your microphone.</string>
+	<key>NSMotionUsageDescription</key><string>A program running in FS Terminal would like to access motion data.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>A program running in FS Terminal would like to access your Photo Library.</string>
+	<key>NSRemindersUsageDescription</key><string>A program running in FS Terminal would like to access your reminders.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>A program running in FS Terminal would like to use speech recognition.</string>
+	<key>NSSystemAdministrationUsageDescription</key><string>A program running in FS Terminal requires elevated privileges.</string>
 </dict>
 </plist>
 PLIST
@@ -116,6 +125,13 @@ if [ "$CONFIG" = release ]; then
   strip -x "$OUT/Contents/MacOS/lmux" "$OUT/Contents/Resources/bin/lmux" "$OUT/Contents/Resources/bin/lmux-hook"
 fi
 
-# Ad-hoc sign so TCC / input methods treat it as a stable app identity.
+# FS Terminal: version and update feed. Without SPARKLE_PUBLIC_KEY the updater stays off.
+PLIST_FILE="$OUT/Contents/Info.plist"
+sed -i '' -e "s|__VERSION__|${FSTERM_VERSION:-0.1.0}|" -e "s|__BUILD__|${FSTERM_BUILD:-1}|" \
+  -e "s|__FEED__|${SPARKLE_FEED_URL:-https://github.com/gitlares/fs-terminal/releases/latest/download/appcast.xml}|" \
+  -e "s|__EDKEY__|${SPARKLE_PUBLIC_KEY:-}|" "$PLIST_FILE"
+
+# Ad-hoc sign so TCC / input methods treat it as a stable app identity (Sparkle's helpers first).
+codesign --force --deep --sign - "$OUT/Contents/Frameworks/Sparkle.framework" >/dev/null 2>&1 || true
 codesign --force --sign - "$OUT" >/dev/null 2>&1 || true
 echo "$OUT"

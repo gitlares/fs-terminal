@@ -468,6 +468,11 @@ public final class Workspace: Identifiable {
     /// Split zoom (Ghostty's `toggle_split_zoom`): the one pane shown full-size, the rest hidden
     /// until toggled back. Saved in layout.json, so a relaunch comes back zoomed.
     public var zoomedPane: Pane?
+    /// FS Terminal: the project (a local folder) this workspace belongs to; nil = ungrouped.
+    public var projectID: String?
+    /// FS Terminal: the browser docked beside this workspace's panes, if one was opened. Its
+    /// WKWebView exists only while this does (closing the browser frees WebKit).
+    public var browser: BrowserPanel?
 
     init(id: String, accent: Int, root: SplitNode) {
         self.id = id
@@ -546,6 +551,7 @@ public final class Workspace: Identifiable {
     }
 
     var baseTitle: String {
+        if let b = browser, b.maximized { return b.title.isEmpty ? "Browser" : b.title }
         if let t = primary?.headerTitle, !t.isEmpty { return t }
         return "Terminal"
     }
@@ -784,6 +790,25 @@ public final class AppModel {
     }
 
     public var selected: Workspace? { workspaces.first { $0.id == selectedID } }
+
+    /// FS Terminal: projects in sidebar order. A project only groups workspaces: removing one
+    /// never touches its folder.
+    public var projects: [Project] = []
+    public func project(_ id: String?) -> Project? { id.flatMap { id in projects.first { $0.id == id } } }
+    /// Workspaces grouped as the sidebar shows them: ungrouped first, then each project's in
+    /// project order, each group keeping its own order (so ⌘1-⌘9 and drags follow the sidebar).
+    func normalizeWorkspaceOrder() {
+        let rank = Dictionary(uniqueKeysWithValues: projects.enumerated().map { ($1.id, $0 + 1) })
+        let sorted = workspaces.enumerated().sorted { a, b in
+            let ra = a.element.projectID.flatMap { rank[$0] } ?? 0, rb = b.element.projectID.flatMap { rank[$0] } ?? 0
+            return ra != rb ? ra < rb : a.offset < b.offset
+        }.map(\.element)
+        if sorted.map(\.id) != workspaces.map(\.id) { workspaces = sorted }
+    }
+    /// The ids of the workspaces in `ws`'s group (same project), in order.
+    func groupOrder(of ws: Workspace) -> [String] {
+        workspaces.filter { $0.projectID == ws.projectID }.map(\.id)
+    }
     public var isMultiSelection: Bool { selection.count > 1 }
     /// The row draws a selection pill: the active row, or any row of a multi-selection.
     public func isInSelection(_ ws: Workspace) -> Bool {
@@ -837,4 +862,22 @@ public final class AppModel {
     }
 
     public init() { trackDisambiguators() }
+}
+
+
+/// FS Terminal: a local folder the user groups workspaces under. Only metadata: name, path and
+/// whether its rows are shown. No Git, no provider, no conversations are stored.
+@MainActor @Observable
+public final class Project: Identifiable {
+    public let id: String
+    public var name: String
+    public var path: String
+    public var expanded = true
+
+    public init(id: String = UUID().uuidString, name: String, path: String, expanded: Bool = true) {
+        self.id = id
+        self.name = name
+        self.path = path
+        self.expanded = expanded
+    }
 }

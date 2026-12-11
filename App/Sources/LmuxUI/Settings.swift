@@ -121,6 +121,20 @@ public final class LmuxSettings {
         get { get("cmuxImportedAt") as? Date }
         set { put("cmuxImportedAt", newValue) }
     }
+    /// FS Terminal: the browser MCP is registered with the agent CLIs found. Default on.
+    public var agentBrowserMCP: Bool {
+        get { get("agentBrowserMCP") as? Bool ?? true }
+        set { put("agentBrowserMCP", newValue) }
+    }
+    /// The `fsterm` path last registered ("" = removed, nil = never ran) and the agents it reached.
+    public var mcpRegisteredPath: String? {
+        get { get("mcpRegisteredPath") as? String }
+        set { put("mcpRegisteredPath", newValue) }
+    }
+    public var mcpAgents: String {
+        get { get("mcpAgents") as? String ?? "" }
+        set { put("mcpAgents", newValue) }
+    }
     public var cmuxOffered: Bool {
         get { get("cmuxOffered") as? Bool ?? false }
         set { put("cmuxOffered", newValue) }

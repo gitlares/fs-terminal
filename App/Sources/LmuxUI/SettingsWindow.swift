@@ -84,6 +84,8 @@ public final class SettingsModel {
     public var restoreScrollback = true
     public var removeAction: LmuxSettings.RemoveAction = .ask
     public var allowExternalSend = false
+    public var agentBrowserMCP = true
+    public var mcpAgents = ""
     public var hooksInstalled = false
     /// Codex CLI: found on this Mac, lmux's hooks installed, and whether Codex trusted them.
     public var codexFound = false
@@ -120,6 +122,8 @@ public final class SettingsModel {
         restoreScrollback = c.settings.restoreScrollback
         removeAction = c.settings.removeAction
         allowExternalSend = c.defaults.bool(forKey: "allowExternalSend")
+        agentBrowserMCP = c.settings.agentBrowserMCP
+        mcpAgents = c.settings.mcpAgents
         refreshHooks()
         cmuxFound = CmuxSources.current.exists
     }
@@ -193,6 +197,11 @@ public final class SettingsModel {
     func setRestoreScrollback(_ on: Bool) { restoreScrollback = on; controller?.settings.restoreScrollback = on }
     func setRemoveAction(_ a: LmuxSettings.RemoveAction) { removeAction = a; controller?.settings.removeAction = a }
     func setAllowExternalSend(_ on: Bool) { allowExternalSend = on; controller?.defaults.set(on, forKey: "allowExternalSend") }
+    func setAgentBrowserMCP(_ on: Bool) {
+        agentBrowserMCP = on
+        controller?.settings.agentBrowserMCP = on
+        controller?.syncAgentMCP(force: true) { [weak self] in self?.mcpAgents = self?.controller?.settings.mcpAgents ?? "" }
+    }
 
     var filteredFamilies: [String] {
         let q = fontQuery.trimmingCharacters(in: .whitespaces)
@@ -566,6 +575,16 @@ struct GeneralTab: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("× on a Claude message")
                         Text("Also ⌘Z after a send. Restoring files puts back the ones Claude edited with its own tools.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: Binding(get: { model.agentBrowserMCP }, set: { model.setAgentBrowserMCP($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Browser tools for agents (MCP)")
+                        Text(model.agentBrowserMCP
+                             ? (model.mcpAgents.isEmpty ? "Registered with the agent CLIs found (Claude Code, Codex, Gemini)."
+                                                        : "Registered with \(model.mcpAgents.replacingOccurrences(of: ",", with: ", ")). Agents get their own browser, never your logins.")
+                             : "Off: removed from every agent.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

@@ -11,8 +11,26 @@ public struct LayoutFile: Codable, Equatable {
     public var selected: String?
     public var sidebarVisible = true
     public var sidebarWidth: Double = Double(LmuxTokens.Layout.sidebarWidthDefault)
+    /// FS Terminal: projects in sidebar order (absent in lmux layouts).
+    public var projects: [ProjectState] = []
 
     public init() {}
+
+    public struct ProjectState: Codable, Equatable {
+        public var id: String
+        public var name: String
+        public var path: String
+        public var expanded: Bool?
+    }
+
+    /// FS Terminal: a workspace's browser: what it showed, never its cookies or page state.
+    public struct BrowserState: Codable, Equatable {
+        public var id: String
+        public var url: String?
+        public var profile: String?
+        public var ratio: Double?
+        public var maximized: Bool?
+    }
 
     // Every key but `workspaces` may be missing (an older or newer lmux wrote the file): its
     // default is used. Keys added later must be optional or defaulted here too, so a layout
@@ -24,6 +42,7 @@ public struct LayoutFile: Codable, Equatable {
         selected = try c.decodeIfPresent(String.self, forKey: .selected)
         sidebarVisible = try c.decodeIfPresent(Bool.self, forKey: .sidebarVisible) ?? true
         sidebarWidth = try c.decodeIfPresent(Double.self, forKey: .sidebarWidth) ?? Double(LmuxTokens.Layout.sidebarWidthDefault)
+        projects = (try? c.decodeIfPresent([ProjectState].self, forKey: .projects)) ?? []
     }
 
     public struct WorkspaceState: Codable, Equatable {
@@ -34,10 +53,14 @@ public struct LayoutFile: Codable, Equatable {
         /// The split-zoomed pane (⇧⌘↩), if any; absent in layouts older lmux wrote.
         public var zoomedPane: String?
         public var root: NodeState
+        public var projectID: String?
+        public var browser: BrowserState?
 
-        public init(id: String, customTitle: String?, accent: Int, focusedPane: String?, zoomedPane: String? = nil, root: NodeState) {
+        public init(id: String, customTitle: String?, accent: Int, focusedPane: String?, zoomedPane: String? = nil, root: NodeState,
+                    projectID: String? = nil, browser: BrowserState? = nil) {
             self.id = id; self.customTitle = customTitle; self.accent = accent; self.focusedPane = focusedPane
             self.zoomedPane = zoomedPane; self.root = root
+            self.projectID = projectID; self.browser = browser
         }
 
         public init(from decoder: Decoder) throws {
@@ -48,6 +71,8 @@ public struct LayoutFile: Codable, Equatable {
             focusedPane = try c.decodeIfPresent(String.self, forKey: .focusedPane)
             zoomedPane = try c.decodeIfPresent(String.self, forKey: .zoomedPane)
             root = try c.decode(NodeState.self, forKey: .root)
+            projectID = try c.decodeIfPresent(String.self, forKey: .projectID)
+            browser = try? c.decodeIfPresent(BrowserState.self, forKey: .browser)
         }
     }
 
@@ -147,8 +172,14 @@ extension LmuxController {
         var f = LayoutFile()
         f.workspaces = model.workspaces.map {
             .init(id: $0.id, customTitle: $0.customTitle, accent: $0.accent,
-                  focusedPane: $0.focusedPane?.id, zoomedPane: $0.zoomedPane?.id, root: node($0.root))
+                  focusedPane: $0.focusedPane?.id, zoomedPane: $0.zoomedPane?.id, root: node($0.root),
+                  projectID: $0.projectID,
+                  browser: $0.browser.map { b in
+                      .init(id: b.id, url: b.url?.absoluteString, profile: b.profile.rawValue, ratio: Double(b.ratio),
+                            maximized: b.maximized ? true : nil)
+                  })
         }
+        f.projects = model.projects.map { .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false) }
         f.selected = model.selectedID
         f.sidebarVisible = model.sidebarVisible
         f.sidebarWidth = Double(model.sidebarWidth)
@@ -233,6 +264,8 @@ extension LmuxController {
         model.sidebarWidth = min(max(CGFloat(file.sidebarWidth), LmuxTokens.Layout.sidebarWidthMin),
                                  LmuxTokens.Layout.sidebarWidthMax)
 
+        model.projects = file.projects.map { Project(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ?? true) }
+
         var dropped = false
         defer { if dropped { keepAside() } }
         for w in file.workspaces {
@@ -241,6 +274,16 @@ extension LmuxController {
             guard Self.isWellFormed(w.root), let root = buildNode(w.root) else { dropped = true; continue }
             let ws = Workspace(id: w.id, accent: w.accent, root: root)
             ws.customTitle = w.customTitle
+            if let pid = w.projectID, model.project(pid) != nil { ws.projectID = pid }
+            // A browser comes back as its URL only: WebKit starts when the workspace is shown.
+            if let b = w.browser {
+                let panel = BrowserPanel(id: b.id, profile: BrowserProfile(rawValue: b.profile ?? "") ?? .personal,
+                                         url: b.url.flatMap(URL.init(string:)))
+                panel.ratio = CGFloat(min(max(b.ratio ?? 0.5, 0.1), 0.9))
+                panel.maximized = b.maximized == true
+                wire(panel, in: ws)
+                ws.browser = panel
+            }
             if let f = w.focusedPane, let p = ws.panes.first(where: { $0.id == f }) { ws.focusedPane = p }
             // Zoomed as the user left it, on the zoomed pane (focused, as zooming it needed); a pane
             // that is gone, or a split that no longer is one, restores unzoomed.
@@ -251,6 +294,7 @@ extension LmuxController {
             model.workspaces.append(ws)
         }
         guard !model.workspaces.isEmpty else { return false }
+        model.normalizeWorkspaceOrder()
         select(model.workspaces.first { $0.id == file.selected } ?? model.workspaces[0])
         // Restored unattended rows breathe right away when overdue.
         updatePulseMotion()

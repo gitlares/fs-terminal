@@ -24,6 +24,8 @@ public final class ControlServer {
     private let handle: ([String: Any]) -> [String: Any]
     /// `wait`: the request and its reply, answered later; returns what to do if the client leaves first.
     var handleWait: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
+    /// FS Terminal: `browser_*` commands, answered later like `wait` (pages load, scripts run).
+    var handleBrowser: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
     private var listenFD: Int32 = -1
     private var listenSource: DispatchSourceRead?
     private var clients: [Int32: (DispatchSourceRead, Data)] = [:]
@@ -237,7 +239,9 @@ public final class ControlServer {
                 var pid: pid_t = 0
                 var len = socklen_t(MemoryLayout<pid_t>.size)
                 obj["_peerpid"] = getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &len) == 0 ? Int(pid) : 0
-                if obj["cmd"] as? String == "wait", let handleWait {
+                let cmd = obj["cmd"] as? String ?? ""
+                let deferred = cmd == "wait" ? handleWait : cmd.hasPrefix("browser_") ? handleBrowser : nil
+                if let deferred {
                     clients[fd] = nil
                     guard waiting.count < maxWaiting else {
                         return Self.respond(fd, ["ok": false, "error": "too many waits"]) { src.cancel() }
@@ -245,7 +249,7 @@ public final class ControlServer {
                     // Until answered, the connection is only read for the client hanging up.
                     waiting[fd] = (src, {})
                     src.setEventHandler { [weak self] in self?.readWaiting(fd) }
-                    let cancel = handleWait(obj) { [weak self] r in self?.answerWait(fd, r) }
+                    let cancel = deferred(obj) { [weak self] r in self?.answerWait(fd, r) }
                     if waiting[fd] != nil { waiting[fd]?.cancel = cancel }
                     return
                 }
@@ -278,6 +282,9 @@ extension LmuxController {
         }
         server.handleWait = { [weak self] req, reply in
             MainActor.assumeIsolated { self?.startWait(req, reply: reply) ?? {} }
+        }
+        server.handleBrowser = { [weak self] req, reply in
+            MainActor.assumeIsolated { self?.handleBrowser(req, reply: reply) ?? {} }
         }
         do {
             try server.start()
@@ -325,6 +332,7 @@ extension LmuxController {
         case "list":
             return ["ok": true, "workspaces": model.workspaces.map { ws in
                 ["id": ws.id, "title": ws.title, "selected": ws.id == model.selectedID,
+                 "project": model.project(ws.projectID)?.name ?? "", "browser": ws.browser?.id ?? "",
                  "panes": ws.panes.map { p in
                      var e: [String: Any] = ["id": p.id, "title": p.headerTitle, "cwd": p.cwd ?? "", "state": p.display.stateName,
                                              "focused": ws.focusedPane === p, "claude": p.runsClaude,

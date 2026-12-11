@@ -201,9 +201,17 @@ public final class PaneView: FlippedView {
     }
 }
 
+/// What a split view resizes: a split node, or (FS Terminal) a workspace's docked browser.
+@MainActor
+protocol SplitRatio: AnyObject {
+    var ratio: CGFloat { get set }
+}
+
+extension SplitNode: SplitRatio {}
+
 /// A split node's view: two children and a 1pt divider that can be dragged.
 final class SplitContainerView: FlippedView {
-    let node: SplitNode
+    let node: SplitRatio
     let axis: SplitAxis
     let first: NSView
     let second: NSView
@@ -211,7 +219,7 @@ final class SplitContainerView: FlippedView {
     var onRatioChange: (() -> Void)?
     private let grab: CGFloat = 3  // extra hit area on each side of the divider
 
-    init(node: SplitNode, axis: SplitAxis, first: NSView, second: NSView) {
+    init(node: SplitRatio, axis: SplitAxis, first: NSView, second: NSView) {
         self.node = node
         self.axis = axis
         self.first = first

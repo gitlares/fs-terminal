@@ -226,6 +226,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             return
         }
         SplitNode.stripWithOneTab = settings.tabBarWithOneTab
+        // FS Terminal: artifact links (⌘-click) and ⌥⌘-clicked web links open in the workspace's browser.
+        GhosttyRuntime.openWebInApp = { [weak self] url in self?.openTerminalLinkInApp(url) ?? false }
         buildWindow(frame: windowFrame)
         loadRetiredPaneTokens()
         startHookServer()
@@ -234,6 +236,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         removeSavedScrollback()
         persistenceEnabled = true
         scheduleSave()
+        syncAgentMCP()  // FS Terminal: only does anything when the registration is out of date
         // History indexing / archiving runs off the main thread, after the window is up (a first
         // index only once History is opened).
         DispatchQueue.main.async { [weak self] in self?.history.launch() }
@@ -681,21 +684,29 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// ⌘N / `lmux new-workspace`. `command` is typed into the new shell. Without `cwd` it starts in
     /// Ghostty's `working-directory` (else home), or the focused pane's directory when the config
     /// asks to inherit (`LmuxConfig.newWorkspaceInherits`).
+    /// FS Terminal: it joins `project`, else the project holding `cwd`, else (no `cwd`) the selected
+    /// workspace's project, and starts in that project's folder.
     @discardableResult
     public func newWorkspace(cwd: String? = nil, command: String? = nil, select: Bool = true,
-                             program: String? = nil) -> Workspace {
-        let dir = cwd ?? (LmuxConfig.newWorkspaceInherits() ? model.selected?.focusedPane?.cwd : nil)
+                             program: String? = nil, project: Project? = nil) -> Workspace {
+        let proj = project ?? cwd.flatMap { self.project(containing: $0) }
+            ?? (cwd == nil ? model.project(model.selected?.projectID) : nil)
+        let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? model.selected?.focusedPane?.cwd : nil)
             ?? LmuxConfig.workingDirectory()
         let pane = makePane(cwd: dir, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" },
                             command: program)
         pane.startedPlain = command == nil && program == nil
         if command != nil { pane.lastSentAt = Date() }
         let ws = Workspace(id: UUID().uuidString, accent: nextAccent(), root: SplitNode(pane: pane))
-        if let i = model.workspaces.firstIndex(where: { $0.id == model.selectedID }) {
+        ws.projectID = proj?.id
+        proj?.expanded = true
+        if let i = model.workspaces.firstIndex(where: { $0.id == model.selectedID }),
+           model.workspaces[i].projectID == ws.projectID {
             model.workspaces.insert(ws, at: i + 1)
         } else {
             model.workspaces.append(ws)
         }
+        model.normalizeWorkspaceOrder()
         if select || model.selected == nil { self.select(ws) } else { pane.surface.setOcclusion(visible: false) }
         scheduleSave()
         return ws
@@ -735,6 +746,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func closeWorkspace(_ ws: Workspace) {
         guard let i = model.workspaces.firstIndex(where: { $0 === ws }) else { return }
         let wasSelected = ws.id == model.selectedID
+        ws.browser?.tearDown()
+        ws.browser = nil
         for p in ws.panes { discard(p) }
         model.workspaces.remove(at: i)
         model.selection.remove(ws.id)
@@ -953,7 +966,22 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         // Zoomed: only the zoomed pane's own view is in the tree, filling the content area; the
         // rest stay out of the hierarchy (and occluded, below) exactly like a hidden workspace.
         let zoomed = ws.zoomedPane
-        let v: NSView = zoomed?.view ?? buildView(ws.root)
+        var v: NSView = zoomed?.view ?? buildView(ws.root)
+        // FS Terminal: the workspace's browser fills it, or sits right of its panes.
+        let browserOnly = ws.browser?.maximized == true
+        if let b = ws.browser {
+            let bv = b.view
+            bv.onClose = { [weak self, weak ws] in if let self, let ws { self.closeBrowser(ws) } }
+            bv.onToggleMaximize = { [weak self, weak ws] in if let self, let ws { self.toggleBrowserMaximized(ws) } }
+            bv.refresh()
+            if browserOnly {
+                v = bv
+            } else {
+                let split = SplitContainerView(node: b, axis: .horizontal, first: v, second: bv)
+                split.onRatioChange = { [weak self] in self?.scheduleSave() }
+                v = split
+            }
+        }
         v.frame = root.content.bounds
         v.autoresizingMask = [.width, .height]
         root.content.addSubview(v)
@@ -962,7 +990,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         for p in ws.panes {
             let leaf = ws.root.find(p)
             let isShown = shown.contains { $0 === p }
-            let visible = isShown && (zoomed == nil || p === zoomed)
+            let visible = isShown && (zoomed == nil || p === zoomed) && !browserOnly
             p.view.showsHeader = ws.isSplit && zoomed == nil
             if let leaf, leaf.hasStrip, isShown { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
             p.surface.setOcclusion(visible: windowShown && visible, inWindow: visible && windowKeepsFrames)
@@ -975,6 +1003,11 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     /// Give keyboard focus to the selected workspace's focused pane.
     public func focusCurrent() {
+        // FS Terminal: a workspace showing only its browser keeps the keyboard there.
+        if let b = model.selected?.browser, b.maximized, let wv = b.webView {
+            if window.firstResponder !== wv { window.makeFirstResponder(wv) }
+            return
+        }
         guard let pane = model.selected?.focusedPane else { return }
         // A surface removed from the window while first responder never gets
         // resignFirstResponder; clear stale focus so only one surface claims
@@ -1031,6 +1064,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         guard let ws = model.selected, let pane = ws.focusedPane else { return }
         let fr = window.firstResponder
         if fr is NSText { return }
+        // FS Terminal: clicks in the workspace's browser keep focus there.
+        if let b = ws.browser, b.hasView, let v = fr as? NSView, v.isDescendant(of: b.view) { return }
         if let s = fr as? SurfaceView, ws.visiblePanes.contains(where: { $0.surface === s }) { return }
         window.makeFirstResponder(pane.surface)
     }

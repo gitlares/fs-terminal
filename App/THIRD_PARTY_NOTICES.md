@@ -4519,3 +4519,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Sparkle (FS Terminal)
+
+FS Terminal bundles Sparkle 2.10.1 (https://github.com/sparkle-project/Sparkle) for updates,
+unmodified, under the MIT license. Copyright (c) 2006-2013 Andy Matuschak, (c) 2009-2013 Elgato
+Systems GmbH, (c) 2011-2014 Kornel Lesiński, (c) 2015-2017 Mayur Pawashe, (c) 2014 C.W. Betts,
+(c) 2014 Petroules Corporation, (c) 2014 Big Nerd Ranch. All rights reserved.

@@ -3,7 +3,8 @@ import Foundation
 /// Where lmux keeps its state and sockets. Everything is overridable from the
 /// environment so tests never touch the user's real files.
 ///
-///   LMUX_STATE_DIR      state dir (default ~/Library/Application Support/lmux)
+///   LMUX_STATE_DIR      state dir (default ~/Library/Application Support/FS Terminal, so FS Terminal
+///                       and lmux never share a layout or a socket)
 ///   LMUX_BIN_DIR        dir holding `lmux` (CLI) and `lmux-hook` (default: lmux.app/Contents/Resources/bin)
 ///   LMUX_PANE_COMMAND   run this instead of the login shell in every pane (tests)
 ///
@@ -19,7 +20,7 @@ public struct LmuxPaths {
             stateDir = URL(fileURLWithPath: dir)
         } else {
             stateDir = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/lmux")
+                .appendingPathComponent("Library/Application Support/FS Terminal")
         }
         if let dir = env["LMUX_BIN_DIR"], !dir.isEmpty {
             binDir = URL(fileURLWithPath: dir)

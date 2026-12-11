@@ -22,6 +22,7 @@ extension LmuxController {
         var result = model.workspaces.filter { !ids.contains($0.id) }
         result.insert(contentsOf: moving, at: min(max(index, 0), result.count))
         model.workspaces = result
+        model.normalizeWorkspaceOrder()  // FS Terminal: rows stay under their project
         scheduleSave()
     }
 
@@ -42,16 +43,21 @@ extension LmuxController {
     /// land below, `translation` how far the pointer has moved since the press (the lifted rows
     /// follow it). Only a new slot touches `sidebarDrag` (the other rows slide, animated); a move
     /// within the slot updates `sidebarDragPointer` alone.
+    /// FS Terminal: the rows a drag carries: the selection's rows in the grabbed row's project.
+    func dragTargets(for ws: Workspace) -> [Workspace] {
+        closeTargets(for: ws).filter { $0.projectID == ws.projectID }
+    }
+
     public func sidebarDragUpdate(_ ws: Workspace, dropIndex index: Int, pointerY: CGFloat, translation: CGFloat = 0) {
         guard !sidebarDragCancelled else { return }  // Esc ended this gesture's drag for good
         var drag = model.sidebarDrag
         if drag == nil {
-            let moving = closeTargets(for: ws)
+            let moving = dragTargets(for: ws)
             guard !moving.isEmpty else { return }
             drag = AppModel.SidebarDrag(ids: moving.map(\.id), grabbedID: ws.id, dropIndex: 0)
         }
         guard var next = drag else { return }
-        let rest = model.workspaces.filter { !Set(next.ids).contains($0.id) }
+        let rest = model.groupOrder(of: ws).filter { !Set(next.ids).contains($0) }
         next.dropIndex = min(max(index, 0), rest.count)
         if next != model.sidebarDrag { withAnimation(reorderAnimation) { model.sidebarDrag = next } }
         model.sidebarDragPointer = AppModel.SidebarDragPointer(y: pointerY, translation: translation)
@@ -63,10 +69,25 @@ extension LmuxController {
         guard let drag = model.sidebarDrag else { return }
         let ids = Set(drag.ids)
         let targets = model.workspaces.filter { ids.contains($0.id) }
+        // FS Terminal: the drop slot counts rows of the group; as a place among all the rows.
+        var index = drag.dropIndex
+        if let grabbed = model.workspaces.first(where: { $0.id == drag.grabbedID }) {
+            let groupRest = model.groupOrder(of: grabbed).filter { !ids.contains($0) }
+            let allRest = model.workspaces.map(\.id).filter { !ids.contains($0) }
+            if drag.dropIndex < groupRest.count {
+                index = allRest.firstIndex(of: groupRest[drag.dropIndex]) ?? index
+            } else if let last = groupRest.last, let i = allRest.firstIndex(of: last) {
+                index = i + 1
+            } else {
+                // The whole group is moving: it stays where it is.
+                let first = model.workspaces.firstIndex { ids.contains($0.id) } ?? 0
+                index = model.workspaces[..<first].filter { !ids.contains($0.id) }.count
+            }
+        }
         withAnimation(reorderAnimation) {
             model.sidebarDrag = nil
             model.sidebarDragPointer = nil
-            reorderWorkspaces(targets, toRestIndex: drag.dropIndex)
+            reorderWorkspaces(targets, toRestIndex: index)
         }
     }
 

@@ -26,7 +26,7 @@ extension LmuxController {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "About lmux", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "About FS Terminal", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
         add(appMenu, "Settings…", #selector(openSettings), ghostty: "open_config", fallback: (",", .command))
         add(appMenu, "Import from cmux…", #selector(menuImportFromCmux(_:)))
@@ -40,12 +40,12 @@ extension LmuxController {
         secureInputMenuItem = add(appMenu, "Secure Keyboard Entry", #selector(menuToggleSecureInput(_:)))
         secureInputMenuItem?.state = secureKeyboardEntry ? .on : .off
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide lmux", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide FS Terminal", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
             .keyEquivalentModifierMask = [.command, .option]
         appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit lmux", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit FS Terminal", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
@@ -62,8 +62,24 @@ extension LmuxController {
         add(file, "Close Workspace", #selector(menuCloseWorkspace(_:)), ghostty: "close_window", fallback: ("w", [.command, .shift]))
         add(file, "Rename Tab…", #selector(menuRenameTab(_:)), fallback: ("r", .command), id: "renameTab")
         add(file, "Rename Workspace…", #selector(menuRename(_:)), id: "renameWorkspace")
+        file.addItem(.separator())
+        add(file, "New Project…", #selector(menuNewProject(_:)), fallback: ("n", [.command, .shift]), id: "newProject")
         fileItem.submenu = file
         main.addItem(fileItem)
+
+        // FS Terminal: the built-in browser (WKWebView, started only when one opens).
+        let browserItem = NSMenuItem()
+        let browser = NSMenu(title: "Browser")
+        add(browser, "Toggle Browser", #selector(menuToggleBrowser(_:)), fallback: ("b", [.command, .shift]), id: "toggleBrowser")
+        add(browser, "Open Location…", #selector(menuOpenLocation(_:)), fallback: ("l", .command), id: "openLocation")
+        add(browser, "Fill Workspace with Browser", #selector(menuMaximizeBrowser(_:)), id: "maximizeBrowser")
+        browser.addItem(.separator())
+        add(browser, "Claude Artifacts", #selector(menuOpenArtifacts(_:)), id: "claudeArtifacts").representedObject = "https://claude.ai/artifacts"
+        add(browser, "Claude Code Artifacts", #selector(menuOpenArtifacts(_:)), id: "claudeCodeArtifacts").representedObject = "https://claude.ai/code/artifacts"
+        browser.addItem(.separator())
+        add(browser, "Open Page in Default Browser", #selector(menuOpenBrowserExternally(_:)), id: "openExternally")
+        browserItem.submenu = browser
+        main.addItem(browserItem)
 
         let editItem = NSMenuItem()
         let edit = NSMenu(title: "Edit")
@@ -222,6 +238,22 @@ extension LmuxController {
         // Font size or Clear Screen would redraw a pane lmux is reading to drive Claude's rewind.
         guard focusedPane?.surface.inputHeld != true else { NSSound.beep(); return }
         _ = focusedPane?.surface.performBindingAction(action)
+    }
+
+    @objc func menuNewProject(_ s: Any?) { newProjectFromPanel() }
+    @objc func menuToggleBrowser(_ s: Any?) { toggleBrowser() }
+    @objc func menuOpenLocation(_ s: Any?) { focusBrowserAddress() }
+    @objc func menuMaximizeBrowser(_ s: Any?) {
+        guard let ws = model.selected else { return }
+        if ws.browser == nil { openInBrowser(nil, in: ws) }
+        toggleBrowserMaximized(ws)
+    }
+    @objc func menuOpenArtifacts(_ s: Any?) {
+        guard let raw = (s as? NSMenuItem)?.representedObject as? String, let url = URL(string: raw) else { return }
+        openInBrowser(url)
+    }
+    @objc func menuOpenBrowserExternally(_ s: Any?) {
+        if let u = model.selected?.browser?.url { NSWorkspace.shared.open(u) }
     }
 
     @objc func menuNewWorkspace(_ s: Any?) {

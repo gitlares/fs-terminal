@@ -48,13 +48,17 @@ struct SidebarView: View {
                         let drag = model.sidebarDrag
                         let shifts = drag.map { dragOffsets($0) } ?? [:]
                         VStack(spacing: T.Layout.rowGap) {
-                            ForEach(Array(model.workspaces.enumerated()), id: \.element.id) { _, ws in
-                                SidebarRowMotion(model: model, id: ws.id, shift: shifts[ws.id] ?? 0,
-                                                 lifted: drag?.ids.contains(ws.id) ?? false) {
-                                    WorkspaceRow(ws: ws, disambiguator: names[ws.id], selected: ws.id == model.selectedID,
-                                                 inSelection: model.isInSelection(ws),
-                                                 hover: drag == nil && model.hoveredRowID == ws.id,
-                                                 controller: controller, rowFrames: rowFrames)
+                            // FS Terminal: ungrouped rows first, then each project's under its header.
+                            let loose = model.workspaces.filter { $0.projectID == nil }
+                            ForEach(loose, id: \.id) { ws in row(ws, names: names, drag: drag, shifts: shifts) }
+                            ForEach(model.projects) { project in
+                                let members = model.workspaces.filter { $0.projectID == project.id }
+                                ProjectHeaderRow(project: project, count: members.count, controller: controller)
+                                    .padding(.top, 4)
+                                if project.expanded {
+                                    ForEach(members, id: \.id) { ws in
+                                        row(ws, names: names, drag: drag, shifts: shifts).padding(.leading, 10)
+                                    }
                                 }
                             }
                         }
@@ -78,9 +82,21 @@ struct SidebarView: View {
         // `SidebarBackdrop` behind this view, full height, titlebar included.
     }
 
+    private func row(_ ws: Workspace, names: [String: String], drag: AppModel.SidebarDrag?, shifts: [String: CGFloat]) -> some View {
+        SidebarRowMotion(model: model, id: ws.id, shift: shifts[ws.id] ?? 0,
+                         lifted: drag?.ids.contains(ws.id) ?? false) {
+            WorkspaceRow(ws: ws, disambiguator: names[ws.id], selected: ws.id == model.selectedID,
+                         inSelection: model.isInSelection(ws),
+                         hover: drag == nil && model.hoveredRowID == ws.id,
+                         controller: controller, rowFrames: rowFrames)
+        }
+    }
+
     /// Every row's shift for the drag's current slot: evaluated when the slot changes, not per move.
+    /// FS Terminal: a drag moves rows within their project's group.
     private func dragOffsets(_ drag: AppModel.SidebarDrag) -> [String: CGFloat] {
-        SidebarDragGeometry(order: model.workspaces.map(\.id), moving: Set(drag.ids), frames: rowFrames.frames)
+        let order = model.workspaces.first { $0.id == drag.grabbedID }.map(model.groupOrder) ?? model.workspaces.map(\.id)
+        return SidebarDragGeometry(order: order, moving: Set(drag.ids), frames: rowFrames.frames)
             .offsets(grabbed: drag.grabbedID, dropIndex: drag.dropIndex)
     }
 }
@@ -187,9 +203,9 @@ struct WorkspaceRow: View {
                 .onChanged { value in
                     // The rows this drag carries (fixed when it started; a selection change mid-drag
                     // must not shift where the others are counted from).
-                    let ids = Set(controller.model.sidebarDrag?.ids ?? controller.closeTargets(for: ws).map(\.id))
+                    let ids = Set(controller.model.sidebarDrag?.ids ?? controller.dragTargets(for: ws).map(\.id))
                     let moved = value.location.y - value.startLocation.y
-                    let idx = SidebarDragGeometry(order: controller.model.workspaces.map(\.id), moving: ids, frames: rowFrames.frames)
+                    let idx = SidebarDragGeometry(order: controller.model.groupOrder(of: ws), moving: ids, frames: rowFrames.frames)
                         .dropIndex(grabbed: ws.id, translation: moved)
                     controller.sidebarDragUpdate(ws, dropIndex: idx, pointerY: value.location.y, translation: moved)
                 }
@@ -530,12 +546,13 @@ struct TitlebarCluster: View {
                         .allowsHitTesting(false)
                 }
             }
+            IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
             IconButton(symbol: "plus", help: "New Workspace (⌘N)") { controller.newWorkspace() }
         }
         .frame(height: T.Layout.titlebarButtonSize)
     }
 
-    static let width: CGFloat = 3 * T.Layout.titlebarButtonSize + 2 * 2
+    static let width: CGFloat = 4 * T.Layout.titlebarButtonSize + 3 * 2
 }
 
 struct IconButton: View {

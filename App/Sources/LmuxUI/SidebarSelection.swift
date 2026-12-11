@@ -152,6 +152,20 @@ extension LmuxController {
         if targets.count == 1 { items.append(("Rename Workspace…", { [weak self] in self?.promptRename(ws) })) }
         items.append(nil)
         items.append(("Clear Status", { [weak self] in self?.clearStatus(for: ws) }))
+        // FS Terminal: the browser and the project this workspace belongs to.
+        items.append(nil)
+        items.append((ws.browser == nil ? "Open Browser" : "Close Browser", { [weak self] in
+            guard let self else { return }
+            if ws.browser == nil { self.openInBrowser(nil, in: ws) } else { self.closeBrowser(ws) }
+        }))
+        if targets.count == 1 {
+            for p in model.projects where p.id != ws.projectID {
+                items.append(("Move to \(p.name)", { [weak self] in self?.moveWorkspace(ws, to: p) }))
+            }
+            if ws.projectID != nil {
+                items.append(("Remove from Project", { [weak self] in self?.moveWorkspace(ws, to: nil) }))
+            }
+        }
         return items
     }
 }

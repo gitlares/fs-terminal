@@ -24,6 +24,8 @@ func usage() -> Never {
            lmux notify [--title TITLE] TEXT
            lmux list [--json]
            lmux wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
+           lmux browser …          (built-in browser for agents; `lmux browser` for help)
+           lmux mcp                (MCP server on stdio: the browser_* tools)
 
     """.utf8))
     exit(2)
@@ -75,7 +77,7 @@ func unescape(_ s: String) -> String {
 func socketPath() -> String {
     if let p = env["LMUX_CONTROL_SOCKET"], !p.isEmpty { return p }
     let home = env["HOME"] ?? NSHomeDirectory()
-    let state = env["LMUX_STATE_DIR"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/Library/Application Support/lmux"
+    let state = env["LMUX_STATE_DIR"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/Library/Application Support/FS Terminal"
     let direct = URL(fileURLWithPath: state).appendingPathComponent("control.sock").path
     if direct.utf8.count < 100 { return direct }
     // Same as LmuxPaths.socketDir: a long state dir keeps its sockets in /tmp/lmux-<uid>/<hash>.
@@ -93,7 +95,10 @@ func socketPath() -> String {
     return dir + "/control.sock"
 }
 
-/// A connection to the app's control socket with `obj` sent on it.
+/// `fsterm mcp` keeps running when the app isn't (its tools answer with an error instead).
+var connectFailIsFatal = true
+
+/// A connection to the app's control socket with `obj` sent on it (-1: not running, when not fatal).
 func connectAndSend(_ obj: [String: Any]) -> Int32 {
     let path = socketPath()
     var addr = sockaddr_un()
@@ -106,7 +111,10 @@ func connectAndSend(_ obj: [String: Any]) -> Int32 {
     let rc = withUnsafePointer(to: &addr) {
         $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
     }
-    guard rc == 0 else { fail("lmux is not running (\(path))") }
+    guard rc == 0 else {
+        if !connectFailIsFatal { close(fd); return -1 }
+        fail("FS Terminal is not running (\(path))")
+    }
     // A connection lmux refused (too many clients) is closed before the request is written: an
     // EPIPE then, never a SIGPIPE that kills the CLI with no message.
     var one: Int32 = 1
@@ -236,6 +244,10 @@ case "list":
     req = ["cmd": "list"]
 case "wait":
     wait(args.dropFirst())
+case "browser":
+    browserCommand(args.dropFirst())
+case "mcp":
+    runMCP()
 case "-h", "--help", "help":
     usage()
 default:

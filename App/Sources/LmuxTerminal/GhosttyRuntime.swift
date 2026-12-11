@@ -284,6 +284,8 @@ public final class GhosttyRuntime {
     /// lmux: how an opened link (⌘-click, OPEN_URL) is handed to the system. Tests swap it so
     /// nothing is ever opened for real.
     public static var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// FS Terminal: a web link the app shows itself (its built-in browser); true when it did.
+    public static var openWebInApp: ((URL) -> Bool)?
 
     /// lmux: headless runs (tests, renders) never present an alert or sheet: no display may show one.
     public static var headless = false
@@ -297,6 +299,13 @@ public final class GhosttyRuntime {
     /// blocked); config files (`text`) and lmux's own pages (`html`) open as before.
     public static func openTerminalURL(_ value: String, kind: ghostty_action_open_url_kind_e, window: NSWindow?,
                                        label: String? = nil) {
+        // FS Terminal: a well-formed web link may go to the built-in browser instead of the system
+        // (an OSC 8 link whose label reads as another host still gets the warning below).
+        if kind != GHOSTTY_ACTION_OPEN_URL_KIND_TEXT, kind != GHOSTTY_ACTION_OPEN_URL_KIND_HTML,
+           !UntrustedURL.containsUnsafeCharacters(value), label == nil || label == value,
+           let u = URL(string: value), u.host != nil, openWebInApp?(u) == true {
+            return
+        }
         if kind == GHOSTTY_ACTION_OPEN_URL_KIND_OSC8 {
             UntrustedURLAlert.open(value, window: window, label: label)
             return
