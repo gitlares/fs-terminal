@@ -119,6 +119,9 @@ public final class Pane: Identifiable {
     /// FS Terminal: what the pane was opened to run (`gemini`, `claude`, …): with no session to
     /// resume, a relaunch runs it again in the pane's folder. Persisted.
     public var launchCommand: String?
+    /// FS Terminal: the agent CLI last seen running in the pane (Agents.swift), kept for a relaunch
+    /// when the agent didn't report its session through hooks.
+    var runningAgent: String?
     /// Replayable env of that claude (allowlisted names only), handed to a restored pane's shell.
     public var resumeEnvironment: [String: String] = [:]
     /// That session's transcript (hook `transcript_path`; Codex: its rollout file).

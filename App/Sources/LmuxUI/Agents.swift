@@ -156,4 +156,28 @@ extension LmuxController {
         newWorkspace(cwd: project.path, command: run, project: project, relaunch: agent.command)
         model.agentsCheckedAt = nil
     }
+
+    /// The agent CLI to start again in `pane` on relaunch when no session was captured (an agent
+    /// typed by hand, or one whose hooks didn't run): read from the pane's foreground process,
+    /// remembered while the pane is gone at quit, forgotten once the pane is back at its shell.
+    func agentToRelaunch(_ pane: Pane) -> String? {
+        if pane.claudeSessionID != nil { return nil }
+        let fg = pane.surface.foregroundPID
+        if fg > 0, let pid = ClaudeProcess.representative(ofGroup: fg) {
+            pane.runningAgent = Self.agentCommand(of: pid)
+        }
+        return pane.runningAgent
+    }
+
+    /// The catalog binary a process runs: `codex`, or `node …/bin/gemini` for npm-installed CLIs.
+    static func agentCommand(of pid: pid_t) -> String? {
+        guard let argv = ClaudeProcess.commandLine(pid)?.argv, let first = argv.first else { return nil }
+        let names = Set(AgentCLI.catalog.flatMap(\.binaries))
+        func base(_ s: String) -> String { (s as NSString).lastPathComponent }
+        if names.contains(base(first)) { return base(first) }
+        if ["node", "bun", "deno"].contains(base(first)), argv.count > 1, names.contains(base(argv[1])) {
+            return base(argv[1])
+        }
+        return nil
+    }
 }

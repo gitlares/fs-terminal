@@ -170,7 +170,7 @@ extension LmuxController {
                   doneAt: done(p) ? (p.lastAlertAt ?? Date()).timeIntervalSince1970 : nil,
                   alertDetail: done(p) ? p.alertDetail : nil,
                   attentionSince: done(p) ? p.attentionSince?.timeIntervalSince1970 : nil,
-                  pinned: p.pinned ? true : nil, launch: p.launchCommand)
+                  pinned: p.pinned ? true : nil, launch: p.launchCommand ?? agentToRelaunch(p))
         }
         var f = LayoutFile()
         f.workspaces = model.workspaces.map {

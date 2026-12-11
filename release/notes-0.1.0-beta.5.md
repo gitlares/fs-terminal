@@ -1,0 +1,1 @@
+- **Agents come back even without hooks:** FS Terminal now notes which agent CLI runs in each terminal (also one you typed by hand) and starts it again there on relaunch. Claude Code and Codex still resume the same conversation when their hooks are active.
