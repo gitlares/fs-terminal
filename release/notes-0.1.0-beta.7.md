@@ -1,0 +1,1 @@
+- **Agents can work together:** with Settings → Agents can talk to each other (off by default), an agent can list the other terminals, send one a message and wait for its answer, through the MCP tools `terminals_list`, `terminal_send` and `terminal_wait` (or `fsterm list / send / wait`).

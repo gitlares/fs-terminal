@@ -154,6 +154,21 @@ Isolation:
 - Cookies, tokens and passwords are never exposed. Agent page scripts run in an isolated
   JavaScript world, and evaluate only runs in agent browsers.
 
+### Agents working together
+
+With **Settings → Agents can talk to each other** on (off by default), an agent can hand work to
+an agent in another terminal and read its answer, through the same MCP server as the browser
+tools or the CLI:
+
+| MCP tool | CLI | What it does |
+|---|---|---|
+| `terminals_list` | `fsterm list` | Terminals with their project, agent, state and folder |
+| `terminal_send` | `fsterm send --pane ID TEXT` | Types a message there and presses Enter |
+| `terminal_wait` | `fsterm wait ID` | Waits until that agent is done or needs you, and returns its reply |
+
+What an agent sends runs in the other terminal as if you typed it, so keep it off unless you
+want agents to coordinate. Listing and waiting work either way.
+
 ### Updates
 
 Release builds check for updates with [Sparkle](https://sparkle-project.org): an EdDSA-signed

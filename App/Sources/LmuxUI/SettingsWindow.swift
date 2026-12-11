@@ -88,6 +88,7 @@ public final class SettingsModel {
     public var hibernateBrowsers = true
     public var linksInApp = true
     public var claudeArtifacts = true
+    public var agentsTalk = false
     public var mcpAgents = ""
     public var hooksInstalled = false
     /// Codex CLI: found on this Mac, lmux's hooks installed, and whether Codex trusted them.
@@ -129,6 +130,7 @@ public final class SettingsModel {
         hibernateBrowsers = c.settings.hibernateBrowsers
         linksInApp = c.settings.linksInApp
         claudeArtifacts = c.settings.claudeArtifacts
+        agentsTalk = c.allowCrossPaneSend
         mcpAgents = c.settings.mcpAgents
         refreshHooks()
         cmuxFound = CmuxSources.current.exists
@@ -204,6 +206,7 @@ public final class SettingsModel {
     func setRemoveAction(_ a: LmuxSettings.RemoveAction) { removeAction = a; controller?.settings.removeAction = a }
     func setAllowExternalSend(_ on: Bool) { allowExternalSend = on; controller?.defaults.set(on, forKey: "allowExternalSend") }
     func setLinksInApp(_ on: Bool) { linksInApp = on; controller?.settings.linksInApp = on }
+    func setAgentsTalk(_ on: Bool) { agentsTalk = on; controller?.defaults.set(on, forKey: "allowCrossPaneSend") }
     func setClaudeArtifacts(_ on: Bool) {
         claudeArtifacts = on
         controller?.settings.claudeArtifacts = on
@@ -624,6 +627,13 @@ struct GeneralTab: View {
                              ? (model.mcpAgents.isEmpty ? "Registered with the agent CLIs found (Claude Code, Codex, Gemini)."
                                                         : "Registered with \(model.mcpAgents.replacingOccurrences(of: ",", with: ", ")). Agents get their own browser, never your logins.")
                              : "Off: removed from every agent.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: Binding(get: { model.agentsTalk }, set: { model.setAgentsTalk($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Agents can talk to each other")
+                        Text("An agent may type into another terminal (terminal_send, fsterm send) and wait for its answer. What it sends runs there as if you typed it, so leave this off unless you want agents to coordinate.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

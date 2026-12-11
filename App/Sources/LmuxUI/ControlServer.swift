@@ -361,8 +361,8 @@ extension LmuxController {
             case .sent: return ["ok": true]
             case .noSuchPane: return ["ok": false, "error": "no such pane: \(pane)"]
             case .crossPaneDenied:
-                return ["ok": false, "error": "sending to another pane from inside FS Terminal is off "
-                        + "(defaults write dev.fsterminal.app allowCrossPaneSend -bool true)"]
+                return ["ok": false, "error": "agents can't send to other terminals: the user can turn on "
+                        + "Settings → Agents can talk to each other"]
             case .externalDenied:
                 return ["ok": false, "error": Self.externalSendOff]
             case .paneBusy:

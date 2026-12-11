@@ -139,7 +139,69 @@ let mcpTools: [[String: Any]] = [
     tool("browser_console", "Console messages and page errors captured since the page opened (agent browsers).",
          ["clear": ["type": "boolean"]]),
     tool("browser_close", "Close the browser (frees its memory)."),
+    terminalTool("terminals_list", "List FS Terminal's terminals: id, project, workspace, the agent running (claude, codex, …), "
+                 + "its state (working, needs-you, done, idle) and folder. Yours is marked."),
+    terminalTool("terminal_send", "Type a message into another terminal, as if the user typed it, and press Enter (agent CLIs "
+                 + "take it as a prompt). Only works when the user turned on Settings → Agents can talk to each other. "
+                 + "Then use terminal_wait to get the answer.",
+                 ["pane": ["type": "string", "description": "Terminal id from terminals_list."],
+                  "text": ["type": "string"],
+                  "enter": ["type": "boolean", "description": "Press Enter after the text (default true)."]],
+                 required: ["pane", "text"]),
+    terminalTool("terminal_wait", "Wait until a terminal's agent finishes its turn or needs the user, and return its state and "
+                 + "its last reply.",
+                 ["pane": ["type": "string"],
+                  "until": ["type": "string", "enum": ["settled", "done", "needs-you", "idle", "any"],
+                            "description": "Default settled: done, needs-you or idle."],
+                  "timeout": ["type": "number", "description": "Seconds (default 600)."]],
+                 required: ["pane"]),
 ]
+
+private func terminalTool(_ name: String, _ description: String, _ props: [String: Any] = [:], required: [String] = []) -> [String: Any] {
+    ["name": name, "description": description,
+     "inputSchema": ["type": "object", "properties": props, "required": required] as [String: Any]]
+}
+
+/// terminals_list / terminal_send / terminal_wait: the app's list, send and wait commands.
+private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: Any] {
+    func text(_ s: String, error: Bool = false) -> [String: Any] {
+        var r: [String: Any] = ["content": [["type": "text", "text": s]]]
+        if error { r["isError"] = true }
+        return r
+    }
+    switch name {
+    case "terminals_list":
+        let r = browserRequest(["cmd": "list"], timeout: 5)
+        guard r["ok"] as? Bool == true, let wss = r["workspaces"] as? [[String: Any]] else { return text(r["error"] as? String ?? "failed", error: true) }
+        let me = env["LMUX_PANE_ID"] ?? ""
+        var lines: [String] = []
+        for ws in wss {
+            for p in ws["panes"] as? [[String: Any]] ?? [] {
+                let id = p["id"] as? String ?? ""
+                var bits = [id, clean(ws["project"]).isEmpty ? "-" : clean(ws["project"]), clean(ws["title"]),
+                            clean(p["agent"]).isEmpty ? "shell" : clean(p["agent"]), clean(p["state"]), clean(p["cwd"])]
+                if id == me { bits.append("(this terminal)") }
+                lines.append(bits.joined(separator: " | "))
+            }
+        }
+        return text("id | project | workspace | agent | state | folder\n" + lines.joined(separator: "\n"))
+    case "terminal_send":
+        guard let pane = args["pane"] as? String, let t = args["text"] as? String else { return text("pane and text are required", error: true) }
+        let enter = args["enter"] as? Bool ?? true
+        let r = browserRequest(["cmd": "send", "pane": pane, "text": enter ? t + "\n" : t], timeout: 10)
+        return r["ok"] as? Bool == true ? text("sent to \(pane)") : text(r["error"] as? String ?? "failed", error: true)
+    default:  // terminal_wait
+        guard let pane = args["pane"] as? String else { return text("pane is required", error: true) }
+        let until = args["until"] as? String ?? "settled"
+        let timeout = (args["timeout"] as? Double) ?? Double(args["timeout"] as? Int ?? 600)
+        let r = browserRequest(["cmd": "wait", "target": pane, "until": until], timeout: max(1, timeout))
+        if r["gone"] as? Bool == true { return text("\(pane) is gone", error: true) }
+        guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
+        let state = clean(r["state"])
+        let reply = state == "done" ? r["reply"] as? String ?? "" : r["detail"] as? String ?? ""
+        return text(state + (reply.isEmpty ? "" : "\n\n" + clean(reply, keepNewlines: true)))
+    }
+}
 
 private func writeMessage(_ obj: [String: Any]) {
     guard var d = try? JSONSerialization.data(withJSONObject: obj) else { return }
@@ -148,6 +210,7 @@ private func writeMessage(_ obj: [String: Any]) {
 }
 
 private func toolResult(_ name: String, _ args: [String: Any]) -> [String: Any] {
+    if name.hasPrefix("terminal") { return terminalResult(name, args) }
     var req = args
     req["cmd"] = name
     if let r = req["ref"] as? Int { req["ref"] = String(r) }
@@ -197,7 +260,9 @@ func runMCP() -> Never {
                       "capabilities": ["tools": [String: Any]()],
                       "serverInfo": ["name": "fsterminal-browser", "version": "0.1.0"],
                       "instructions": "Drive FS Terminal's built-in browser: open localhost, snapshot, click, type, screenshot, read console errors. "
-                        + "Agent browsers never carry the user's cookies; the user's own browser is off-limits unless they share it."]
+                        + "Agent browsers never carry the user's cookies; the user's own browser is off-limits unless they share it. "
+                        + "terminals_list, terminal_send and terminal_wait let agents in other FS Terminal terminals work together "
+                        + "(sending needs the user's OK in Settings)."]
         case "ping":
             result = [:]
         case "tools/list":
