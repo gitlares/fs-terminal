@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>FS Terminal</title>
+    <link>https://github.com/gitlares/fs-terminal</link>
+    <item>
+      <title>FS Terminal 0.1.0-beta</title>
+      <pubDate>Fri, 11 Dec 2026 22:33:14 GMT</pubDate>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>0.1.0-beta</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/gitlares/fs-terminal/releases/tag/v0.1.0-beta</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta/FS-Terminal-0.1.0-beta.zip" sparkle:edSignature="4p4/CaWz800bFrs+uHTELBxw0fvO0PqijBsY7rDzgRfCnZ0hrdP42TchBEJOylw/N0arH4CQTyFi8PA376MlAw==" length="9259951" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>

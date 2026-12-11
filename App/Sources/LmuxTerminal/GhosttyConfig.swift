@@ -10,6 +10,13 @@ import GhosttyKit
 public enum LmuxConfig {
     /// lmux's Korean default font (bundled), also used for the Hangul codepoint map.
     public static let defaultFontFamily = "D2Coding"
+    /// FS Terminal ships without D2Coding (8 MB) unless built with FSTERM_KOREAN_FONT=1: without it,
+    /// Hangul falls back to the system's font and nothing names the missing family.
+    public static let hasKoreanFont: Bool = {
+        if ProcessInfo.processInfo.environment["LMUX_FONTS_DIR"] != nil { return true }
+        guard let res = Bundle.main.resourceURL else { return false }
+        return FileManager.default.fileExists(atPath: res.appendingPathComponent("Fonts/D2Coding-Regular.ttf").path)
+    }()
 
     /// Default theme, used when the user's Ghostty config does not set `theme`.
     public static let defaultTheme = "light:Nord Light,dark:Nord"
@@ -92,9 +99,9 @@ public enum LmuxConfig {
         // ⇧⌘J is lmux's "next pane that needs input"; Ghostty's default binds it to
         // write_screen_file:paste. Unbound here, before the user's config, so a user binding still wins.
         before.append("keybind = super+shift+j=unbind")
-        before += hangulRanges.map { "font-codepoint-map = \($0)=\(defaultFontFamily)" }
+        if hasKoreanFont { before += hangulRanges.map { "font-codepoint-map = \($0)=\(defaultFontFamily)" } }
         var after: [String] = []
-        if fontProfile == .korean && !userSets("font-family") {
+        if fontProfile == .korean && hasKoreanFont && !userSets("font-family") {
             after.append("font-family = \(defaultFontFamily)")
         }
         return Plan(beforeUser: before, afterUser: after)

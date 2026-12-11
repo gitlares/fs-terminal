@@ -329,6 +329,8 @@ extension LmuxController {
                 return ["ok": false, "error": "no such pane: \(target.id)"]
             }
             return ["ok": true, "workspace": tab.workspace?.id ?? "", "pane": tab.id]
+        case "show_url":
+            return handleShowURL(req)
         case "list":
             return ["ok": true, "workspaces": model.workspaces.map { ws in
                 ["id": ws.id, "title": ws.title, "selected": ws.id == model.selectedID,

@@ -507,6 +507,9 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         if let bin = paths.binDir?.path {
             let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
             env["PATH"] = bin + ":" + path
+            // FS Terminal: agent CLIs open pages through $BROWSER (Claude Code's artifacts): the
+            // side browser, or the default one (fsterm-open decides with the app, `open` otherwise).
+            if FileManager.default.isExecutableFile(atPath: bin + "/fsterm-open") { env["BROWSER"] = bin + "/fsterm-open" }
         }
         // A restored Claude pane gets its session's settings (CLAUDE_CONFIG_DIR, …) through the
         // shell's environment instead of typed `VAR=x` assignments (which shell history keeps).
@@ -725,9 +728,12 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             model.selection = []
             model.selectionAnchorID = ws.id
         }
+        let previous = model.selected
         model.selectedID = ws.id
         rebuildContent()
         focusCurrent()
+        if previous !== ws { scheduleHibernation(previous?.browser) }
+        scheduleHibernation(ws.browser)
         scheduleSave()
     }
 

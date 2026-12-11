@@ -48,8 +48,16 @@ public final class BrowserPanel: SplitRatio {
     @ObservationIgnored var loadWaiters: [(Bool, String?) -> Void] = []
     /// Asked before a local file outside the workspace's folders is shown (nil: refuse).
     @ObservationIgnored var confirmFile: ((URL) -> Bool)?
+    /// Pending hibernation (a hidden browser gives WebKit back after a while; see Browser.swift).
+    @ObservationIgnored var hibernateWork: DispatchWorkItem?
+    /// A sign-in popup is open: never hibernate under it.
+    var hasPopups: Bool { delegate?.hasPopups ?? false }
 
     static let consoleCap = 300
+    /// The toolbar's grid button: the user's Claude artifacts (claude.ai/artifacts lists them all).
+    static let artifactsGallery = URL(string: "https://claude.ai/artifacts")!
+    /// Where a browser the user opens empty starts (one static page: artifacts, localhost, shortcuts).
+    static let startPage = URL(string: "https://gitlares.github.io/fs-terminal/")!
     /// The agents' cookie jar (fixed, so their localhost logins survive a relaunch).
     static let agentStore = UUID(uuidString: "0F5E7E12-6A0B-4B8B-9C1F-5A6E2B7C9D01")!
     /// Isolated JavaScript world for snapshot / click / type: page scripts can't see or spoof it.
@@ -115,6 +123,8 @@ public final class BrowserPanel: SplitRatio {
 
     /// Free WebKit: the view leaves the window, the web view and its process go.
     func tearDown() {
+        hibernateWork?.cancel()
+        hibernateWork = nil
         observations.forEach { $0.invalidate() }
         observations = []
         if let wv = webView {
@@ -268,6 +278,7 @@ public final class BrowserPanel: SplitRatio {
 final class BrowserDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     weak var panel: BrowserPanel?
     private var popups: [NSWindow] = []
+    var hasPopups: Bool { !popups.isEmpty }
 
     init(panel: BrowserPanel) { self.panel = panel }
 
@@ -378,6 +389,10 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         guard let w = self?.webView else { return }
         if w.isLoading { w.stopLoading() } else { w.reload() }
     }
+    private lazy var gallery = button("square.grid.2x2", "Your Claude artifacts") { [weak self] in
+        guard let p = self?.panel else { return }
+        _ = p.open(BrowserPanel.artifactsGallery, typed: false)
+    }
     private lazy var shot = button("camera", "Screenshot to clipboard and Downloads") { [weak self] in self?.screenshot() }
     private lazy var external = button("safari", "Open in default browser") { [weak self] in
         if let u = self?.panel?.url { NSWorkspace.shared.open(u) }
@@ -411,7 +426,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         badge.font = .systemFont(ofSize: 10, weight: .medium)
         badge.textColor = T.Colors.textTertiary.nsColor
         badge.toolTip = "Agents' browser: its own cookies, none of yours"
-        for v: NSView in [back, forward, reload, address, badge, shot, external, share, maximize, close] { bar.addSubview(v) }
+        for v: NSView in [back, forward, reload, address, badge, gallery, shot, external, share, maximize, close] { bar.addSubview(v) }
         badge.isHidden = panel.profile != .agent
         share.isHidden = panel.profile != .personal
         refresh()
@@ -460,7 +475,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         var x: CGFloat = 6
         for b in [back, forward, reload] { b.frame = NSRect(x: x, y: y, width: s, height: s); x += s + 2 }
         var right = bounds.width - 6
-        for b in [close, maximize, share, external, shot] where !b.isHidden {
+        for b in [close, maximize, share, external, shot, gallery] where !b.isHidden {
             right -= s
             b.frame = NSRect(x: right, y: y, width: s, height: s)
             right -= 2

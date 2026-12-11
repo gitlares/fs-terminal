@@ -66,25 +66,35 @@ Marketing
 
 macOS's own WebKit. No Chromium, no Electron.
 
-- `⇧⌘B` docks a browser beside the workspace's panes, sharing the same draggable divider as
-  splits. The expand button makes it fill the workspace. `⌘L` jumps to the address bar.
+- `⇧⌘B`, or the globe in a pane's header, docks a browser beside the workspace's panes, sharing
+  the same draggable divider as splits. The expand button makes it fill the workspace. `⌘L` jumps
+  to the address bar. A new browser starts at [the project page](https://gitlares.github.io/fs-terminal/)
+  (your artifacts, localhost shortcuts, keys).
+- **Links open here by default.** ⌘-click a web link in a terminal and it opens in the side
+  browser; ⌥⌘-click opens your default browser. Settings → General → "Open links in the side
+  browser" flips the default.
 - Back, forward, reload, address bar (`localhost:3000`, URLs or a search), open in your default
   browser, and a screenshot (copied to the clipboard and saved to Downloads).
 - Cookies and logins persist. HTTPS, `localhost`, and local HTML files inside the project's
   folders all load. A file outside them asks first.
 - **WebKit only starts when you open a browser.** A browser restored after relaunch is just a URL
   until you look at it, and closing one releases its WebKit processes.
+- **Hidden browsers hibernate.** A browser out of sight for 5 minutes gives its WebKit back
+  (about 65 MB) and keeps only its URL; it reloads when you look at it or an agent drives it.
+  Unsent form text is lost. Settings → General turns this off.
 
 ### Claude Artifacts
 
 Official artifacts open as the real thing, from claude.ai. There is no clone and nothing is
 re-rendered locally.
 
-- ⌘-click an artifact link (`https://claude.ai/code/artifact/…`) in any terminal and it opens in
-  the workspace's browser. ⌥⌘-click opens *any* web link there; a plain ⌘-click on other links
-  still goes to your default browser.
-- **Browser → Claude Artifacts** opens `https://claude.ai/artifacts`, and **Claude Code
-  Artifacts** opens `https://claude.ai/code/artifacts`.
+- **Artifacts Claude Code opens land in the side browser.** FS Terminal sets `$BROWSER` in its
+  panes to `fsterm-open`, which Claude Code (and most CLIs) use to open pages: web pages go to
+  the browser beside that pane, signed in as you. Sign-in and OAuth pages still go to your
+  default browser, and so does everything when the app isn't running.
+- ⌘-click an artifact link (`https://claude.ai/artifact/…`) in any terminal to open it there too.
+- The grid button in the browser's toolbar lists your artifacts (`https://claude.ai/artifacts`);
+  **Browser → Claude Code Artifacts** opens `https://claude.ai/code/artifacts`.
 - You sign in to claude.ai inside the browser yourself, once. FS Terminal never reads, imports or
   copies cookies from other browsers, and uses no private APIs. The user agent is WebKit's own
   plus `FSTerminal/0.1`, with no impersonation.
@@ -128,9 +138,11 @@ Isolation:
 
 ### Updates
 
-Release builds check for updates with [Sparkle](https://sparkle-project.org) (EdDSA-signed
-appcast, at most once a day, on Sparkle's own schedule). A build without `SPARKLE_PUBLIC_KEY`
-never starts the updater.
+Release builds check for updates with [Sparkle](https://sparkle-project.org): an EdDSA-signed
+[`appcast.xml`](appcast.xml) on `main`, checked once a day on Sparkle's schedule, or from
+**FS Terminal → Check for Updates…**. A build without `SPARKLE_PUBLIC_KEY` never starts the
+updater. Releases are made with `release/fsterm-release.sh VERSION BUILD --publish`, then
+`appcast.xml` is committed and pushed.
 
 ## Performance
 
@@ -140,12 +152,13 @@ moments, so treat this as indicative:
 
 | | lmux (original) | FS Terminal |
 |---|---|---|
-| App size on disk | 25.2 MB | 29.2 MB (Sparkle 2.8 MB, icon ~1 MB, code +0.24 MB) |
+| App size on disk | 25.2 MB | **20 MB** (no bundled Korean font, `-Osize`, Sparkle trimmed to 2.2 MB) |
 | 1 workspace: RAM / idle CPU / startup | 98 MB / 0.5 % / 1.2 s (cold) | 61 MB / 0.4 % / 1.0 s |
 | 10 workspaces | 83 MB / 0.55 % / 0.47 s | 95 MB / 0.45 % / 0.59 s (10 in a project) |
 | 20 workspaces | 104 MB / 0.6 % / 0.61 s | 111 MB / 0.6 % / 0.67 s (20 in a project) |
 | Browser open on localhost | — | 128 MB total (+~65 MB WebKit), 0.4 % idle CPU |
-| 10 s after closing it | — | 86 MB |
+| 10 s after closing it | — | 86 MB (WebContent and Networking processes gone) |
+| Hidden 5 min (hibernated) | — | its WebKit processes gone, URL kept |
 
 Without a browser open, FS Terminal stays at lmux's numbers: projects are a few strings per
 workspace.
@@ -158,16 +171,20 @@ App/scripts/bundle.sh         # -> App/build/FS Terminal.app
 ```
 
 For a release with updates, set `SPARKLE_PUBLIC_KEY` (from Sparkle's `generate_keys`) and
-optionally `SPARKLE_FEED_URL`, `FSTERM_VERSION` and `FSTERM_BUILD`.
+optionally `SPARKLE_FEED_URL`, `FSTERM_VERSION` and `FSTERM_BUILD`, or use
+`release/fsterm-release.sh`. `FSTERM_KOREAN_FONT=1` bundles D2Coding (8 MB) for Hangul;
+without it Hangul uses the system's font.
 
-## Known limitations (0.1)
+## Known limitations (0.1 beta)
 
 - Signing in to claude.ai with Google may be refused inside embedded web views (Google's policy).
   Use email or Apple sign-in, or open the page in your default browser.
 - Private artifacts, Teams accounts and live updates depend on your claude.ai session in the
   browser and still need checking with a real account.
 - One browser per workspace. A second one means another workspace (an agent's `browser_open`
-  creates one in the background).
+  creates one in the background, listed in the sidebar).
+- 0.1 beta is signed with a Developer ID but not notarized yet: the first time, open it from
+  System Settings → Privacy & Security → Open Anyway. Updates after that install normally.
 - The internal module names, environment variables (`LMUX_*`) and the bundled `lmux` CLI keep
   lmux's names to make merging upstream easier. `fsterm` is the same binary.
 

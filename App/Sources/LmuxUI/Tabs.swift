@@ -482,7 +482,7 @@ public final class TabStripView: NSView {
     // The buttons lane: Bonsplit's split buttons (12 pt symbols, 4 pt apart, 6 / 8 pt padding).
     private static let buttonWidth: CGFloat = 18
     private static let buttonGap: CGFloat = 4
-    static var laneWidth: CGFloat { 6 + 3 * buttonWidth + 2 * buttonGap + 8 }
+    static var laneWidth: CGFloat { 6 + 4 * buttonWidth + 3 * buttonGap + 8 }
 
     weak var node: SplitNode?
     weak var controller: LmuxController?
@@ -591,7 +591,7 @@ public final class TabStripView: NSView {
         return NSRect(x: c.minX - 2 - Self.slot, y: c.minY, width: Self.slot, height: Self.slot)
     }
 
-    /// The buttons on the right: 0 new tab, 1 split right, 2 split down.
+    /// The buttons on the right: 0 new tab, 1 split right, 2 split down, 3 side browser (FS Terminal).
     func buttonRect(_ b: Int) -> NSRect {
         let x = bounds.width - Self.laneWidth + 6 + CGFloat(b) * (Self.buttonWidth + Self.buttonGap)
         return NSRect(x: x, y: 0, width: Self.buttonWidth, height: bounds.height)
@@ -602,7 +602,7 @@ public final class TabStripView: NSView {
         return items.indices.first { tabRect($0).minX <= p.x && p.x < tabRect($0).maxX }
     }
 
-    func button(at p: NSPoint) -> Int? { (0..<3).first { buttonRect($0).contains(p) } }
+    func button(at p: NSPoint) -> Int? { (0..<4).first { buttonRect($0).contains(p) } }
 
     /// Where a tab dropped at `x` goes: before the tab whose middle is right of `x`.
     func insertionIndex(at x: CGFloat) -> Int {
@@ -713,7 +713,7 @@ public final class TabStripView: NSView {
             let sz = ModeBadge.size(b)
             ModeBadge.draw(b, in: NSRect(x: tabsWidth + 4, y: (bounds.height - sz.height) / 2, width: sz.width, height: sz.height))
         }
-        for (b, name) in ["terminal", "square.split.2x1", "square.split.1x2"].enumerated() {
+        for (b, name) in ["terminal", "square.split.2x1", "square.split.1x2", "globe"].enumerated() {
             symbol(name, 12, b == hoveredButton ? active : inactive, in: buttonRect(b), weight: .regular)
         }
     }
@@ -778,7 +778,8 @@ public final class TabStripView: NSView {
         switch b {
         case 0: c.newTab(shown)
         case 1: c.split(shown, .right)
-        default: c.split(shown, .down)
+        case 2: c.split(shown, .down)
+        default: c.selectTab(shown); c.toggleBrowser()
         }
     }
 

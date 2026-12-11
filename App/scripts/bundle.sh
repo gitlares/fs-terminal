@@ -18,9 +18,12 @@ if [ -d "$GHOSTTY/.git" ] && ! git -C "$GHOSTTY" apply --reverse --check "$APP_D
   if [ "$CONFIG" = release ]; then echo "error: $msg" >&2; exit 1; fi
   echo "warning: $msg" >&2
 fi
-swift build -c "$CONFIG" --product lmux
-swift build -c "$CONFIG" --product lmux-cli
-BINDIR="$(swift build -c "$CONFIG" --show-bin-path)"
+# FS Terminal: release builds optimize for size (the terminal's hot path is libghostty, not Swift).
+SIZE_FLAGS=()
+[ "$CONFIG" = release ] && [ "${FSTERM_OSIZE:-1}" = 1 ] && SIZE_FLAGS=(-Xswiftc -Osize)
+swift build -c "$CONFIG" ${SIZE_FLAGS[@]+"${SIZE_FLAGS[@]}"} --product lmux
+swift build -c "$CONFIG" ${SIZE_FLAGS[@]+"${SIZE_FLAGS[@]}"} --product lmux-cli
+BINDIR="$(swift build -c "$CONFIG" ${SIZE_FLAGS[@]+"${SIZE_FLAGS[@]}"} --show-bin-path)"
 BIN="$BINDIR/lmux"
 # AppKit keeps old behavior for a binary linked against an old SDK (⌘-drag in the sidebar breaks).
 # A toolchain without a full Xcode can record SDK 14.0 here whatever SDK it compiled with.
@@ -30,8 +33,8 @@ if [ "${SDK%%.*}" -lt 26 ] 2>/dev/null || [ -z "$SDK" ]; then
   exit 1
 fi
 # lmux-hook (Claude Code hook client) comes from the Core package.
-(cd "$APP_DIR/../Core" && swift build -c "$CONFIG" --product lmux-hook)
-HOOK="$(cd "$APP_DIR/../Core" && swift build -c "$CONFIG" --show-bin-path)/lmux-hook"
+(cd "$APP_DIR/../Core" && swift build -c "$CONFIG" ${SIZE_FLAGS[@]+"${SIZE_FLAGS[@]}"} --product lmux-hook)
+HOOK="$(cd "$APP_DIR/../Core" && swift build -c "$CONFIG" ${SIZE_FLAGS[@]+"${SIZE_FLAGS[@]}"} --show-bin-path)/lmux-hook"
 
 OUT="$APP_DIR/build/FS Terminal.app"
 rm -rf "$OUT"
@@ -42,11 +45,17 @@ cp "$BIN" "$OUT/Contents/MacOS/lmux"
 cp "$BINDIR/lmux-cli" "$OUT/Contents/Resources/bin/lmux"
 # FS Terminal: the same CLI under its own name (`fsterm browser …`, `fsterm mcp`).
 ln -s lmux "$OUT/Contents/Resources/bin/fsterm"
+# $BROWSER in its panes: pages agents open go to the side browser (or `open`).
+ln -s lmux "$OUT/Contents/Resources/bin/fsterm-open"
 cp "$HOOK" "$OUT/Contents/Resources/bin/lmux-hook"
 cp "$APP_DIR/../assets/AppIcon.icns" "$OUT/Contents/Resources/AppIcon.icns"
 # FS Terminal: Sparkle (updates) ships next to the binary, found through an rpath.
 mkdir -p "$OUT/Contents/Frameworks"
 ditto "$BINDIR/Sparkle.framework" "$OUT/Contents/Frameworks/Sparkle.framework"
+# Not sandboxed: Sparkle's XPC services aren't used; headers are for compiling against it.
+SPK="$OUT/Contents/Frameworks/Sparkle.framework"
+rm -rf "$SPK/Versions/B/XPCServices" "$SPK/Versions/B/Headers" "$SPK/Versions/B/PrivateHeaders" \
+  "$SPK/Versions/B/Modules" "$SPK/XPCServices" "$SPK/Headers" "$SPK/PrivateHeaders" "$SPK/Modules"
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$OUT/Contents/MacOS/lmux" 2>/dev/null || true
 
 # libghostty resources. Ghostty finds them by looking for
@@ -56,13 +65,15 @@ cp -R "$GHOSTTY/zig-out/share/ghostty/shell-integration" "$OUT/Contents/Resource
 # Only the default theme pair is bundled (the full set is ~3.2 MB / 800+ files).
 cp "$APP_DIR/Resources/themes/"* "$OUT/Contents/Resources/ghostty/themes/"
 # Fonts as TTF (CoreText maps a TTF; a WOFF is inflated into the heap, ~33 MB for the two faces).
-for f in "$APP_DIR/Resources/Fonts/"*; do
+# FS Terminal: the Korean font (D2Coding, 8 MB) only with FSTERM_KOREAN_FONT=1.
+[ "${FSTERM_KOREAN_FONT:-0}" = 1 ] && for f in "$APP_DIR/Resources/Fonts/"*; do
   case "$f" in
     *.woff) python3 "$APP_DIR/scripts/woff-to-ttf.py" "$f" "$OUT/Contents/Resources/Fonts/$(basename "${f%.woff}").ttf" ;;
     *) cp "$f" "$OUT/Contents/Resources/Fonts/" ;;
   esac
 done
-xcrun swift "$APP_DIR/scripts/check-fonts.swift" "$OUT/Contents/Resources/Fonts"
+if [ "${FSTERM_KOREAN_FONT:-0}" = 1 ]; then xcrun swift "$APP_DIR/scripts/check-fonts.swift" "$OUT/Contents/Resources/Fonts"
+else rmdir "$OUT/Contents/Resources/Fonts" 2>/dev/null || true; fi
 cp "$APP_DIR/../LICENSE" "$APP_DIR/THIRD_PARTY_NOTICES.md" "$OUT/Contents/Resources/"
 
 cat > "$OUT/Contents/Info.plist" <<'PLIST'
@@ -128,7 +139,7 @@ fi
 # FS Terminal: version and update feed. Without SPARKLE_PUBLIC_KEY the updater stays off.
 PLIST_FILE="$OUT/Contents/Info.plist"
 sed -i '' -e "s|__VERSION__|${FSTERM_VERSION:-0.1.0}|" -e "s|__BUILD__|${FSTERM_BUILD:-1}|" \
-  -e "s|__FEED__|${SPARKLE_FEED_URL:-https://github.com/gitlares/fs-terminal/releases/latest/download/appcast.xml}|" \
+  -e "s|__FEED__|${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/gitlares/fs-terminal/main/appcast.xml}|" \
   -e "s|__EDKEY__|${SPARKLE_PUBLIC_KEY:-}|" "$PLIST_FILE"
 
 # Ad-hoc sign so TCC / input methods treat it as a stable app identity (Sparkle's helpers first).

@@ -85,6 +85,8 @@ public final class SettingsModel {
     public var removeAction: LmuxSettings.RemoveAction = .ask
     public var allowExternalSend = false
     public var agentBrowserMCP = true
+    public var hibernateBrowsers = true
+    public var linksInApp = true
     public var mcpAgents = ""
     public var hooksInstalled = false
     /// Codex CLI: found on this Mac, lmux's hooks installed, and whether Codex trusted them.
@@ -123,6 +125,8 @@ public final class SettingsModel {
         removeAction = c.settings.removeAction
         allowExternalSend = c.defaults.bool(forKey: "allowExternalSend")
         agentBrowserMCP = c.settings.agentBrowserMCP
+        hibernateBrowsers = c.settings.hibernateBrowsers
+        linksInApp = c.settings.linksInApp
         mcpAgents = c.settings.mcpAgents
         refreshHooks()
         cmuxFound = CmuxSources.current.exists
@@ -197,6 +201,12 @@ public final class SettingsModel {
     func setRestoreScrollback(_ on: Bool) { restoreScrollback = on; controller?.settings.restoreScrollback = on }
     func setRemoveAction(_ a: LmuxSettings.RemoveAction) { removeAction = a; controller?.settings.removeAction = a }
     func setAllowExternalSend(_ on: Bool) { allowExternalSend = on; controller?.defaults.set(on, forKey: "allowExternalSend") }
+    func setLinksInApp(_ on: Bool) { linksInApp = on; controller?.settings.linksInApp = on }
+    func setHibernateBrowsers(_ on: Bool) {
+        hibernateBrowsers = on
+        controller?.settings.hibernateBrowsers = on
+        controller?.model.workspaces.forEach { controller?.scheduleHibernation($0.browser) }
+    }
     func setAgentBrowserMCP(_ on: Bool) {
         agentBrowserMCP = on
         controller?.settings.agentBrowserMCP = on
@@ -575,6 +585,20 @@ struct GeneralTab: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("× on a Claude message")
                         Text("Also ⌘Z after a send. Restoring files puts back the ones Claude edited with its own tools.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: Binding(get: { model.linksInApp }, set: { model.setLinksInApp($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Open links in the side browser")
+                        Text("⌘-click, and pages agents open (Claude artifacts too). ⌥⌘-click opens your default browser; sign-in pages always go there.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: Binding(get: { model.hibernateBrowsers }, set: { model.setHibernateBrowsers($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Free hidden browsers after 5 minutes")
+                        Text("Saves about 65 MB each. The page reloads when you come back; unsent form text is lost.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

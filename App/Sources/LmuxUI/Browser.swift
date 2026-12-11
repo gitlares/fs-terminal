@@ -21,7 +21,7 @@ extension LmuxController {
             }
             return newBrowserWorkspace(url, project: model.project(ws.projectID), select: select)
         }
-        let b = attachBrowser(to: ws, profile: .personal, url: url)
+        let b = attachBrowser(to: ws, profile: .personal, url: url ?? BrowserPanel.startPage)
         if select { showBrowser(ws) } else { scheduleSave() }
         return b
     }
@@ -100,17 +100,43 @@ extension LmuxController {
 
     /// Terminal links: a claude.ai artifact link (⌘-click) opens in the workspace's browser, as
     /// does any web link ⌥⌘-clicked. Everything else goes to the system as before.
+    /// ⌘-click on a terminal link: web links open in the side browser (Settings: "Open links in
+    /// FS Terminal", default on); ⌥ picks the other place (the default browser, or the side one).
     func openTerminalLinkInApp(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         let option = NSEvent.modifierFlags.contains(.option)
-        guard option || Self.isClaudeArtifact(url) else { return false }
+        guard settings.linksInApp != option else { return false }
         openInBrowser(url)
         return true
     }
 
     nonisolated static func isClaudeArtifact(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(), host == "claude.ai" else { return false }
-        return url.path.hasPrefix("/code/artifact") || url.path.hasPrefix("/artifacts") || url.path.hasPrefix("/public/artifacts")
+        return url.path.hasPrefix("/artifact") || url.path.hasPrefix("/code/artifact") || url.path.hasPrefix("/public/artifact")
+    }
+
+    /// Sign-in and authorization pages stay in the default browser (password managers, passkeys,
+    /// and providers that refuse embedded browsers), even when links open here.
+    nonisolated static func looksLikeSignIn(_ url: URL) -> Bool {
+        if isClaudeArtifact(url) { return false }
+        let s = (url.path + "?" + (url.query ?? "")).lowercased()
+        return ["oauth", "authorize", "login", "signin", "sign-in", "sign_in", "/auth", "device", "callback", "sso"]
+            .contains { s.contains($0) } || (url.host ?? "").lowercased().hasPrefix("accounts.")
+    }
+
+    /// `$BROWSER` in FS Terminal's panes (`fsterm-open`): what an agent CLI opens (Claude Code's
+    /// artifacts, docs, a dev server) shows in the side browser of the pane's workspace, on screen
+    /// only when that workspace is. Anything else answers `external` and the CLI runs `open`.
+    func handleShowURL(_ req: [String: Any]) -> [String: Any] {
+        guard let raw = req["url"] as? String, let url = URL(string: raw),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              settings.linksInApp, !Self.looksLikeSignIn(url) else { return ["ok": true, "external": true] }
+        let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
+        guard let ws = caller?.workspace ?? model.selected else { return ["ok": true, "external": true] }
+        let visible = ws === model.selected
+        let b = openInBrowser(url, in: ws, select: visible)
+        if visible { NSApp.activate() }
+        return ["ok": true, "external": false, "browser": b?.id ?? "", "workspace": ws.id]
     }
 
     // MARK: - Agent commands
@@ -183,8 +209,50 @@ extension LmuxController {
             return {}
         }
         if let denial = browserDenial(b, op: op) { fail(denial); return {} }
-        // A hidden browser still has to exist to be driven: make its view (WebKit) now.
+        // A hidden or hibernated browser still has to exist to be driven: make its view (WebKit)
+        // now; a hibernated one reloads its page first.
+        let woke = !b.hasView
         _ = b.view
+        scheduleHibernation(b)
+        if woke, b.url != nil, !["browser_navigate", "browser_console", "browser_close"].contains(op) {
+            var started = false
+            let go: () -> Void = { [weak self, weak b] in
+                guard !started, let self, let b else { return }
+                started = true
+                _ = self.runBrowserOp(op, b, req, reply)
+            }
+            b.loadWaiters.append { _, _ in go() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { go() }
+            return { started = true }
+        }
+        return runBrowserOp(op, b, req, reply)
+    }
+
+    /// A browser out of sight this long gives WebKit back (about 65 MB): its URL stays, and it
+    /// reloads when shown or driven again. Scroll position and unsent form text are lost.
+    static var hibernateAfter: TimeInterval { Double(ProcessInfo.processInfo.environment["FSTERM_HIBERNATE_AFTER"] ?? "") ?? 5 * 60 }
+
+    /// (Re)start the countdown for `b`, or cancel it when `b` is on screen. Event-driven: no timer
+    /// runs while nothing is hidden.
+    func scheduleHibernation(_ b: BrowserPanel?) {
+        guard let b else { return }
+        b.hibernateWork?.cancel()
+        b.hibernateWork = nil
+        guard b.hasView, settings.hibernateBrowsers, b.workspace !== model.selected else { return }
+        let work = DispatchWorkItem { [weak self, weak b] in
+            MainActor.assumeIsolated {
+                guard let self, let b, b.hasView, b.workspace !== self.model.selected else { return }
+                if !b.loadWaiters.isEmpty || b.hasPopups { return self.scheduleHibernation(b) }
+                b.tearDown()
+            }
+        }
+        b.hibernateWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hibernateAfter, execute: work)
+    }
+
+    private func runBrowserOp(_ op: String, _ b: BrowserPanel, _ req: [String: Any],
+                              _ reply: @escaping ([String: Any]) -> Void) -> () -> Void {
+        func fail(_ e: String) { reply(["ok": false, "error": e]) }
         switch op {
         case "browser_navigate":
             guard let raw = req["url"] as? String, let url = BrowserPanel.url(from: raw) else { fail("browser_navigate needs url"); return {} }
@@ -245,6 +313,7 @@ extension LmuxController {
 
     private func navigate(_ b: BrowserPanel, _ url: URL, reply: @escaping ([String: Any]) -> Void) -> () -> Void {
         _ = b.view  // WebKit starts here, even for a background browser
+        scheduleHibernation(b)
         var done = false
         let finish: (Bool, String?) -> Void = { [weak b] ok, err in
             guard !done, let b else { return }

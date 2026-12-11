@@ -95,6 +95,24 @@ func socketPath() -> String {
     return dir + "/control.sock"
 }
 
+/// `fsterm-open URL…` ($BROWSER in FS Terminal's panes): each URL goes to the app, which shows it
+/// in the side browser or answers `external`; then (or with the app closed) macOS's `open`.
+func openURLs(_ urls: [String]) -> Never {
+    connectFailIsFatal = false
+    var rc: Int32 = 0
+    for u in urls {
+        var req: [String: Any] = ["cmd": "show_url", "url": u]
+        if let t = paneToken() { req["token"] = t }
+        let r = browserRequest(req, timeout: 10)
+        if r["ok"] as? Bool == true, r["external"] as? Bool == false { continue }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        p.arguments = [u]
+        do { try p.run(); p.waitUntilExit(); if p.terminationStatus != 0 { rc = p.terminationStatus } } catch { rc = 1 }
+    }
+    exit(rc)
+}
+
 /// `fsterm mcp` keeps running when the app isn't (its tools answer with an error instead).
 var connectFailIsFatal = true
 
@@ -211,6 +229,7 @@ func clean(_ v: Any?, keepNewlines: Bool = false) -> String {
 }
 
 let args = CommandLine.arguments.dropFirst()
+if (CommandLine.arguments[0] as NSString).lastPathComponent == "fsterm-open" { openURLs(Array(args)) }
 guard let cmd = args.first else { usage() }
 var req: [String: Any]
 switch cmd {

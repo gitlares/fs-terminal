@@ -121,6 +121,17 @@ public final class LmuxSettings {
         get { get("cmuxImportedAt") as? Date }
         set { put("cmuxImportedAt", newValue) }
     }
+    /// FS Terminal: web links (⌘-click, and what agent CLIs open through $BROWSER) open in the
+    /// side browser; ⌥-click uses the default browser. Default on.
+    public var linksInApp: Bool {
+        get { get("linksInApp") as? Bool ?? true }
+        set { put("linksInApp", newValue) }
+    }
+    /// FS Terminal: a browser out of sight for 5 minutes frees WebKit (reloads when shown). Default on.
+    public var hibernateBrowsers: Bool {
+        get { get("hibernateBrowsers") as? Bool ?? true }
+        set { put("hibernateBrowsers", newValue) }
+    }
     /// FS Terminal: the browser MCP is registered with the agent CLIs found. Default on.
     public var agentBrowserMCP: Bool {
         get { get("agentBrowserMCP") as? Bool ?? true }

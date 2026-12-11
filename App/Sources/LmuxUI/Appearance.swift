@@ -62,7 +62,7 @@ public enum LmuxFonts {
                 return NSFontTraitMask(rawValue: traits).contains(.fixedPitchFontMask)
             }
         })
-        out.insert(LmuxConfig.defaultFontFamily)
+        if LmuxConfig.hasKoreanFont { out.insert(LmuxConfig.defaultFontFamily) }
         out.insert(embedded)
         return out.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
