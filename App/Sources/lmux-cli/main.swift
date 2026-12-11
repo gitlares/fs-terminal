@@ -18,14 +18,14 @@ let env = ProcessInfo.processInfo.environment
 
 func usage() -> Never {
     FileHandle.standardError.write(Data("""
-    usage: lmux new-workspace [--cwd DIR] [--cmd CMD] [--background]
-           lmux new-tab [--pane ID] [--cmd CMD] [--background]
-           lmux send [--pane ID] TEXT
-           lmux notify [--title TITLE] TEXT
-           lmux list [--json]
-           lmux wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
-           lmux browser …          (built-in browser for agents; `lmux browser` for help)
-           lmux mcp                (MCP server on stdio: the browser_* tools)
+    usage: fsterm new-workspace [--cwd DIR] [--cmd CMD] [--background]
+           fsterm new-tab [--pane ID] [--cmd CMD] [--background]
+           fsterm send [--pane ID] TEXT
+           fsterm notify [--title TITLE] TEXT
+           fsterm list [--json]
+           fsterm wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
+           fsterm browser …          (built-in browser for agents; `fsterm browser` for help)
+           fsterm mcp                (MCP server on stdio: the browser_* tools)
 
     """.utf8))
     exit(2)
@@ -35,7 +35,7 @@ func usage() -> Never {
 var failStatus: Int32 = 1
 
 func fail(_ msg: String) -> Never {
-    FileHandle.standardError.write(Data("lmux: \(msg)\n".utf8))
+    FileHandle.standardError.write(Data("fsterm: \(msg)\n".utf8))
     exit(failStatus)
 }
 
@@ -168,7 +168,7 @@ func readResponse(_ fd: Int32, timeout: Double?) -> [String: Any]? {
 func request(_ obj: [String: Any]) -> [String: Any] {
     let fd = connectAndSend(obj)
     defer { close(fd) }
-    guard let r = readResponse(fd, timeout: 5), !r.isEmpty else { fail("no response from lmux") }
+    guard let r = readResponse(fd, timeout: 5), !r.isEmpty else { fail("no response from FS Terminal") }
     return r
 }
 
@@ -180,7 +180,7 @@ func wait(_ args: ArraySlice<String>) -> Never {
     let (o, rest) = parse(args, options: ["--until", "--timeout", "--pane"])
     let json = rest.contains("--json")
     let ids = rest.filter { $0 != "--json" } + (o["--pane"].map { [$0] } ?? [])
-    guard ids.count == 1, let target = ids.first else { fail("wait needs one pane or workspace id (lmux list shows them)") }
+    guard ids.count == 1, let target = ids.first else { fail("wait needs one pane or workspace id (fsterm list shows them)") }
     let until = o["--until"] ?? "settled"
     guard ["idle", "done", "needs-you", "any", "settled"].contains(until) else { fail("--until is idle, done, needs-you or any") }
     var timeout: Double?
@@ -191,13 +191,13 @@ func wait(_ args: ArraySlice<String>) -> Never {
     let fd = connectAndSend(["cmd": "wait", "target": target, "until": until])
     guard let r = readResponse(fd, timeout: timeout) else {
         close(fd)  // (the app sees the hang-up and forgets the wait)
-        FileHandle.standardError.write(Data("lmux: timed out waiting for \(target)\n".utf8))
+        FileHandle.standardError.write(Data("fsterm: timed out waiting for \(target)\n".utf8))
         exit(1)
     }
     close(fd)
-    guard !r.isEmpty else { fail("no response from lmux") }
+    guard !r.isEmpty else { fail("no response from FS Terminal") }
     if r["gone"] as? Bool == true {
-        FileHandle.standardError.write(Data("lmux: \(target) is gone\n".utf8))
+        FileHandle.standardError.write(Data("fsterm: \(target) is gone\n".utf8))
         exit(2)
     }
     guard r["ok"] as? Bool == true else { fail(r["error"] as? String ?? "failed") }

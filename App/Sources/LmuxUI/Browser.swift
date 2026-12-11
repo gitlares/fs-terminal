@@ -21,7 +21,7 @@ extension LmuxController {
             }
             return newBrowserWorkspace(url, project: model.project(ws.projectID), select: select)
         }
-        let b = attachBrowser(to: ws, profile: .personal, url: url ?? BrowserPanel.startPage)
+        let b = attachBrowser(to: ws, profile: .personal, url: url)
         if select { showBrowser(ws) } else { scheduleSave() }
         return b
     }
@@ -48,6 +48,7 @@ extension LmuxController {
     func wire(_ b: BrowserPanel, in ws: Workspace) {
         b.workspace = ws
         b.onChange = { [weak self] in self?.scheduleSave() }
+        b.onPage = { [weak self] url, title in self?.noteArtifact(url, title: title) }
         b.confirmFile = { [weak self] url in self?.confirmLocalFile(url) ?? false }
     }
 

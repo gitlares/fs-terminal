@@ -546,13 +546,14 @@ struct TitlebarCluster: View {
                         .allowsHitTesting(false)
                 }
             }
+            ArtifactsMenuButton(model: model, controller: controller)
             IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
             IconButton(symbol: "plus", help: "New Workspace (⌘N)") { controller.newWorkspace() }
         }
         .frame(height: T.Layout.titlebarButtonSize)
     }
 
-    static let width: CGFloat = 4 * T.Layout.titlebarButtonSize + 3 * 2
+    static let width: CGFloat = 5 * T.Layout.titlebarButtonSize + 4 * 2
 }
 
 struct IconButton: View {

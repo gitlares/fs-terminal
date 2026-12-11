@@ -365,7 +365,7 @@ struct AppearanceTab: View {
             } header: {
                 Text("Theme")
             } footer: {
-                Text("lmux follows the appearance: light mode uses \(SettingsModel.themeLabel(model.lightTheme)), dark mode uses \(SettingsModel.themeLabel(model.darkTheme)).")
+                Text("FS Terminal follows the appearance: light mode uses \(SettingsModel.themeLabel(model.lightTheme)), dark mode uses \(SettingsModel.themeLabel(model.darkTheme)).")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
@@ -498,7 +498,7 @@ struct FontTab: View {
 struct FontPreview: View {
     @Bindable var model: SettingsModel
     @Environment(\.colorScheme) private var scheme
-    static let sample = "❯ claude \"한글 입력 테스트 — Hello, lmux 0Oo1lI {}[]\""
+    static let sample = "❯ claude \"한글 입력 테스트 — Hello, FS Terminal 0Oo1lI {}[]\""
     static let icons = "\u{F07C}  \u{E725}  \u{F418}  \u{E0A0} main  \u{F00C} 14 passed"
 
     var body: some View {
@@ -545,7 +545,7 @@ struct NotificationsTab: View {
                 Toggle("Remind again via notification", isOn: Binding(get: { model.remindNotification }, set: { model.setRemindNotification($0) }))
                     .disabled(model.remindAfter == 0)
             } footer: {
-                Text("lmux notifies only for panes you aren’t looking at. A finished or waiting row you haven’t looked at gently breathes after the reminder delay.")
+                Text("FS Terminal notifies only for panes you aren’t looking at. A finished or waiting row you haven’t looked at gently breathes after the reminder delay.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
@@ -614,8 +614,8 @@ struct GeneralTab: View {
                 }
                 Toggle(isOn: Binding(get: { model.allowExternalSend }, set: { model.setAllowExternalSend($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Allow other apps to send input to lmux")
-                        Text("Lets scripts like Raycast or Hammerspoon use `lmux send`. Leave off unless you need it.")
+                        Text("Allow other apps to send input to FS Terminal")
+                        Text("Lets scripts like Raycast or Hammerspoon use `fsterm send`. Leave off unless you need it.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

@@ -44,6 +44,8 @@ public final class BrowserPanel: SplitRatio {
     @ObservationIgnored var console: [String] = []
     /// Called when the URL or layout changes (layout.json).
     @ObservationIgnored var onChange: (() -> Void)?
+    /// The page or its title changed (personal browsers: recent artifacts).
+    @ObservationIgnored var onPage: ((URL, String) -> Void)?
     /// Waiting for the current navigation to end (`browser_navigate`): ok, error.
     @ObservationIgnored var loadWaiters: [(Bool, String?) -> Void] = []
     /// Asked before a local file outside the workspace's folders is shown (nil: refuse).
@@ -56,8 +58,6 @@ public final class BrowserPanel: SplitRatio {
     static let consoleCap = 300
     /// The toolbar's grid button: the user's Claude artifacts (claude.ai/artifacts lists them all).
     static let artifactsGallery = URL(string: "https://claude.ai/artifacts")!
-    /// Where a browser the user opens empty starts (one static page: artifacts, localhost, shortcuts).
-    static let startPage = URL(string: "https://gitlares.github.io/fs-terminal/")!
     /// The agents' cookie jar (fixed, so their localhost logins survive a relaunch).
     static let agentStore = UUID(uuidString: "0F5E7E12-6A0B-4B8B-9C1F-5A6E2B7C9D01")!
     /// Isolated JavaScript world for snapshot / click / type: page scripts can't see or spoof it.
@@ -112,9 +112,11 @@ public final class BrowserPanel: SplitRatio {
     }
 
     private func syncState(_ w: WKWebView) {
+        let before = (url, title)
         if let u = w.url, u != url { url = u; onChange?() }
         let t = w.title ?? ""
         if t != title { title = t }
+        if profile == .personal, let u = url, !t.isEmpty, u != before.0 || t != before.1 { onPage?(u, t) }
         if canGoBack != w.canGoBack { canGoBack = w.canGoBack }
         if canGoForward != w.canGoForward { canGoForward = w.canGoForward }
         if isLoading != w.isLoading { isLoading = w.isLoading }

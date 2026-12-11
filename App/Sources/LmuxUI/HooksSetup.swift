@@ -35,7 +35,17 @@ public enum HooksSetup {
     public static func installedHookIsStale(settingsPath: String, hookBinary: String) -> Bool {
         guard let text = try? HookInstaller.read(settingsPath), let status = try? HookInstaller.status(of: text) else { return false }
         let ours = status.commands.filter { $0.contains(HookInstaller.marker) }
-        return !ours.isEmpty && ours.contains { $0 != HookInstaller.command(hookPath: hookBinary) }
+        return !ours.isEmpty && ours.contains { $0 != HookInstaller.command(hookPath: hookBinary) && !runsInstalledSibling($0) }
+    }
+
+    /// FS Terminal: a hook that runs the `lmux-hook` of another installed app (lmux itself, or
+    /// another FS Terminal) works for this one too: the hook talks to the socket the pane's
+    /// environment names, so there's nothing to update. Only a missing or temporary one is stale.
+    static func runsInstalledSibling(_ command: String) -> Bool {
+        guard let start = command.range(of: "exec '"), let end = command[start.upperBound...].firstIndex(of: "'") else { return false }
+        let path = String(command[start.upperBound..<end])
+        return path.hasSuffix(".app/Contents/Resources/bin/lmux-hook") && !runsFromTemporaryCopy(path)
+            && FileManager.default.isExecutableFile(atPath: path)
     }
 
     /// lmux runs from a copy macOS made because it was opened where it was unzipped (App
@@ -117,9 +127,9 @@ extension LmuxController {
 
     func presentMoveToApplications() {
         let a = NSAlert()
-        a.messageText = "Move lmux to Applications first"
-        a.informativeText = "macOS is running lmux from a temporary copy, so Claude Code hooks installed now "
-            + "would stop working after you quit. Quit lmux, drag lmux.app to Applications, and open it from there."
+        a.messageText = "Move FS Terminal to Applications first"
+        a.informativeText = "macOS is running FS Terminal from a temporary copy, so Claude Code hooks installed now "
+            + "would stop working after you quit. Quit FS Terminal, drag it to Applications, and open it from there."
         a.beginSheetModal(for: window)
     }
 
@@ -143,14 +153,14 @@ extension LmuxController {
         } catch {
             let a = NSAlert()
             a.messageText = "Can’t edit \(settings)"
-            a.informativeText = "\(error) Check that it’s valid JSON, then choose lmux → "
+            a.informativeText = "\(error) Check that it’s valid JSON, then choose FS Terminal → "
                 + (install ? "Install \(name) Hooks…" : "Uninstall \(name) Hooks…") + " again."
             a.beginSheetModal(for: window)
             return
         }
         if !ch.changed {
             let alert = NSAlert()
-            alert.messageText = install ? "\(name) hooks are already installed" : "No lmux hooks to uninstall"
+            alert.messageText = install ? "\(name) hooks are already installed" : "No FS Terminal hooks to uninstall"
             alert.beginSheetModal(for: window)
             return
         }
@@ -264,8 +274,8 @@ struct HooksSheetView: View {
             if install {
                 previewCard.padding(.bottom, 18)
             }
-            Text(update ? "Update lmux’s \(agentName) hooks" : install ? "Know when \(agent.displayName) needs you"
-                 : "Uninstall lmux’s \(agentName) hooks?")
+            Text(update ? "Update FS Terminal’s \(agentName) hooks" : install ? "Know when \(agent.displayName) needs you"
+                 : "Uninstall FS Terminal’s \(agentName) hooks?")
                 .font(T.Typography.sheetTitle.font)
                 .foregroundStyle(T.Colors.textPrimary.color)
                 .padding(.bottom, 6)
@@ -326,7 +336,7 @@ struct HooksSheetView: View {
     private var bodyText: Text {
         if update {
             return Text("The hooks in ") + Text(shownPath).font(.system(size: 11.5, design: .monospaced))
-                + Text(" run an lmux-hook from another copy of lmux, so the sidebar can’t show what \(agent.displayName) is doing. "
+                + Text(" run a hook from a copy of FS Terminal that isn’t installed anymore, so the sidebar can’t show what \(agent.displayName) is doing. "
                        + "Updating changes only that path; everything else in the file stays the same.")
         }
         if !install {
@@ -334,14 +344,14 @@ struct HooksSheetView: View {
                 + Text(". Everything else in the file stays byte for byte the same.")
         }
         if agent == .codex {
-            return Text("lmux adds a few hooks to ") + Text(shownPath).font(.system(size: 11.5, design: .monospaced))
+            return Text("FS Terminal adds a few hooks to ") + Text(shownPath).font(.system(size: 11.5, design: .monospaced))
                 + Text(" so the sidebar can show when Codex is running, done, or waiting on you. Codex asks once to trust "
                        + "new hooks: choose “Trust all and continue” the next time it starts. "
                        + "Uninstalling the hooks restores the file byte for byte.")
         }
-        return Text("lmux adds a few hooks to ") + Text(shownPath).font(.system(size: 11.5, design: .monospaced))
+        return Text("FS Terminal adds a few hooks to ") + Text(shownPath).font(.system(size: 11.5, design: .monospaced))
             + Text(" so the sidebar can show when Claude is running, done, or waiting on you. Claude runs exactly as before. "
-                   + "The first time an agent in another pane needs you, lmux sends a macOS notification, and macOS will ask you to allow it. "
+                   + "The first time an agent in another pane needs you, FS Terminal sends a macOS notification, and macOS will ask you to allow it. "
                    + "Uninstalling the hooks restores the file byte for byte.")
     }
 

@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FS Terminal</title>
-<meta name="description" content="FS Terminal: a fast, simple, native macOS terminal for agent CLIs, with projects and a built-in browser. A fork of lmux.">
+<title>FS Terminal: a fast, simple Mac terminal for agent CLIs</title>
+<meta name="description" content="FS Terminal is a native macOS terminal for Claude Code, Codex, Gemini and any agent CLI: projects, a built-in browser for your artifacts and dev servers, and browser tools for agents. 20 MB, no Electron.">
 <meta name="color-scheme" content="light dark">
+<meta property="og:title" content="FS Terminal">
+<meta property="og:description" content="A fast, simple Mac terminal for agent CLIs, with projects and a browser beside them.">
+<meta property="og:image" content="https://gitlares.github.io/fs-terminal/screenshot.jpg">
 <link rel="icon" href="favicon.png">
 <style>
   :root {
@@ -13,89 +16,121 @@
     --accent: #5e81ac; --accent-ink: #ffffff; --chip: #eceff4;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #20242c; --panel: #2a2f3a; --ink: #e5e9f0; --muted: #a3acbd; --line: #3b4252;
-            --accent: #88c0d0; --accent-ink: #20242c; --chip: #343a46; }
+    :root { --bg: #1d2129; --panel: #262b35; --ink: #e5e9f0; --muted: #a3acbd; --line: #353c4a;
+            --accent: #88c0d0; --accent-ink: #1d2129; --chip: #303643; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 48px 24px 40px; }
-  header { display: flex; align-items: center; gap: 18px; }
-  header img { width: 72px; height: 72px; }
-  h1 { font-size: 30px; line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
-  .tag { color: var(--muted); margin: 4px 0 0; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-       margin: 36px 0 12px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-  a.card { display: block; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line);
-           border-radius: 10px; color: inherit; text-decoration: none; }
-  a.card:hover { border-color: var(--accent); }
-  a.card b { display: block; font-size: 15px; }
-  a.card span { color: var(--muted); font-size: 13px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .row a { padding: 6px 12px; border-radius: 999px; background: var(--chip); color: inherit;
-           text-decoration: none; font: 13px ui-monospace, "SF Mono", Menlo, monospace; }
-  .row a:hover { background: var(--accent); color: var(--accent-ink); }
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: inherit; text-decoration: none; }
+  nav .brand img { width: 28px; height: 28px; }
+  nav .links a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  nav .links a:hover { color: var(--ink); }
+  .hero { text-align: center; padding: 48px 0 32px; }
+  .hero img.icon { width: 112px; height: 112px; }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.03em; margin: 18px 0 14px; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 640px; margin: 0 auto; }
+  .ctas { margin-top: 28px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 10px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+  .note { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .shot { margin: 40px auto 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line);
+          box-shadow: 0 24px 60px rgba(30, 40, 60, .18); }
+  .shot img { display: block; width: 100%; height: auto; }
+  section { padding: 64px 0 0; }
+  h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
   table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line);
-          border-radius: 10px; overflow: hidden; }
-  td { padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: top; }
-  tr:first-child td { border-top: 0; }
-  td:first-child { white-space: nowrap; width: 1%; }
-  kbd { font: 12px ui-monospace, "SF Mono", Menlo, monospace; background: var(--chip);
-        border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
-  .cta { display: inline-block; margin-top: 18px; padding: 9px 16px; border-radius: 8px;
-         background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; }
-  p { margin: 0 0 10px; }
-  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+          border-radius: 12px; overflow: hidden; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 16px; border-top: 1px solid var(--line); }
+  thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num { font-variant-numeric: tabular-nums; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+        overflow-x: auto; font: 14px/1.6 ui-monospace, "SF Mono", Menlo, monospace; margin: 0; }
+  kbd { font: 13px ui-monospace, "SF Mono", Menlo, monospace; background: var(--chip); border: 1px solid var(--line);
+        border-radius: 5px; padding: 1px 6px; }
+  footer { margin: 72px 0 40px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
   footer a { color: inherit; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <img src="icon.png" alt="" width="72" height="72">
-    <div>
-      <h1>FS Terminal</h1>
-      <p class="tag">Fast &amp; simple. A native macOS terminal for agent CLIs, with projects and a browser beside them.</p>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><img src="favicon.png" alt="">FS Terminal</a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#agents">Agents</a>
+      <a href="https://github.com/gitlares/fs-terminal">GitHub</a>
     </div>
+  </nav>
+
+  <header class="hero">
+    <img class="icon" src="icon.png" alt="FS Terminal icon" width="112" height="112">
+    <h1>The terminal where your agents work,<br>with the browser right beside it.</h1>
+    <p class="lede">FS Terminal is a fast, simple, native macOS terminal for Claude Code, Codex, Gemini or any agent CLI.
+      Group them by project, open their artifacts and your dev servers next to them, and keep your Mac light.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases">Download for Mac</a>
+      <a class="btn ghost" href="https://github.com/gitlares/fs-terminal">View on GitHub</a>
+    </div>
+    <p class="note">Free and open source · macOS 14 or later · Apple silicon · Updates itself</p>
+    <div class="shot"><img src="screenshot.jpg" alt="FS Terminal with two projects in the sidebar, an agent's terminal and a dashboard open in the side browser" width="1600" height="1000"></div>
   </header>
 
-  <h2>Your artifacts</h2>
-  <div class="grid">
-    <a class="card" href="https://claude.ai/artifacts"><b>Claude artifacts</b><span>Everything you've published</span></a>
-    <a class="card" href="https://claude.ai/code/artifacts"><b>Claude Code artifacts</b><span>Made from your sessions</span></a>
-  </div>
+  <section id="features">
+    <h2>Everything beside the terminal, nothing in the way</h2>
+    <p class="sub">Built on Ghostty's renderer and macOS's own WebKit. No Electron, no Chromium.</p>
+    <div class="grid">
+      <div class="card"><h3>Projects</h3><p>A project is just a folder. Its terminals and agents sit together in the sidebar and start in that folder. Close a project, your files stay put.</p></div>
+      <div class="card"><h3>Agents come back</h3><p>Claude Code and Codex resume their sessions when you reopen the app. Any other CLI you opened a terminal for starts again in its folder.</p></div>
+      <div class="card"><h3>A browser beside your work</h3><p>Press <kbd>⇧⌘B</kbd> or the globe in a pane. Links you ⌘-click open there; <kbd>⌥⌘</kbd>-click sends them to your usual browser.</p></div>
+      <div class="card"><h3>Your Claude artifacts</h3><p>What Claude Code opens lands in the side browser, signed in as you. The Artifacts button lists recent ones and all of yours on claude.ai.</p></div>
+      <div class="card"><h3>Dev servers and local files</h3><p><code>localhost</code>, HTTPS and HTML files in your project load right there, with back, reload, screenshots and the Web Inspector.</p></div>
+      <div class="card"><h3>Knows who needs you</h3><p>The sidebar shows which agent is working, waiting for you or done, with notifications for the panes you aren't looking at.</p></div>
+    </div>
+  </section>
 
-  <h2>Local servers</h2>
-  <div class="row">
-    <a href="http://localhost:3000/">localhost:3000</a>
-    <a href="http://localhost:5173/">localhost:5173</a>
-    <a href="http://localhost:8000/">localhost:8000</a>
-    <a href="http://localhost:8080/">localhost:8080</a>
-    <a href="http://localhost:4200/">localhost:4200</a>
-  </div>
+  <section id="agents">
+    <h2>A browser your agents can drive, safely</h2>
+    <p class="sub">The same tools as a CLI and as an MCP server, registered with Claude Code, Codex and Gemini from Settings.</p>
+    <div class="grid">
+      <div class="card"><h3>Their own browser</h3><p>Agents open, read, click, type, screenshot and check the console in a browser with its own cookies. Your signed-in browser stays off-limits unless you share it, read-only.</p></div>
+      <div class="card"><h3>No second browser, no AI inside</h3><p>The tools talk to the app over a private local socket. Nothing runs in the background when no browser is open.</p></div>
+    </div>
+    <p></p>
+<pre>fsterm browser open localhost:3000
+fsterm browser snapshot          # an outline with numbered elements
+fsterm browser click 3
+fsterm browser screenshot</pre>
+  </section>
 
-  <h2>Shortcuts</h2>
-  <table>
-    <tr><td><kbd>⇧⌘B</kbd></td><td>Open or close the side browser (or the globe in a pane's header)</td></tr>
-    <tr><td><kbd>⌘L</kbd></td><td>Go to the address bar</td></tr>
-    <tr><td><kbd>⌘</kbd>-click</td><td>Open a link from the terminal here</td></tr>
-    <tr><td><kbd>⌥⌘</kbd>-click</td><td>Open it in your default browser instead</td></tr>
-    <tr><td><kbd>⇧⌘N</kbd></td><td>New project from a folder</td></tr>
-  </table>
-
-  <h2>Agents</h2>
-  <p>Claude Code, Codex, Gemini or any CLI runs in a project's folder. Pages they open, Claude artifacts included,
-     show up in the side browser. With the MCP switch on (Settings → General), agents drive a browser of their own,
-     never the one with your sign-ins.</p>
-
-  <a class="cta" href="https://github.com/gitlares/fs-terminal/releases">Download for Mac</a>
+  <section id="light">
+    <h2>Light, on purpose</h2>
+    <p class="sub">Measured on the same Mac. Hidden browsers give their memory back after five minutes.</p>
+    <table>
+      <thead><tr><th></th><th>FS Terminal</th></tr></thead>
+      <tbody>
+        <tr><td>App size</td><td class="num">20 MB</td></tr>
+        <tr><td>10 workspaces, idle</td><td class="num">about 100 MB RAM · 0.5 % CPU</td></tr>
+        <tr><td>Startup</td><td class="num">under half a second</td></tr>
+        <tr><td>With a browser open</td><td class="num">+65 MB, released when it's closed or hidden</td></tr>
+      </tbody>
+    </table>
+  </section>
 
   <footer>
-    FS Terminal is a fork of <a href="https://github.com/sooftware/lmux">lmux</a> by Soohwan Kim, built on
-    <a href="https://ghostty.org">libghostty</a>. MIT license.
-    <a href="https://github.com/gitlares/fs-terminal">Source on GitHub</a>.
+    FS Terminal is a fork of <a href="https://github.com/sooftware/lmux">lmux</a> by Soohwan Kim, with thanks, and is built on
+    <a href="https://ghostty.org">libghostty</a>. MIT license. Updates through <a href="https://sparkle-project.org">Sparkle</a>.
+    <br><a href="https://github.com/gitlares/fs-terminal/issues">Report an issue</a> · <a href="https://github.com/gitlares/fs-terminal/releases">Releases</a>
   </footer>
-</main>
+</div>
 </body>
 </html>

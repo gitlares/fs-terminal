@@ -231,6 +231,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         buildWindow(frame: windowFrame)
         loadRetiredPaneTokens()
         startHookServer()
+        loadRecentArtifacts()
         if !restoreLayout(), openingDirectories.isEmpty { newWorkspace() }
         for cwd in openingDirectories { newWorkspace(cwd: cwd) }
         removeSavedScrollback()
@@ -294,7 +295,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let rect = headless ? NSRect(x: -10000, y: -10000, width: frame.width, height: frame.height) : frame
         let w = LmuxWindow(contentRect: rect, styleMask: style, backing: .buffered, defer: false)
         w.controller = self
-        w.title = "lmux"
+        w.title = "FS Terminal"
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 600, height: 360)
         if titled {
@@ -482,7 +483,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let busy = panesNeedingQuitConfirmation
         guard !headless, !busy.isEmpty else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Quit lmux?"
+        alert.messageText = "Quit FS Terminal?"
         alert.informativeText = busy.count == 1
             ? "A process is still running in “\(busy[0].workspace?.title ?? "a pane")”. Quitting will terminate it."
             : "Processes are still running in \(busy.count) panes. Quitting will terminate them."
@@ -699,6 +700,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let pane = makePane(cwd: dir, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" },
                             command: program)
         pane.startedPlain = command == nil && program == nil
+        pane.launchCommand = command.flatMap(Self.replayableLaunch)
         if command != nil { pane.lastSentAt = Date() }
         let ws = Workspace(id: UUID().uuidString, accent: nextAccent(), root: SplitNode(pane: pane))
         ws.projectID = proj?.id
@@ -1438,10 +1440,10 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             refreshPaneChrome()
         }
         if !focused {
-            notifier.post(title: title ?? pane?.workspace?.title ?? "lmux", body: text, paneID: pane?.id, kind: "cli")
+            notifier.post(title: title ?? pane?.workspace?.title ?? "FS Terminal", body: text, paneID: pane?.id, kind: "cli")
         }
         model.recordNotification(NotificationEntry(paneID: pane?.id, workspaceID: pane?.workspace?.id,
-                                                   title: title ?? pane?.workspace?.title ?? "lmux", message: text,
+                                                   title: title ?? pane?.workspace?.title ?? "FS Terminal", message: text,
                                                    kind: "cli", read: focused))
     }
 

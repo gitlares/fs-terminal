@@ -186,7 +186,20 @@ public enum LmuxConfig {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
             .map { URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".config")
-        return xdg.appendingPathComponent("lmux/config")
+        // FS Terminal keeps its own file, started once from lmux's (copied, so lmux keeps its own).
+        let url = xdg.appendingPathComponent("fs-terminal/config")
+        copyLmuxConfigOnce(from: xdg.appendingPathComponent("lmux/config"), to: url)
+        return url
+    }
+
+    private static var lmuxConfigChecked = false
+    private static func copyLmuxConfigOnce(from old: URL, to new: URL) {
+        guard !lmuxConfigChecked else { return }
+        lmuxConfigChecked = true
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: new.path), fm.fileExists(atPath: old.path) else { return }
+        try? fm.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.copyItem(at: old, to: new)
     }
 
     /// The `font-family` chain in effect (primary first, then fallbacks), from the same files

@@ -56,11 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.start(openingDirectories: openingDirectories)
         }
         if controller.unsafeStateDir {
-            let msg = "lmux's state folder isn't private to you: \(controller.paths.stateDir.path)"
-            FileHandle.standardError.write(Data("lmux: \(msg)\n".utf8))
+            let msg = "FS Terminal's state folder isn't private to you: \(controller.paths.stateDir.path)"
+            FileHandle.standardError.write(Data("FS Terminal: \(msg)\n".utf8))
             if !headless {
                 let alert = NSAlert()
-                alert.messageText = "lmux can't start"
+                alert.messageText = "FS Terminal can't start"
                 alert.informativeText = msg
                 alert.runModal()
             }
@@ -160,7 +160,7 @@ LmuxController.sanitizeInheritedEnvironment()
 
 // Initialize Ghostty global state before anything else (as Ghostty.app does).
 if ghostty_init(UInt(CommandLine.argc), CommandLine.unsafeArgv) != GHOSTTY_SUCCESS {
-    FileHandle.standardError.write("lmux: ghostty_init failed\n".data(using: .utf8)!)
+    FileHandle.standardError.write("FS Terminal: ghostty_init failed\n".data(using: .utf8)!)
     exit(1)
 }
 

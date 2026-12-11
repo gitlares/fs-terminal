@@ -319,7 +319,7 @@ public enum CmuxImport {
                 let key = line[..<eq].trimmingCharacters(in: .whitespaces)
                 var value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
                 if key == "keybind" { p.keybinds.append("keybind = \(value)"); p.shortcutCount += 1; continue }
-                if unsupportedPrefixes.contains(where: { key.hasPrefix($0) }) { notImported.append("Ghostty key “\(key)” (no lmux equivalent)"); continue }
+                if unsupportedPrefixes.contains(where: { key.hasPrefix($0) }) { notImported.append("Ghostty key “\(key)” (no FS Terminal equivalent)"); continue }
                 switch key {
                 case "font-family":
                     if !fontReset { lines.append("font-family = \"\""); fontReset = true }
@@ -425,7 +425,7 @@ public enum CmuxImport {
                 p.lmuxShortcuts[id] = s
                 keys.append("\(action): \(s)")
             } else {
-                notImported.append("Shortcut “\(action)” (no lmux equivalent)")
+                notImported.append("Shortcut “\(action)” (no FS Terminal equivalent)")
             }
         }
         p.shortcutCount += keys.count
@@ -525,7 +525,7 @@ public enum CmuxImport {
             notImported.append("\(n) \(kindNames[kind] ?? kind) \(n == 1 ? "pane" : "panes") in open workspaces (the split closes up around \(n == 1 ? "it" : "them"))")
         }
         for (kind, n) in otherAgents.sorted(by: { $0.key < $1.key }) {
-            notImported.append("\(n) \(kind) \(n == 1 ? "session" : "sessions") (opens as a shell in \(n == 1 ? "its" : "their") folder; lmux resumes Claude Code and Codex)")
+            notImported.append("\(n) \(kind) \(n == 1 ? "session" : "sessions") (opens as a shell in \(n == 1 ? "its" : "their") folder; FS Terminal resumes Claude Code and Codex)")
         }
         if emptyWorkspaces > 0 { notImported.append("\(emptyWorkspaces) \(emptyWorkspaces == 1 ? "workspace" : "workspaces") with no terminal") }
         if !p.workspaces.isEmpty {
@@ -811,7 +811,7 @@ struct CmuxImportView: View {
                 Text("Bring over your cmux setup")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(T.Colors.textPrimary.color)
-                Text("lmux found cmux on this Mac: \(model.plan.headline.prefix(1).lowercased() + model.plan.headline.dropFirst()). cmux itself isn’t changed.")
+                Text("FS Terminal found cmux on this Mac: \(model.plan.headline.prefix(1).lowercased() + model.plan.headline.dropFirst()). cmux itself isn’t changed.")
                     .font(.system(size: 12.5))
                     .foregroundStyle(T.Colors.textSecondary.color)
                     .fixedSize(horizontal: false, vertical: true)
@@ -879,7 +879,7 @@ struct CmuxImportView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                 } label: {
-                    Text("lmux doesn’t have: \(line)")
+                    Text("FS Terminal doesn’t have: \(line)")
                         .lineLimit(2)
                 }
                 .font(.system(size: 11.5))

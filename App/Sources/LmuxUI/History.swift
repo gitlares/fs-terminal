@@ -318,7 +318,7 @@ public final class HistoryModel {
         guard let c = controller, !c.headless else { return }
         let alert = NSAlert()
         alert.messageText = "Move “\(Self.title(item.record))” to the Trash?"
-        alert.informativeText = "The transcript and lmux’s archived copy go to the Trash, where you can still put them back."
+        alert.informativeText = "The transcript and FS Terminal’s archived copy go to the Trash, where you can still put them back."
         alert.addButton(withTitle: "Move to Trash")
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: c.window) { [weak self] resp in

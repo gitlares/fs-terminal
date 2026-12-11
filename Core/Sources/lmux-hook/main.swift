@@ -59,7 +59,7 @@ func showDiff(_ change: HookInstaller.Change) {
     try? Data(change.after.utf8).write(to: b)
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/diff")
-    p.arguments = ["-u", "--label", change.path, "--label", change.path + " (lmux)", a.path, b.path]
+    p.arguments = ["-u", "--label", change.path, "--label", change.path + " (FS Terminal)", a.path, b.path]
     try? p.run()
     p.waitUntilExit()
 }
@@ -91,7 +91,7 @@ do {
         if !change.changed { print("\(settings): no changes (\(sub == "install" ? "already installed" : "nothing to remove"))"); exit(0) }
         if dryRun { showDiff(change); exit(0) }
         try HookInstaller.apply(change)
-        print("\(settings): lmux hooks \(sub == "install" ? "installed" : "removed")")
+        print("\(settings): FS Terminal hooks \(sub == "install" ? "installed" : "removed")")
         if codex, sub == "install" {
             print("Codex asks once to trust new hooks: choose \"Trust all and continue\" (until then they don't run)")
         }

@@ -125,6 +125,9 @@ public struct LayoutFile: Codable, Equatable {
         public var attentionSince: Double?
         /// A pinned tab (absent: not pinned).
         public var pinned: Bool?
+        /// FS Terminal: the command the pane was opened with (an agent CLI), replayed on restore
+        /// when there is no session to resume.
+        public var launch: String? = nil
     }
 }
 
@@ -167,7 +170,7 @@ extension LmuxController {
                   doneAt: done(p) ? (p.lastAlertAt ?? Date()).timeIntervalSince1970 : nil,
                   alertDetail: done(p) ? p.alertDetail : nil,
                   attentionSince: done(p) ? p.attentionSince?.timeIntervalSince1970 : nil,
-                  pinned: p.pinned ? true : nil)
+                  pinned: p.pinned ? true : nil, launch: p.launchCommand)
         }
         var f = LayoutFile()
         f.workspaces = model.workspaces.map {
@@ -229,6 +232,13 @@ extension LmuxController {
     /// The saved string is never typed as it is: its words are parsed back (lmux's own quoting only)
     /// and the command rebuilt from them (the flags lmux keeps, then the id). Anything else (an env
     /// assignment from an older layout, a control character, a shell operator) gets the plain resume.
+    /// A saved launch command safe to type again: one line, no control characters.
+    static func replayableLaunch(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= 500, !t.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        return t
+    }
+
     static func resumeCommand(_ session: String?, saved: String? = nil, agent: AgentKind = .claude) -> String? {
         guard let s = session, ClaudeCommand.isSessionID(s), let saved else { return nil }
         let argv = ClaudeCommand.hasControlCharacter(saved) ? nil : ClaudeCommand.shellWords(saved)
@@ -330,8 +340,11 @@ extension LmuxController {
     func buildPane(_ p: LayoutFile.PaneState) -> Pane {
         let id = self.pane(id: p.id) == nil ? p.id : UUID().uuidString
         let agent = p.agent.flatMap(AgentKind.init(rawValue:)) ?? .claude
-        let input = Self.resumeCommand(p.claudeSession, saved: p.resumeCommand, agent: agent)
-        let session = input == nil ? nil : p.claudeSession
+        let resume = Self.resumeCommand(p.claudeSession, saved: p.resumeCommand, agent: agent)
+        let session = resume == nil ? nil : p.claudeSession
+        // FS Terminal: no session to resume, but the pane was opened for an agent: start it again.
+        let relaunch = resume == nil ? p.launch.flatMap(Self.replayableLaunch) : nil
+        let input = resume ?? relaunch.map { " " + $0 + "\n" }
         let env = (session == nil ? nil : p.resumeEnvironment)?.filter { HookClient.replayable($0.key) } ?? [:]
         let restored = makePane(id: id, cwd: p.cwd, initialInput: input, extraEnvironment: env)
         if input == nil { restoreScrollback(savedID: p.id, into: restored) }
@@ -344,6 +357,7 @@ extension LmuxController {
         restored.agentKind = agent
         restored.resumeCommand = session == nil ? nil : p.resumeCommand
         restored.resumeEnvironment = env
+        restored.launchCommand = p.launch.flatMap(Self.replayableLaunch)
         restored.transcriptPath = session == nil ? nil : p.transcriptPath.flatMap { TranscriptPath.isValid($0) ? $0 : nil }
         if let ts = p.titleState { restored.titleState = ts }
         restored.titleSession = p.titleSession

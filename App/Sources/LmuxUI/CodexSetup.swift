@@ -33,7 +33,7 @@ public enum CodexHooksSetup {
         guard let text = try? HookInstaller.read(hooksPath),
               let status = try? HookInstaller.status(of: text, target: CodexHookInstaller.target) else { return false }
         let want = HookInstaller.command(hookPath: hookBinary, argument: AgentKind.codex.rawValue)
-        return status.commands.contains { $0 != want }
+        return status.commands.contains { $0 != want && !HooksSetup.runsInstalledSibling($0) }
     }
 }
 
@@ -99,12 +99,12 @@ extension LmuxController {
                 case .notInstalled:
                     return  // the user chose not to install them: nothing to say
                 case .needsReview:
-                    text = "Codex isn’t running lmux’s hooks yet. Restart codex and choose “Trust all and continue”."
+                    text = "Codex isn’t running FS Terminal’s hooks yet. Restart codex and choose “Trust all and continue”."
                 case .trusted:
                     // Its status comes from its own terminal (OSC 7501); its session only with hooks.
                     text = pane.codexReport != nil
-                        ? "Codex’s hooks haven’t reached lmux: its status shows, but resume, History and titles need them."
-                        : "Codex hasn’t reported to lmux yet. Check that hooks are on in Codex (features.hooks)."
+                        ? "Codex’s hooks haven’t reached FS Terminal: its status shows, but resume, History and titles need them."
+                        : "Codex hasn’t reported to FS Terminal yet. Check that hooks are on in Codex (features.hooks)."
                 }
                 self.codexHintShown = true
                 self.showNote(pane, text, duration: 10)

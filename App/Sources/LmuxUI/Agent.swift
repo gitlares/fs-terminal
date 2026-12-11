@@ -219,11 +219,11 @@ extension LmuxController {
             }
             if kind != "failed" { noteAttentionNeeded(pane) }
             model.recordNotification(NotificationEntry(
-                paneID: pane.id, workspaceID: pane.workspace?.id, title: pane.workspace?.title ?? "lmux",
+                paneID: pane.id, workspaceID: pane.workspace?.id, title: pane.workspace?.title ?? "FS Terminal",
                 message: pane.alertDetail ?? pane.display.label, kind: kind, read: focused))
         }
         if let n = t?.notify {
-            notifier.post(title: pane.workspace?.title ?? "lmux", body: Self.body(n), paneID: pane.id,
+            notifier.post(title: pane.workspace?.title ?? "FS Terminal", body: Self.body(n), paneID: pane.id,
                           kind: Self.kind(n))
         }
         schedulePaneChrome(pane)

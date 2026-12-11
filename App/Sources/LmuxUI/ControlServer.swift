@@ -298,8 +298,8 @@ extension LmuxController {
         return true
     }
 
-    static let externalSendOff = "typing into lmux from outside a pane is off (Settings > General > "
-        + "Allow other apps to send input to lmux, or defaults write dev.lmux.app allowExternalSend -bool true)"
+    static let externalSendOff = "typing into FS Terminal from outside a pane is off (Settings > General > "
+        + "Allow other apps to send input to FS Terminal, or defaults write dev.fsterminal.app allowExternalSend -bool true)"
 
     public func handleControl(_ req: [String: Any]) -> [String: Any] {
         switch req["cmd"] as? String {
@@ -361,8 +361,8 @@ extension LmuxController {
             case .sent: return ["ok": true]
             case .noSuchPane: return ["ok": false, "error": "no such pane: \(pane)"]
             case .crossPaneDenied:
-                return ["ok": false, "error": "sending to another pane from inside lmux is off "
-                        + "(defaults write dev.lmux.app allowCrossPaneSend -bool true)"]
+                return ["ok": false, "error": "sending to another pane from inside FS Terminal is off "
+                        + "(defaults write dev.fsterminal.app allowCrossPaneSend -bool true)"]
             case .externalDenied:
                 return ["ok": false, "error": Self.externalSendOff]
             case .paneBusy:

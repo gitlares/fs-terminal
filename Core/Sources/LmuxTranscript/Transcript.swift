@@ -57,7 +57,7 @@ public struct Transcript {
             case .wouldOrphanToolResult(let s): "refusing: removal would leave tool_result \(s) without its tool_use"
             case .fileChangedSinceLoad(let p): "refusing: \(p) changed since it was loaded (is Claude running in this session?)"
             case .noMessage(let s): "no assistant text for \(s)"
-            case .notUTF8(let p): "refusing: \(p) is not valid UTF-8, rewriting it would change bytes lmux didn't touch"
+            case .notUTF8(let p): "refusing: \(p) is not valid UTF-8, rewriting it would change bytes FS Terminal didn't touch"
             }
         }
     }

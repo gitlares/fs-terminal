@@ -41,7 +41,7 @@ extension LmuxController {
         pane.hooksHinted = true
         let hint = Self.hooksHint(settingsPath: HooksSetup.settingsPath(), claudePID: pid, candidates: claudeConfigCandidates())
         log("hooks hint: \(hint.kind) pane=\(pane.id)")
-        showCard(pane, message: Self.bold("", "lmux isn’t receiving Claude Code hooks from this pane.", ""),
+        showCard(pane, message: Self.bold("", "FS Terminal isn’t receiving Claude Code hooks from this pane.", ""),
                  detail: hint.detail, confirmTitle: hint.action, passive: true) { [weak self] in
             guard let self else { return }
             switch hint.kind {
@@ -95,14 +95,14 @@ extension LmuxController {
         let installed = HookInstaller.isComplete(settingsPath: settingsPath)
         guard installed || own != nil else {
             return HooksHint(kind: .notInstalled,
-                             detail: "If you use CLAUDE_CONFIG_DIR, install the hooks there: lmux → Install Claude Code Hooks…",
+                             detail: "If you use CLAUDE_CONFIG_DIR, install the hooks there: FS Terminal → Install Claude Code Hooks…",
                              action: "Install Hooks…")
         }
         if let own, !runs(on: dir) {
             return HooksHint(kind: .otherConfigDir,
                              detail: "This Claude Code uses \(abbreviateHome(own.path)) (CLAUDE_CONFIG_DIR); "
                                 + (installed ? "the hooks are set up for \(abbreviateHome(dir.path)). Install them there too."
-                                             : "lmux’s hooks aren’t installed there yet."),
+                                             : "FS Terminal’s hooks aren’t installed there yet."),
                              action: "Install There…", configDir: own)
         }
         if !runs(on: dir) {

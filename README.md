@@ -16,6 +16,11 @@
   <img src="https://img.shields.io/badge/license-MIT-A3BE8C" alt="MIT">
 </p>
 
+<p align="center">
+  <a href="https://gitlares.github.io/fs-terminal/"><b>Website</b></a> ·
+  <a href="https://github.com/gitlares/fs-terminal/releases"><b>Download</b></a>
+</p>
+
 ---
 
 ## Thank you, lmux
@@ -53,10 +58,13 @@ Marketing
   stays in that project.
 - A project's `+` menu offers New Terminal, Claude Code, Codex, Gemini, **Run Command…** (any
   CLI) and New Browser. Agents are plain processes in a normal pane, so lmux's agent states,
-  notifications, History and resume work for all of them. To change the list:
+  notifications and History work for all of them. To change the list:
   `defaults write dev.fsterminal.app agents -array claude codex gemini minimax`
 - Rename, reorder (Move Up / Down), collapse and remove projects from the header's context menu.
   Drag workspaces within a project, or right-click a row → **Move to …**.
+- **Agents come back when you reopen the app.** Claude Code and Codex resume their session (from
+  their hooks). Any other agent or command you opened a terminal for (Gemini, MiniMax, a dev
+  server) starts again in its folder.
 - **Removing a project never touches its files.** You choose whether its workspaces close or stay
   ungrouped.
 - Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
@@ -68,8 +76,8 @@ macOS's own WebKit. No Chromium, no Electron.
 
 - `⇧⌘B`, or the globe in a pane's header, docks a browser beside the workspace's panes, sharing
   the same draggable divider as splits. The expand button makes it fill the workspace. `⌘L` jumps
-  to the address bar. A new browser starts at [the project page](https://gitlares.github.io/fs-terminal/)
-  (your artifacts, localhost shortcuts, keys).
+  to the address bar. A new browser starts blank with the address bar ready (nothing loads until
+  you type).
 - **Links open here by default.** ⌘-click a web link in a terminal and it opens in the side
   browser; ⌥⌘-click opens your default browser. Settings → General → "Open links in the side
   browser" flips the default.
@@ -93,8 +101,11 @@ re-rendered locally.
   the browser beside that pane, signed in as you. Sign-in and OAuth pages still go to your
   default browser, and so does everything when the app isn't running.
 - ⌘-click an artifact link (`https://claude.ai/artifact/…`) in any terminal to open it there too.
-- The grid button in the browser's toolbar lists your artifacts (`https://claude.ai/artifacts`);
-  **Browser → Claude Code Artifacts** opens `https://claude.ai/code/artifacts`.
+- **The Artifacts button** (the grid in the titlebar) lists the artifacts you've opened here
+  (title and address only, kept in FS Terminal's state folder, without share keys) and opens
+  *All My Artifacts* and *Claude Code Artifacts* on claude.ai in the side browser, signed in as
+  you, or on claude.ai's sign-in page. FS Terminal never reads Claude's tokens or calls private
+  APIs. The grid button in the browser's own toolbar goes to the same gallery.
 - You sign in to claude.ai inside the browser yourself, once. FS Terminal never reads, imports or
   copies cookies from other browsers, and uses no private APIs. The user agent is WebKit's own
   plus `FSTerminal/0.1`, with no impersonation.

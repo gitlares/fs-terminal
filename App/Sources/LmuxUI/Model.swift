@@ -116,6 +116,9 @@ public final class Pane: Identifiable {
     /// The command that resumes that session with the flags it was started with
     /// (`claude --model x … --resume <id>`), captured at SessionStart, persisted.
     public var resumeCommand: String?
+    /// FS Terminal: what the pane was opened to run (`gemini`, `claude`, …): with no session to
+    /// resume, a relaunch runs it again in the pane's folder. Persisted.
+    public var launchCommand: String?
     /// Replayable env of that claude (allowlisted names only), handed to a restored pane's shell.
     public var resumeEnvironment: [String: String] = [:]
     /// That session's transcript (hook `transcript_path`; Codex: its rollout file).
@@ -794,6 +797,8 @@ public final class AppModel {
     /// FS Terminal: projects in sidebar order. A project only groups workspaces: removing one
     /// never touches its folder.
     public var projects: [Project] = []
+    /// FS Terminal: Claude artifacts the side browser showed, newest first (Artifacts.swift).
+    public var recentArtifacts: [RecentArtifact] = []
     public func project(_ id: String?) -> Project? { id.flatMap { id in projects.first { $0.id == id } } }
     /// Workspaces grouped as the sidebar shows them: ungrouped first, then each project's in
     /// project order, each group keeping its own order (so ⌘1-⌘9 and drags follow the sidebar).

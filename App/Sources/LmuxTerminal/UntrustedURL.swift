@@ -411,7 +411,7 @@ public enum UntrustedURLAlert {
             alert.addButton(withTitle: "Cancel")
             alert.addButton(withTitle: "Open Link")
         case .block(let reason, let display):
-            alert.messageText = "lmux Blocked This Link"
+            alert.messageText = "FS Terminal Blocked This Link"
             alert.informativeText = reason.message
             alert.accessoryView = targetView(display)
             alert.addButton(withTitle: "OK")

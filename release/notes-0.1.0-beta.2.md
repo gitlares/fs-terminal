@@ -1,0 +1,6 @@
+- **Artifacts button** in the title bar: artifacts you've opened recently, plus all of yours on claude.ai, opened in the side browser signed in as you.
+- **Agents come back** when you reopen the app: any CLI you opened a terminal for (Gemini, MiniMax, …) starts again in its folder; Claude Code and Codex resume their session.
+- Everything now says **FS Terminal** (menus, dialogs, notifications, `fsterm` help). Terminal settings live in `~/.config/fs-terminal/config`, started from lmux's once.
+- Claude Code hooks from another installed copy (lmux or FS Terminal) are accepted instead of asking to update them.
+- A new browser starts blank and loads nothing until you type.
+- Website: https://gitlares.github.io/fs-terminal/
