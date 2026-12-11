@@ -1,0 +1,2 @@
+- **Your Claude artifacts, listed natively:** the Artifacts button (titlebar grid) shows your claude.ai artifacts with search, read from your own claude.ai gallery when you're signed in to claude.ai in the side browser. No tokens or cookies are read.
+- **Artifacts open alone:** in the side browser an artifact fills the panel, without claude.ai's bars.

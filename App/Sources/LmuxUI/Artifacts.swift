@@ -71,50 +71,8 @@ extension LmuxController {
         return parts.count > i + 1
     }
 
-    /// Opens in the selected workspace's side browser (signed in as the user).
+    /// Opens in the selected workspace's side browser (signed in as the user), showing only the
+    /// artifact when `claudeArtifacts` is on (BrowserPanel.artifactFocusScript).
     func openArtifact(_ url: URL) { openInBrowser(url) }
 }
 
-/// The titlebar's Artifacts button: recent artifacts, then the galleries on claude.ai.
-struct ArtifactsMenuButton: View {
-    let model: AppModel
-    let controller: LmuxController
-    @State private var hover = false
-
-    var body: some View {
-        Menu {
-            if model.recentArtifacts.isEmpty {
-                Text("No artifacts opened here yet")
-            } else {
-                Section("Recent") {
-                    ForEach(model.recentArtifacts.prefix(15)) { a in
-                        Button {
-                            if let u = URL(string: a.url) { controller.openArtifact(u) }
-                        } label: {
-                            Text(a.title.isEmpty ? a.url : a.title)
-                            Text(a.openedAt.formatted(.relative(presentation: .named)))
-                        }
-                    }
-                }
-            }
-            Divider()
-            Button("All My Artifacts on claude.ai") { controller.openArtifact(BrowserPanel.artifactsGallery) }
-            Button("Claude Code Artifacts") { controller.openArtifact(LmuxController.claudeCodeGallery) }
-            if !model.recentArtifacts.isEmpty {
-                Divider()
-                Button("Clear Recent") { controller.clearRecentArtifacts() }
-            }
-        } label: {
-            Image(systemName: "square.grid.2x2")
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle((hover ? T.Colors.titlebarIconHover : T.Colors.titlebarIcon).color)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .frame(width: T.Layout.titlebarButtonSize, height: T.Layout.titlebarButtonSize)
-        .background(RoundedRectangle(cornerRadius: T.Radius.control).fill(hover ? T.Colors.controlHover.color : .clear))
-        .contentShape(Rectangle())
-        .onHover { hover = $0 }
-        .help("Claude artifacts: recent ones, and all of yours on claude.ai")
-    }
-}

@@ -76,6 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Updater.shared.app = controller
             Updater.shared.startIfConfigured()
             controller.refreshInstalledAgents()
+            // Test hook: read the artifacts list right away (normally when the Artifacts popover opens).
+            if env["FSTERM_ARTIFACTS_AT_LAUNCH"] == "1" { controller.refreshClaudeArtifacts(force: true) }
             NSApp.activate(ignoringOtherApps: true)
             // Coming from cmux: offer to bring the setup over first, then the hooks.
             controller.offerCmuxImportIfNeeded { controller.offerHooksOnboardingIfNeeded() }

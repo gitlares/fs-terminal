@@ -13,6 +13,8 @@ private typealias T = LmuxTokens
 /// libghostty surfaces. Owns agent awareness, persistence and the CLI socket.
 @MainActor
 public final class LmuxController: NSObject, NSWindowDelegate {
+    /// FS Terminal: the hidden web view reading claude.ai's artifacts gallery, while it runs.
+    var artifactReader: ArtifactGalleryReader?
     public let runtime: GhosttyRuntime
     public let model = AppModel()
     public let paths: LmuxPaths
@@ -232,6 +234,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         loadRetiredPaneTokens()
         startHookServer()
         loadRecentArtifacts()
+        loadClaudeArtifacts()
         if !restoreLayout(), openingDirectories.isEmpty { newWorkspace() }
         for cwd in openingDirectories { newWorkspace(cwd: cwd) }
         removeSavedScrollback()

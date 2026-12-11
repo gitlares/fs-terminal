@@ -802,6 +802,10 @@ public final class AppModel {
     public var projects: [Project] = []
     /// FS Terminal: Claude artifacts the side browser showed, newest first (Artifacts.swift).
     public var recentArtifacts: [RecentArtifact] = []
+    /// FS Terminal: the user's artifacts as claude.ai's gallery lists them (ClaudeArtifacts.swift).
+    public var claudeArtifacts: [ClaudeArtifact] = []
+    public var claudeArtifactsAt: Date?
+    public var claudeArtifactsStatus: ArtifactListStatus = .idle
     /// FS Terminal: agent CLIs (and brew, npm) found on the user's PATH; nil until checked (Agents.swift).
     var installedCommands: Set<String>?
     @ObservationIgnored var agentsCheckedAt: Date?

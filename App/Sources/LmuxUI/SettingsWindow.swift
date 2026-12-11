@@ -87,6 +87,7 @@ public final class SettingsModel {
     public var agentBrowserMCP = true
     public var hibernateBrowsers = true
     public var linksInApp = true
+    public var claudeArtifacts = true
     public var mcpAgents = ""
     public var hooksInstalled = false
     /// Codex CLI: found on this Mac, lmux's hooks installed, and whether Codex trusted them.
@@ -127,6 +128,7 @@ public final class SettingsModel {
         agentBrowserMCP = c.settings.agentBrowserMCP
         hibernateBrowsers = c.settings.hibernateBrowsers
         linksInApp = c.settings.linksInApp
+        claudeArtifacts = c.settings.claudeArtifacts
         mcpAgents = c.settings.mcpAgents
         refreshHooks()
         cmuxFound = CmuxSources.current.exists
@@ -202,6 +204,12 @@ public final class SettingsModel {
     func setRemoveAction(_ a: LmuxSettings.RemoveAction) { removeAction = a; controller?.settings.removeAction = a }
     func setAllowExternalSend(_ on: Bool) { allowExternalSend = on; controller?.defaults.set(on, forKey: "allowExternalSend") }
     func setLinksInApp(_ on: Bool) { linksInApp = on; controller?.settings.linksInApp = on }
+    func setClaudeArtifacts(_ on: Bool) {
+        claudeArtifacts = on
+        controller?.settings.claudeArtifacts = on
+        BrowserPanel.focusArtifacts = on
+        if on { controller?.refreshClaudeArtifacts(force: true) }
+    }
     func setHibernateBrowsers(_ on: Bool) {
         hibernateBrowsers = on
         controller?.settings.hibernateBrowsers = on
@@ -585,6 +593,13 @@ struct GeneralTab: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("× on a Claude message")
                         Text("Also ⌘Z after a send. Restoring files puts back the ones Claude edited with its own tools.")
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: Binding(get: { model.claudeArtifacts }, set: { model.setClaudeArtifacts($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("My Claude artifacts")
+                        Text("When you're signed in to claude.ai in the side browser, the Artifacts button lists yours (read from your claude.ai gallery, at most every 10 minutes) and each opens without claude.ai's bars.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

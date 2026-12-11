@@ -127,6 +127,12 @@ public final class LmuxSettings {
         get { get("linksInApp") as? Bool ?? true }
         set { put("linksInApp", newValue) }
     }
+    /// FS Terminal: a Claude artifact opens in the side browser as the artifact alone, without
+    /// claude.ai's frame (BrowserPanel.artifactFocusScript). Default on.
+    public var claudeArtifacts: Bool {
+        get { get("claudeArtifacts") as? Bool ?? true }
+        set { put("claudeArtifacts", newValue) }
+    }
     /// FS Terminal: a browser out of sight for 5 minutes frees WebKit (reloads when shown). Default on.
     public var hibernateBrowsers: Bool {
         get { get("hibernateBrowsers") as? Bool ?? true }

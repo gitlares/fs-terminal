@@ -105,11 +105,14 @@ re-rendered locally.
   the browser beside that pane, signed in as you. Sign-in and OAuth pages still go to your
   default browser, and so does everything when the app isn't running.
 - ⌘-click an artifact link (`https://claude.ai/artifact/…`) in any terminal to open it there too.
-- **The Artifacts button** (the grid in the titlebar) lists the artifacts you've opened here
-  (title and address only, kept in FS Terminal's state folder, without share keys) and opens
-  *All My Artifacts* and *Claude Code Artifacts* on claude.ai in the side browser, signed in as
-  you, or on claude.ai's sign-in page. FS Terminal never reads Claude's tokens or calls private
-  APIs. The grid button in the browser's own toolbar goes to the same gallery.
+- **The Artifacts button** (the grid in the titlebar) lists your Claude artifacts natively, with
+  search. When you're signed in to claude.ai in the side browser, the list is your claude.ai
+  gallery as that browser shows it: FS Terminal opens the gallery with the same session in a
+  hidden web view, reads the artifact links (address and title) and closes it, at most every 10
+  minutes or with ↻. Artifacts you opened here are listed too; signed out, it offers claude.ai's
+  sign-in. FS Terminal never reads Claude's cookies or tokens and calls no claude.ai API.
+- **An artifact opens alone:** in the side browser the artifact fills the panel, without
+  claude.ai's bars, still signed in as you (Settings → My Claude artifacts turns both off).
 - You sign in to claude.ai inside the browser yourself, once. FS Terminal never reads, imports or
   copies cookies from other browsers, and uses no private APIs. The user agent is WebKit's own
   plus `FSTerminal/0.1`, with no impersonation.

@@ -58,6 +58,7 @@ public final class BrowserPanel: SplitRatio {
     static let consoleCap = 300
     /// The toolbar's grid button: the user's Claude artifacts (claude.ai/artifacts lists them all).
     static let artifactsGallery = URL(string: "https://claude.ai/artifacts")!
+    static let claudeSignIn = URL(string: "https://claude.ai/login")!
     /// The agents' cookie jar (fixed, so their localhost logins survive a relaunch).
     static let agentStore = UUID(uuidString: "0F5E7E12-6A0B-4B8B-9C1F-5A6E2B7C9D01")!
     /// Isolated JavaScript world for snapshot / click / type: page scripts can't see or spoof it.
@@ -68,6 +69,44 @@ public final class BrowserPanel: SplitRatio {
         self.profile = profile
         self.url = url
     }
+
+    /// FS Terminal: show a Claude artifact's page as the artifact alone (Settings → List my Claude
+    /// artifacts). The page keeps working as claude.ai made it, signed in as the user: the frame
+    /// holding the artifact (the page's largest iframe) is only laid over the rest of the page.
+    /// It doesn't depend on claude.ai's markup, and does nothing where there is no such frame
+    /// (a sign-in page, an error).
+    nonisolated(unsafe) static var focusArtifacts = true
+    static let artifactFocusScript = #"""
+    (function () {
+      if (location.hostname !== 'claude.ai') return;
+      var onArtifact = function () { return /\/artifact\/[^/]+/.test(location.pathname); };
+      // Inline styles set through the CSSOM: claude.ai's CSP refuses an injected <style>.
+      var fill = { position: 'fixed', inset: '0', width: '100vw', height: '100vh', 'max-width': 'none',
+                   'max-height': 'none', margin: '0', border: '0', 'border-radius': '0', 'z-index': '2147483647',
+                   background: '#fff' };
+      var ticks = 0;
+      function apply() {
+        ticks++;
+        if (!onArtifact()) return;
+        var best = null, area = 60000;
+        document.querySelectorAll('iframe').forEach(function (f) {
+          if (f.hasAttribute('data-fsterm-focus')) { best = f; area = Infinity; return; }
+          var a = f.clientWidth * f.clientHeight;
+          if (a > area) { best = f; area = a; }
+        });
+        if (!best) return;
+        best.setAttribute('data-fsterm-focus', '');
+        for (var k in fill) {
+          if (best.style.getPropertyValue(k) !== fill[k]) best.style.setProperty(k, fill[k], 'important');
+        }
+      }
+      // Fast while the page settles, then a light check in case it redraws the frame.
+      var fast = setInterval(function () {
+        apply();
+        if (ticks > 60) { clearInterval(fast); setInterval(apply, 2000); }
+      }, 500);
+    })();
+    """#
 
     /// Made the first time the browser is shown: this is where WebKit starts.
     var view: BrowserView {
@@ -89,6 +128,10 @@ public final class BrowserPanel: SplitRatio {
         cfg.applicationNameForUserAgent = "FSTerminal/0.1"
         cfg.preferences.isElementFullscreenEnabled = true
         let d = BrowserDelegate(panel: self)
+        if profile == .personal, Self.focusArtifacts {
+            cfg.userContentController.addUserScript(WKUserScript(source: Self.artifactFocusScript, injectionTime: .atDocumentEnd,
+                                                                 forMainFrameOnly: true))
+        }
         if profile == .agent {
             cfg.userContentController.addUserScript(WKUserScript(source: Self.consoleCapture, injectionTime: .atDocumentStart,
                                                                  forMainFrameOnly: true))
