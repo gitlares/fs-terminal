@@ -799,6 +799,9 @@ public final class AppModel {
     public var projects: [Project] = []
     /// FS Terminal: Claude artifacts the side browser showed, newest first (Artifacts.swift).
     public var recentArtifacts: [RecentArtifact] = []
+    /// FS Terminal: agent CLIs (and brew, npm) found on the user's PATH; nil until checked (Agents.swift).
+    var installedCommands: Set<String>?
+    @ObservationIgnored var agentsCheckedAt: Date?
     public func project(_ id: String?) -> Project? { id.flatMap { id in projects.first { $0.id == id } } }
     /// Workspaces grouped as the sidebar shows them: ungrouped first, then each project's in
     /// project order, each group keeping its own order (so ⌘1-⌘9 and drags follow the sidebar).

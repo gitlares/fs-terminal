@@ -1,0 +1,2 @@
+- **Agent catalog in a project's + menu:** every agent CLI you have installed (Claude Code, Codex, Antigravity, Gemini, GitHub Copilot, Cursor Agent, OpenCode, Qwen Code, Kimi Code, MiniMax Code) starts in the project's folder. **Install Agent** lists the missing ones and, after you confirm the vendor's official install command, runs it in a new terminal and starts the agent.
+- "Check for Updates…" stays in the FS Terminal menu.

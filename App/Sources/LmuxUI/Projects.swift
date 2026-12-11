@@ -9,13 +9,6 @@ private typealias T = LmuxTokens
 // state are kept (layout.json). Removing a project never touches the folder.
 
 extension LmuxController {
-    /// Agents offered by a project's + menu: plain commands typed into a new terminal in the
-    /// project's folder (any CLI works the same). `defaults write dev.fsterminal.app agents -array claude codex gemini`
-    var projectAgents: [String] {
-        let saved = UserDefaults.standard.stringArray(forKey: "agents")?.filter { !$0.isEmpty }
-        return saved?.isEmpty == false ? saved! : ["claude", "codex", "gemini"]
-    }
-
     /// The project whose folder holds `path` (the deepest one).
     func project(containing path: String) -> Project? {
         let p = URL(fileURLWithPath: path).standardizedFileURL.path
@@ -149,33 +142,22 @@ extension LmuxController {
     }
 
     /// The project header's menu (also its + button).
-    func projectMenu(_ project: Project, full: Bool) -> [(title: String, run: () -> Void)?] {
-        var items: [(title: String, run: () -> Void)?] = [
-            ("New Terminal", { [weak self] in self?.newTerminal(in: project) }),
+    func projectMenu(_ project: Project, full: Bool) -> [ProjectMenuItem?] {
+        var items: [ProjectMenuItem?] = [
+            ProjectMenuItem(title: "New Terminal", run: { [weak self] in self?.newTerminal(in: project) }),
         ]
-        for agent in projectAgents {
-            items.append(("New \(Self.agentLabel(agent))", { [weak self] in self?.newTerminal(in: project, command: agent) }))
-        }
-        items.append(("Run Command…", { [weak self] in self?.promptAgentCommand(in: project) }))
-        items.append(("New Browser", { [weak self] in self?.newBrowserWorkspace(nil, project: project) }))
+        items += agentMenuItems(in: project).map { Optional($0) }
+        items.append(ProjectMenuItem(title: "Run Command…", run: { [weak self] in self?.promptAgentCommand(in: project) }))
+        items.append(ProjectMenuItem(title: "New Browser", run: { [weak self] in self?.newBrowserWorkspace(nil, project: project) }))
         guard full else { return items }
         items.append(nil)
-        items.append(("Rename Project…", { [weak self] in self?.promptRenameProject(project) }))
-        items.append(("Reveal in Finder", { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }))
-        items.append(("Move Up", { [weak self] in self?.moveProject(project, by: -1) }))
-        items.append(("Move Down", { [weak self] in self?.moveProject(project, by: 1) }))
+        items.append(ProjectMenuItem(title: "Rename Project…", run: { [weak self] in self?.promptRenameProject(project) }))
+        items.append(ProjectMenuItem(title: "Reveal in Finder", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }))
+        items.append(ProjectMenuItem(title: "Move Up", run: { [weak self] in self?.moveProject(project, by: -1) }))
+        items.append(ProjectMenuItem(title: "Move Down", run: { [weak self] in self?.moveProject(project, by: 1) }))
         items.append(nil)
-        items.append(("Remove Project…", { [weak self] in self?.requestRemoveProject(project) }))
+        items.append(ProjectMenuItem(title: "Remove Project…", run: { [weak self] in self?.requestRemoveProject(project) }))
         return items
-    }
-
-    static func agentLabel(_ command: String) -> String {
-        switch command {
-        case "claude": return "Claude Code"
-        case "codex": return "Codex"
-        case "gemini": return "Gemini"
-        default: return command
-        }
     }
 }
 
@@ -203,9 +185,7 @@ struct ProjectHeaderRow: View {
                 Text("\(count)").font(.system(size: 10).monospacedDigit())
             }
             Menu {
-                ForEach(Array(controller.projectMenu(project, full: false).enumerated()), id: \.offset) { _, item in
-                    if let item { Button(item.title, action: item.run) } else { Divider() }
-                }
+                ProjectMenuContent(items: controller.projectMenu(project, full: false))
             } label: {
                 Image(systemName: "plus").font(.system(size: 11, weight: .medium))
             }
@@ -221,15 +201,36 @@ struct ProjectHeaderRow: View {
         .padding(.horizontal, T.Layout.rowInsetX)
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(T.Motion.reduceMotion ? nil : .easeOut(duration: 0.15)) { controller.toggleProject(project) } }
-        .onHover { hover = $0 }
+        .onHover { hover = $0; if $0 { controller.refreshInstalledAgents() } }
         .help(abbreviateHome(project.path))
         .contextMenu {
-            ForEach(Array(controller.projectMenu(project, full: true).enumerated()), id: \.offset) { _, item in
-                if let item { Button(item.title, action: item.run) } else { Divider() }
-            }
+            ProjectMenuContent(items: controller.projectMenu(project, full: true))
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Project \(project.name)")
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// A project menu's entries; an entry with children is a submenu (Install Agent).
+struct ProjectMenuContent: View {
+    let items: [ProjectMenuItem?]
+
+    var body: some View {
+        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+            if let item {
+                if item.children.isEmpty {
+                    Button(item.title) { item.run?() }
+                } else {
+                    Menu(item.title) {
+                        ForEach(Array(item.children.enumerated()), id: \.offset) { _, child in
+                            Button(child.title) { child.run?() }
+                        }
+                    }
+                }
+            } else {
+                Divider()
+            }
+        }
     }
 }

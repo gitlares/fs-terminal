@@ -692,7 +692,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// workspace's project, and starts in that project's folder.
     @discardableResult
     public func newWorkspace(cwd: String? = nil, command: String? = nil, select: Bool = true,
-                             program: String? = nil, project: Project? = nil) -> Workspace {
+                             program: String? = nil, project: Project? = nil, relaunch: String? = nil) -> Workspace {
         let proj = project ?? cwd.flatMap { self.project(containing: $0) }
             ?? (cwd == nil ? model.project(model.selected?.projectID) : nil)
         let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? model.selected?.focusedPane?.cwd : nil)
@@ -700,7 +700,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let pane = makePane(cwd: dir, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" },
                             command: program)
         pane.startedPlain = command == nil && program == nil
-        pane.launchCommand = command.flatMap(Self.replayableLaunch)
+        pane.launchCommand = (relaunch ?? command).flatMap(Self.replayableLaunch)
         if command != nil { pane.lastSentAt = Date() }
         let ws = Workspace(id: UUID().uuidString, accent: nextAccent(), root: SplitNode(pane: pane))
         ws.projectID = proj?.id

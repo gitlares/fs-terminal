@@ -56,10 +56,14 @@ Marketing
 
 - Every terminal and agent created in a project starts in its folder. `⌘N` on a project's row
   stays in that project.
-- A project's `+` menu offers New Terminal, Claude Code, Codex, Gemini, **Run Command…** (any
-  CLI) and New Browser. Agents are plain processes in a normal pane, so lmux's agent states,
-  notifications and History work for all of them. To change the list:
-  `defaults write dev.fsterminal.app agents -array claude codex gemini minimax`
+- A project's `+` menu offers New Terminal, every agent CLI you have installed (Claude Code, Codex,
+  Antigravity, Gemini, GitHub Copilot, Cursor Agent, OpenCode, Qwen Code, Kimi Code, MiniMax Code),
+  **Run Command…** (any CLI) and New Browser. **Install Agent** lists the missing ones: FS Terminal
+  shows the vendor's official install command, and after you confirm runs it in a new terminal in
+  the project's folder, then starts the agent (sign-in happens there, with the agent). Nothing is
+  bundled or downloaded by the app itself. Agents are plain processes in a normal pane, so agent
+  states, notifications and History work for all of them. To add your own commands to the menu:
+  `defaults write dev.fsterminal.app agents -array "npm run dev" aider`
 - Rename, reorder (Move Up / Down), collapse and remove projects from the header's context menu.
   Drag workspaces within a project, or right-click a row → **Move to …**.
 - **Agents come back when you reopen the app.** Claude Code and Codex resume their session (from

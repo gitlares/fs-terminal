@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !headless {
             Updater.shared.app = controller
             Updater.shared.startIfConfigured()
+            controller.refreshInstalledAgents()
             NSApp.activate(ignoringOtherApps: true)
             // Coming from cmux: offer to bring the setup over first, then the hooks.
             controller.offerCmuxImportIfNeeded { controller.offerHooksOnboardingIfNeeded() }
