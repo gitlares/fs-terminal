@@ -154,6 +154,66 @@ import AppKit
         c.moveMosaicTile("claude",.reset)
         await sleepMs(500)
         try c.snapshotPNG(to:dir.appendingPathComponent("reset.png"),scale:2)
+        c.setMosaic(false)
+        c.select(b)
+        let id = UUID().uuidString
+        let gemini = paths.stateDir.appendingPathComponent(".gemini/tmp/atlas")
+        try FileManager.default.createDirectory(at: gemini.appendingPathComponent("chats"), withIntermediateDirectories: true)
+        try JSONEncoder().encode(["projects": [api.path: "atlas"]]).write(to: paths.stateDir.appendingPathComponent(".gemini/projects.json"))
+        try Data(api.path.utf8).write(to: gemini.appendingPathComponent(".project_root"))
+        try Data(#"{"type":"gemini","tokens":{"total":14812}}"#.utf8).write(to: gemini.appendingPathComponent("chats/session-demo.jsonl"))
+        let base = paths.stateDir.appendingPathComponent("sessions/2026/12/12")
+        let claude = paths.stateDir.appendingPathComponent("projects/Atlas")
+        for folder in [base, claude] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let log = base.appendingPathComponent("rollout-2026-12-12-\(id).jsonl")
+        let chat = claude.appendingPathComponent("\(id).jsonl")
+        let now = Date()
+        let reset = Int(now.timeIntervalSince1970)
+        let event = """
+        {"timestamp":"\(now.ISO8601Format())","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":81400},"last_token_usage":{"total_tokens":19520},"model_context_window":258400},"rate_limits":{"primary":{"used_percent":24,"window_minutes":300,"resets_at":\(reset + 8220)},"secondary":{"used_percent":48,"window_minutes":10080,"resets_at":\(reset + 285120)}}}}
+        """
+        try Data(event.utf8).write(to: log)
+        try Data(#"{"type":"assistant","message":{"id":"demo","usage":{"input_tokens":34216,"output_tokens":1532}}}"#.utf8).write(to: chat)
+        b.panes[0].transcriptPath = log.path
+        a.panes[0].transcriptPath = chat.path
+        func measure(_ phase: String) {
+            var info = rusage_info_v2()
+            let status = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0)
+                }
+            }
+            if status == 0 { print("Usage footprint", phase, info.ri_phys_footprint) }
+        }
+        await sleepMs(800)
+        measure("before")
+        c.openUsage(in: b)
+        await sleepMs(800)
+        measure("open")
+        c.closeBrowser(b)
+        await sleepMs(800)
+        measure("closed")
+        for _ in 0..<10 {
+            c.openUsage(in: b)
+            await sleepMs(180)
+            c.closeBrowser(b)
+            await sleepMs(180)
+        }
+        await sleepMs(800)
+        measure("after ten cycles")
+        var cache = UsageSnapshot()
+        cache.update(.claude, limits: [UsageWindow("5 hours", 32, Double(reset + 11100))!,
+                                      UsageWindow("Weekly", 56, Double(reset + 382500))!], now: now)
+        cache.update(.codex, limits: [UsageWindow("5 hours", 24, Double(reset + 8220))!,
+                                     UsageWindow("Weekly", 48, Double(reset + 285120))!], now: now)
+        cache.update(.gemini, limits: [UsageWindow("Gemini Flash", 9, Double(reset + 7200))!], now: now)
+        b.dock.usageCache = cache
+        c.openUsage(in: b)
+        for (appearance, mode) in [(NSAppearance.Name.darkAqua, "dark"), (.aqua, "light")] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await sleepMs(1000)
+            try c.snapshotPNG(to: dir.appendingPathComponent("usage-\(mode).png"), scale: 2)
+        }
         return 0
     } catch { print(error); return 1 }
 }

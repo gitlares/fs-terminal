@@ -5,12 +5,14 @@ import UniformTypeIdentifiers
 /// Project-owned. Only ungrouped terminals use their own dock.
 @MainActor @Observable
 final class SideDock {
+    @ObservationIgnored var usageCache: UsageSnapshot?
     private(set) var tabs: [BrowserPanel] = []
     private(set) var active: BrowserPanel?
     var mayClose: Bool { tabs.allSatisfy { $0.markdown?.mayClose() ?? true } }
 
     func activate(_ tab: BrowserPanel) {
         if let old = active {
+            if old !== tab && old.isUsage { old.tearDown() }
             tab.maximized = old.maximized
             tab.ratio = old.ratio
         }
@@ -109,13 +111,13 @@ struct DockTabs: View {
                                     controller.activateTab(tab, in: ws)
                                 } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: tab.markdown != nil ? "doc.text" : tab.profile == .agent ? "cpu" : "globe")
+                                        Image(systemName: tab.isUsage ? "gauge.with.dots.needle.50percent" : tab.markdown != nil ? "doc.text" : tab.profile == .agent ? "cpu" : "globe")
                                         Text(tab.title.isEmpty ? tab.url?.host ?? "New tab" : tab.title)
                                             .lineLimit(1).truncationMode(.middle).frame(maxWidth: 130)
                                         if tab.markdown?.dirty == true { Text("•") }
                                     }.padding(.horizontal, 7).frame(height: 24)
                                     .background(.primary.opacity(tab === dock.active ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 5))
-                                }.id(tab.id).help(tab.url?.absoluteString ?? "New tab")
+                                }.id(tab.id).help(tab.url?.absoluteString ?? (tab.isUsage ? "Usage" : "New tab"))
                             }
                         }
                     }
@@ -129,13 +131,14 @@ struct DockTabs: View {
                         let tab = controller.attachBrowser(to: ws, profile: .agent, url: nil)
                         tab.view.focusAddress()
                     }
+                    Button("Project Usage") { controller.openUsage(in: ws) }
                     Button("Open Markdown…") { controller.pickMarkdown(in: ws) }
                 } label: {
                     Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("New tab or Markdown document")
-                .help("New personal tab, agent tab or Markdown document")
+                .help("New browser tab, project usage or Markdown document")
             }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 8)
         }
     }

@@ -86,7 +86,7 @@ extension LmuxController {
     /// ⌘L: the browser's address bar (opening one if needed).
     public func focusBrowserAddress() {
         guard let ws = model.selected else { return }
-        if ws.browser == nil || ws.browser?.markdown != nil { openInBrowser(nil, in: ws) }
+        if ws.browser == nil || ws.browser?.isUsage == true || ws.browser?.markdown != nil { openInBrowser(nil, in: ws) }
         ws.browser?.view.focusAddress()
     }
 
@@ -176,7 +176,7 @@ extension LmuxController {
     /// The browser a request names (`browser`), else the calling pane's workspace's, else the
     /// selected workspace's agent browser.
     func targetBrowser(_ req: [String: Any], caller: Workspace?) -> BrowserPanel? {
-        let available = caller?.dock.tabs ?? allBrowsers
+        let available = (caller?.dock.tabs ?? allBrowsers).filter { !$0.isUsage }
         if let id = req["browser"] as? String, !id.isEmpty { return available.first { $0.id == id } }
         if let active = (caller ?? model.selected)?.browser, active.profile == .agent || active.sharedWithAgents {
             return active
@@ -193,7 +193,7 @@ extension LmuxController {
         if req["token"] != nil && caller == nil { fail("unknown terminal"); return {} }
         switch op {
         case "browser_list":
-            reply(["ok": true, "browsers": (caller?.dock.tabs ?? allBrowsers).map(browserInfo)])
+            reply(["ok": true, "browsers": (caller?.dock.tabs ?? allBrowsers).filter { !$0.isUsage }.map(browserInfo)])
             return {}
         case "browser_open":
             guard let raw = req["url"] as? String, let url = BrowserPanel.url(from: raw) else { fail("browser_open needs url"); return {} }
@@ -275,6 +275,7 @@ extension LmuxController {
         guard let b else { return }
         b.hibernateWork?.cancel()
         b.hibernateWork = nil
+        if b.isUsage && b !== model.selected?.browser { b.tearDown(); return }
         guard b.hasView, settings.hibernateBrowsers, b !== model.selected?.browser else { return }
         let work = DispatchWorkItem { [weak self, weak b] in
             MainActor.assumeIsolated {

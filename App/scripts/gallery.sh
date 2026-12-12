@@ -19,7 +19,7 @@ export LMUX_HEADLESS=1 LMUX_STATE_DIR="$T/state" LMUX_BIN_DIR="$PWD/build/FS Ter
 # Two crisp stills, a silent web clip and the GitHub-compatible demo.
 cd "$OUT"
 DEST="$PWD/../../../docs"
-cp atlas-dark.png atlas-light.png "$DEST/"
+cp atlas-dark.png atlas-light.png usage-dark.png usage-light.png "$DEST/"
 hold() { printf "file '%s.png'\nduration %s\n" "$1" "$2"; }
 {
   hold atlas-dark 1.6
@@ -30,7 +30,8 @@ hold() { printf "file '%s.png'\nduration %s\n" "$1" "$2"; }
     hold "step$i-end" 1.68
   done
   hold reset 1.2
-  echo "file 'reset.png'"
+  hold usage-dark 3
+  echo "file 'usage-dark.png'"
 } >frames.txt
 ffmpeg -loglevel error -y -f concat -safe 1 -i frames.txt -vf 'fps=25' \
     -an -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart "$DEST/mosaic.mp4"

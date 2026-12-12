@@ -79,6 +79,7 @@ extension LmuxController {
         // FS Terminal: the built-in browser (WKWebView, started only when one opens).
         let browserItem = NSMenuItem()
         let browser = NSMenu(title: "Browser")
+        add(browser, "Project Usage", #selector(menuUsage(_:)), id: "projectUsage")
         add(browser, "Open Markdown…", #selector(menuOpenMarkdown(_:)), id: "openMarkdown")
         add(browser, "Toggle Browser", #selector(menuToggleBrowser(_:)), fallback: ("b", [.command, .shift]), id: "toggleBrowser")
         add(browser, "Open Location…", #selector(menuOpenLocation(_:)), fallback: ("l", .command), id: "openLocation")
@@ -256,6 +257,7 @@ extension LmuxController {
     }
 
     @objc func menuNewProject(_ s: Any?) { newProjectFromPanel() }
+    @objc func menuUsage(_ s: Any?) { if let ws = model.selected { openUsage(in: ws) } }
     @objc func menuOpenMarkdown(_ s: Any?) { if let ws = model.selected { pickMarkdown(in: ws) } }
     @objc func menuToggleBrowser(_ s: Any?) { toggleBrowser() }
     @objc func menuOpenLocation(_ s: Any?) { focusBrowserAddress() }

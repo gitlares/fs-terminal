@@ -37,6 +37,7 @@ public final class BrowserPanel: SplitRatio {
     public internal(set) var canGoForward = false
     public internal(set) var isLoading = false
 
+    var isUsage = false
     var markdown: MarkdownDocument?
     @ObservationIgnored weak var controller: LmuxController?
     @ObservationIgnored weak var project: Project?
@@ -124,7 +125,7 @@ public final class BrowserPanel: SplitRatio {
         if let v = _view { return v }
         let v = BrowserView(panel: self)
         _view = v
-        if markdown != nil { return v }
+        if isUsage || markdown != nil { return v }
         if let url { open(url, typed: false) }
         return v
     }
@@ -132,7 +133,7 @@ public final class BrowserPanel: SplitRatio {
     var hasView: Bool { _view != nil }
 
     func ensureWebView() {
-        guard webView == nil, markdown == nil, let v = _view else { return }
+        guard !isUsage, webView == nil, markdown == nil, let v = _view else { return }
         v.attach(makeWebView())
     }
 
@@ -444,6 +445,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     weak var panel: BrowserPanel?
     let bar = FlippedView()
     private var strip: NSHostingView<DockTabs>?
+    private var usage: NSView?
     private var document: MarkdownView?
     private var editing = false
     private lazy var mode = button("pencil", "Edit / Preview") { [weak self] in
@@ -516,7 +518,13 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         tabs.sizingOptions = []
         strip = tabs
         addSubview(tabs)
-        if let doc = panel.markdown {
+        if panel.isUsage {
+            let host = NSHostingView(rootView: UsageView(panel: panel))
+            host.sizingOptions = []
+            usage = host
+            addSubview(host)
+            for v: NSView in [back, forward, reload, address, more] { v.isHidden = true }
+        } else if let doc = panel.markdown {
             let view = MarkdownView(doc)
             document = view
             addSubview(view)
@@ -536,7 +544,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         badge.toolTip = "Agents' browser: its own cookies, none of yours"
         for v: NSView in [back, forward, reload, address, badge, more, share, maximize, close] { bar.addSubview(v) }
         badge.isHidden = panel.profile != .agent
-        share.isHidden = panel.profile != .personal
+        share.isHidden = panel.isUsage || panel.profile != .personal
         refresh()
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -589,11 +597,14 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let h = Self.barHeight
-        let top: CGFloat = 30
-        strip?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
-        bar.frame = NSRect(x: 0, y: top, width: bounds.width, height: h)
+        let top: CGFloat = usage == nil ? 30 : 0
+        let buttons: CGFloat = usage == nil ? bounds.width : 60
+        let stripWidth = usage == nil ? bounds.width : max(0, bounds.width - buttons)
+        strip?.frame = NSRect(x: 0, y: 0, width: stripWidth, height: 30)
+        bar.frame = NSRect(x: bounds.width - buttons, y: top, width: buttons, height: h)
         let content = NSRect(x: 0, y: top + h, width: bounds.width, height: max(0, bounds.height - h - top))
         webView?.frame = content
+        usage?.frame = content
         document?.frame = content
         if document != nil {
             mode.frame = NSRect(x: 6, y: 4, width: 24, height: 24)
@@ -602,7 +613,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         let s: CGFloat = 24, y = (h - s) / 2
         var x: CGFloat = 6
         for b in [back, forward, reload] { b.frame = NSRect(x: x, y: y, width: s, height: s); x += s + 2 }
-        var right = bounds.width - 6
+        var right = buttons - 6
         for b in [close, maximize, share, more] where !b.isHidden {
             right -= s
             b.frame = NSRect(x: right, y: y, width: s, height: s)
@@ -621,7 +632,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         T.Colors.windowBackground.nsColor.setFill()
         bounds.intersection(dirtyRect).fill()
         T.Colors.separator.nsColor.setFill()
-        NSRect(x: 0, y: Self.barHeight + 29, width: bounds.width, height: 1).intersection(dirtyRect).fill()
+        NSRect(x: 0, y: Self.barHeight + (usage == nil ? 29 : -1), width: bounds.width, height: 1).intersection(dirtyRect).fill()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

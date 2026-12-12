@@ -154,6 +154,11 @@ extension LmuxController {
         ]
         items += agentMenuItems(in: project).map { Optional($0) }
         items.append(ProjectMenuItem(title: "Run Command…", run: { [weak self] in self?.promptAgentCommand(in: project) }))
+        items.append(ProjectMenuItem(title: "Project Usage", run: { [weak self] in
+            guard let self else { return }
+            let ws = self.model.workspaces.first { $0.projectID == project.id } ?? self.newWorkspace(project: project)
+            self.openUsage(in: ws)
+        }))
         items.append(ProjectMenuItem(title: "New Browser", run: { [weak self] in self?.newBrowserWorkspace(nil, project: project) }))
         guard full else { return items }
         items.append(nil)

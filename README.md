@@ -28,7 +28,7 @@
 </picture>
 
 <p align="center">
-  <a href="https://gitlares.github.io/fs-terminal/#demo">Watch the 14-second demo</a> ·
+  <a href="https://gitlares.github.io/fs-terminal/#demo">Watch the 19-second demo</a> ·
   <a href="docs/atlas-dark.png">Dark</a> · <a href="docs/atlas-light.png">Light</a> ·
   <a href="docs/project-configuration.md">Configure your agents</a>
 </p>
@@ -125,9 +125,31 @@ shortcuts and open workspaces. Choose which sections to bring over. If cmux is r
 the imported terminals open shells in their folders. Quit cmux first to resume supported
 Claude Code and Codex sessions. The preview lists unsupported items.
 
+### Project Usage
+
+Right-click the project and choose **Project Usage**, or select it from the side panel’s **+** menu.
+Switch between **Project** and **All** to see one folder or all open agents. Each scope checks only
+the agents present, once per provider. The native tab reads open Codex and Claude Code sessions on demand. A **+** after a token count
+marks incomplete coverage. Codex can also report its last context size and an account snapshot.
+
+Opening the tab refreshes shared account limits and time until reset in the background. Claude Code and Codex
+use their own CLIs. Gemini CLI and Kimi Code require a current default OAuth login. MiniMax
+requires a Coding Plan key in the app environment. Short windows, model quotas and overall weekly or monthly limits show separate countdowns when the provider reports them. No extra app or daemon is required.
+
+Gemini and Kimi show the latest saved session for this folder separately from the total.
+Other CLIs show **Unavailable**. The tab shows the last project reading from memory while it refreshes.
+Checks repeat every two minutes while visible and stop on closing or switching away.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/usage-dark.png">
+  <img src="docs/usage-light.png" alt="The native Usage tab beside a Codex session with example account limits" width="1220">
+</picture>
+
+[Dark](docs/usage-dark.png) · [Light](docs/usage-light.png) · [CLI support and privacy](docs/agent-usage-design.md)
+
 ### Mosaic view
 
-Watch Gemini swap places with Codex, then give Codex a full row and Claude a full column.
+Watch Gemini swap places with Codex, give Codex a full row and Claude a full column, then open Usage.
 These captures use the native app with scripted sample sessions.
 
 ![Swapping and docking four terminals in FS Terminal](docs/mosaic.gif)

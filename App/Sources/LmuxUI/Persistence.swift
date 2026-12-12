@@ -181,17 +181,20 @@ extension LmuxController {
                   ratio: Double(b.ratio), maximized: b.maximized ? true : nil)
         }
         f.workspaces = model.workspaces.map { ws in
-            var loose = ws.localDock.active.map(state)
-            if ws.localDock.tabs.count > 1 {
-                loose?.otherTabs = ws.localDock.tabs.filter { $0 !== ws.localDock.active }.map(state)
+            let tabs = ws.localDock.tabs.filter { !$0.isUsage }
+            let active = tabs.first { $0 === ws.localDock.active } ?? tabs.first
+            var loose = active.map(state)
+            if tabs.count > 1 {
+                loose?.otherTabs = tabs.filter { $0 !== active }.map(state)
             }
             return .init(id: ws.id, customTitle: ws.customTitle, accent: ws.accent,
                          focusedPane: ws.focusedPane?.id, zoomedPane: ws.zoomedPane?.id, root: node(ws.root),
                          projectID: ws.projectID, browser: loose)
         }
         f.projects = model.projects.map {
-            .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false,
-                  tabs: $0.dock.tabs.isEmpty ? nil : $0.dock.tabs.map(state), selectedTab: $0.dock.active?.id)
+            let tabs = $0.dock.tabs.filter { !$0.isUsage }
+            return .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false,
+                  tabs: tabs.isEmpty ? nil : tabs.map(state), selectedTab: $0.dock.active?.isUsage == true ? tabs.first?.id : $0.dock.active?.id)
         }
         f.selected = model.selectedID
         f.sidebarVisible = model.sidebarVisible
