@@ -3,7 +3,7 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
-## Unreleased
+## 0.1.0-beta.17 — 2026-12-12
 
 - Mosaic stacks two terminals when the window is too narrow for side-by-side use. Pinned layouts stay in place.
 - Use **Projects → New Project…** to open a folder and **New Terminal** to start a session. The CLI now accepts `fsterm new-terminal`.
