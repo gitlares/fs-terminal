@@ -20,7 +20,7 @@
 "operatingSystem":"macOS 14 or later (Apple silicon)","applicationCategory":"DeveloperApplication","license":"https://opensource.org/licenses/MIT",
 "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://gitlares.github.io/fs-terminal/",
 "downloadUrl":"https://github.com/gitlares/fs-terminal/releases","image":"https://gitlares.github.io/fs-terminal/atlas-dark.png",
-"softwareVersion":"0.1.0-beta.14",
+"softwareVersion":"0.1.0-beta.15",
 "description":"A native macOS terminal for agent CLIs, organized by project, with a WebKit side browser and agents that work together."}</script>
 <style>
   :root {
@@ -238,18 +238,18 @@
       <a href="https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md">What's new</a>
       <a href="https://github.com/gitlares/fs-terminal">GitHub</a>
     </div>
-    <a class="pill" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.14/FS-Terminal-0.1.0-beta.14.dmg">Download</a>
+    <a class="pill" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.15/FS-Terminal-0.1.0-beta.15.dmg">Download</a>
   </div>
 </nav>
 
 <main id="top">
   <header class="hero wrap">
     <img class="icon reveal" src="icon.png" alt="FS Terminal icon" width="108" height="108">
-    <p class="eyebrow reveal d1">FS Terminal 0.1.0-beta.14</p>
+    <p class="eyebrow reveal d1">FS Terminal 0.1.0-beta.15</p>
     <h1 class="reveal d1"><span class="ln">One project.</span> <span class="ln grad">Every agent in view.</span></h1>
     <p class="lede reveal d2">Run <b>Claude Code, Codex and Gemini</b> side by side in a native Mac terminal. Arrange their panes and share rules, skills and MCP servers by project.</p>
     <div class="ctas reveal d3">
-      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.14/FS-Terminal-0.1.0-beta.14.dmg">
+      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.15/FS-Terminal-0.1.0-beta.15.dmg">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
         Download for Mac</a>
       <a class="btn link" href="https://github.com/gitlares/fs-terminal">View on GitHub ›</a>
@@ -259,7 +259,7 @@
 
   <section class="stage" id="demo" aria-label="Mosaic demonstration">
     <div class="gallery-tools">
-      <a href="mosaic.mp4" id="watch"><span aria-hidden="true">▶</span> Watch mosaic · 14s</a>
+      <a href="mosaic.mp4" id="watch"><span aria-hidden="true">▶</span> Watch demo · 19s</a>
       <div class="preview" role="group" aria-label="Screenshot appearance">
         <button type="button" data-mode="dark" aria-pressed="true">Dark</button>
         <button type="button" data-mode="light" aria-pressed="false">Light</button>
@@ -269,7 +269,7 @@
       <a href="atlas-dark.png" aria-label="View full-size screenshot in dark mode">
         <img src="atlas-dark.png" fetchpriority="high" alt="Atlas with Claude Code, Codex, Gemini and a test runner in a four-pane mosaic" width="2440" height="1440">
       </a>
-      <video hidden muted playsinline controls preload="none" poster="atlas-dark.png" aria-label="Gemini and Codex swap places. Codex fills the top row, then Claude fills the left column." src="mosaic.mp4"></video>
+      <video hidden muted playsinline controls preload="none" poster="atlas-dark.png" aria-label="Gemini and Codex swap places. Codex fills the top row, then Claude fills the left column. Project Usage opens beside Codex." src="mosaic.mp4"></video>
     </div>
   </section>
 
@@ -313,6 +313,22 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
         <div><b>You stay in charge.</b> It's off until you turn it on in Settings. An agent never types into another one while it's
           working, and never answers a permission or folder-trust prompt meant for you: it's told to wait, or to ask you.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="usage">
+    <div class="wrap workspace">
+      <div class="reveal">
+        <p class="kicker">Project Usage</p>
+        <h2>How much is left?</h2>
+        <p class="intro">Switch between one project and all open agents. See Claude Code and Codex token counts alongside the latest Gemini and Kimi sessions saved per folder.</p>
+        <p class="intro">See how much is left and when each limit resets. The tab refreshes active agents every two minutes while open. Close it to stop checking.</p>
+        <a href="https://github.com/gitlares/fs-terminal/blob/main/docs/agent-usage-design.md">See what each CLI reports ›</a>
+      </div>
+      <div class="reveal">
+        <a id="usage-shot" href="usage-dark.png"><img loading="lazy" src="usage-dark.png" width="2440" height="1440" alt="Example Atlas sessions with the Usage tab showing Codex context, five-hour and weekly limits"></a>
+        <div><a href="usage-dark.png">Dark</a> · <a href="usage-light.png">Light</a> · Sample sessions</div>
       </div>
     </div>
   </section>
@@ -405,7 +421,7 @@
   <div class="closing">
     <h2 class="reveal"><span class="grad">Less juggling. More shipping.</span></h2>
     <div class="ctas reveal d1">
-      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.14/FS-Terminal-0.1.0-beta.14.dmg">Download for Mac</a>
+      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.15/FS-Terminal-0.1.0-beta.15.dmg">Download for Mac</a>
       <a class="btn link" href="https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md">What's new ›</a>
     </div>
   </div>
@@ -443,9 +459,12 @@
     link.hidden = false;
     const file = 'atlas-' + mode + '.png';
     link.href = file;
+    const usage = document.getElementById('usage-shot');
+    usage.href = 'usage-' + mode + '.png';
+    usage.querySelector('img').src = usage.href;
     link.setAttribute('aria-label', 'View full-size screenshot in ' + mode + ' mode');
     link.querySelector('img').src = file;
-    watch.textContent = '▶ Watch mosaic · 14s';
+    watch.textContent = '▶ Watch demo · 19s';
     modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
   }
   modes.forEach(button => button.addEventListener('click', () => preview(button.dataset.mode)));
