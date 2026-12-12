@@ -95,7 +95,7 @@ extension LmuxController {
         let installed = HookInstaller.isComplete(settingsPath: settingsPath)
         guard installed || own != nil else {
             return HooksHint(kind: .notInstalled,
-                             detail: "If you use CLAUDE_CONFIG_DIR, install the hooks there: FS Terminal → Install Claude Code Hooks…",
+                             detail: "If you use CLAUDE_CONFIG_DIR, install the hooks there: FS Terminal → Agent Hooks → Claude Code Hooks",
                              action: "Install Hooks…")
         }
         if let own, !runs(on: dir) {

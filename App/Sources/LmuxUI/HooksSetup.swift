@@ -219,6 +219,26 @@ extension LmuxController {
     @objc func uninstallHooksMenu(_ sender: Any?) { presentHooksSheet(install: false) }
     @objc func installCodexHooksMenu(_ sender: Any?) { presentHooksSheet(install: true, agent: .codex) }
     @objc func uninstallCodexHooksMenu(_ sender: Any?) { presentHooksSheet(install: false, agent: .codex) }
+    @objc func toggleClaudeHooksMenu(_ sender: Any?) {
+        presentHooksSheet(install: !HooksSetup.isInstalled(settingsPath: HooksSetup.settingsPath()))
+    }
+    @objc func toggleCodexHooksMenu(_ sender: Any?) {
+        presentHooksSheet(install: !CodexHooksSetup.isInstalled(), agent: .codex)
+    }
+    /// Whether the selected project's sync has this agent's activity hooks on.
+    func projectHooksActive(_ cli: String) -> Bool {
+        guard let project = model.project(model.selected?.projectID), let id = RulesyncAdapter.names[cli] else { return false }
+        let url = URL(fileURLWithPath: project.path).appendingPathComponent(".rulesync/fs-terminal.json")
+        guard let data = try? Data(contentsOf: url), data.count < 262_144,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return (object["observers"] as? [String])?.contains(id) == true
+    }
+
+    /// The other agents' hooks live in each project's files: open the selected project's configuration.
+    @objc func setUpProjectHooksMenu(_ sender: Any?) {
+        guard let project = model.project(model.selected?.projectID) else { return }
+        configureProject(project)
+    }
 }
 
 // MARK: - Sheet (POLISH.md 12)

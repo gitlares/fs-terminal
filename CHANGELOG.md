@@ -3,6 +3,15 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.19 — 2026-12-12
+
+- **A single top bar.** The window's title strip now runs edge to edge with one hairline under it, and the sidebar opens and closes with a short slide and fade (off with Reduce Motion).
+- **Project Usage, redesigned.** Totals, sessions with each agent's logo and context bar, and account limits as rings with the agent's icon inside. A gauge button in the top bar opens it, and **Project Usage** now lives under **View**. MiniMax no longer shows an error card: its quota needs an API key, which FS Terminal does not ask for.
+- **Move terminals in Mosaic.** A visible grip on every tile, a picture of the tile that follows the cursor while you drag, and **Swap With** in the header's right-click menu. **⌥Tab** and **⇧⌥Tab** rotate through the tiles on screen, in the order you laid them out.
+- **History shows the agent and the project** on every row.
+- **The browser opens on the project's page.** The first local site a project visits becomes its page, or choose **Use This Page as Project Home** in the panel's **+** menu.
+- **Agent Hooks in the app menu.** Every agent is listed the same way, marked when its hooks are in place and offered for install when not.
+
 ## 0.1.0-beta.18 — 2026-12-12
 
 - **See which agents are really restricted.** Project Configuration marks each selected agent **Restriction enforced**, **Pending sync** or **Instruction only**. Antigravity CLI and GitHub Copilot cannot enforce project permissions, so they show as instruction only. Banners warn about unsynced changes and offer **Preview & Sync…**.

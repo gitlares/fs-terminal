@@ -186,6 +186,30 @@ extension LmuxController: NSMenuItemValidation {
                 : model.mosaic && !model.mosaicShown.isEmpty ? "Show Only This Terminal" : model.mosaic ? "Zoom Split" : "Show Mosaic"
         }
         if item.action == #selector(menuToggleMosaic(_:)) { item.state = model.mosaic ? .on : .off }
+        if item.action == #selector(toggleClaudeHooksMenu(_:)) {
+            let on = HooksSetup.isInstalled(settingsPath: HooksSetup.settingsPath())
+            item.state = on ? .on : .off
+            item.title = on ? "Claude Code Hooks" : "Install Claude Code Hooks…"
+        }
+        if item.action == #selector(toggleCodexHooksMenu(_:)) {
+            switch CodexHooksSetup.trust() {
+            case .trusted: item.state = .on; item.title = "Codex Hooks"
+            case .needsReview: item.state = .mixed; item.title = "Codex Hooks · Review in Codex"
+            case .notInstalled: item.state = .off; item.title = "Install Codex Hooks…"
+            }
+        }
+        if item.action == #selector(setUpProjectHooksMenu(_:)), let cli = item.representedObject as? String {
+            let name = AgentCLI.named(cli)?.name ?? cli
+            guard model.project(model.selected?.projectID) != nil else {
+                item.state = .off
+                item.title = "Install \(name) Hooks…"
+                return false
+            }
+            let on = projectHooksActive(cli)
+            item.state = on ? .on : .off
+            item.title = on ? "\(name) Hooks" : "Install \(name) Hooks…"
+            return true
+        }
         if item.action == #selector(menuForkSession(_:)) { return model.selected?.focusedPane.flatMap(Self.forkCommand) != nil }
         return true
     }
