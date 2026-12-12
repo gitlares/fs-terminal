@@ -28,6 +28,32 @@ extension LmuxController {
             reply(["ok": false, "error": "--until is idle, done, needs-you or any"])
             return {}
         }
+        let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
+        let deliver = reply
+        let reply: ([String:Any]) -> Void
+        if let caller {
+            let workspace = model.workspaces.first { $0.id == target }
+            let targets = pane(id: target).map { [$0] } ?? workspace?.panes ?? []
+            guard !targets.isEmpty, targets.allSatisfy({ sameTerminalProject(caller, $0) && (caller === $0 || allowCrossPaneSend) }) else {
+                deliver(["ok": false, "error": "Terminal unavailable in this project."])
+                return {}
+            }
+            reply = { [weak self, weak caller] answer in
+                guard let self, let caller, self.pane(id: caller.id) === caller,
+                      let id = answer["pane"] as? String, let p = self.pane(id: id),
+                      self.sameTerminalProject(caller, p), caller === p || self.allowCrossPaneSend else {
+                    deliver(["ok": true, "gone": true])
+                    return
+                }
+                deliver(answer)
+            }
+        } else {
+            guard req["token"] == nil else {
+                deliver(["ok": false, "error": "Unknown calling terminal."])
+                return {}
+            }
+            reply = deliver
+        }
         guard let now = waitState(target) else {
             reply(["ok": true, "gone": true])
             return {}

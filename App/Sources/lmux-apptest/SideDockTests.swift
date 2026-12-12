@@ -13,6 +13,7 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         let project = c.addProject(path: dir.path, openTerminal: false)
         let a = c.newWorkspace(project: project)
         let b = c.newWorkspace(project: project)
+        await checkTerminalScope(c, r, a, b, original)
         let pane = a.panes[0]
         pane.claudeSessionID = "test"
         pane.agentKind = .codex
@@ -196,4 +197,72 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         do { try conflict.write(); r.check("detect concurrent edits", false) }
         catch { r.check("preserve external changes", (try? String(contentsOf: file, encoding: .utf8)) == "external") }
     } catch { r.check("project tabs", false, error.localizedDescription) }
+}
+
+@MainActor
+private func checkTerminalScope(_ c: LmuxController, _ r: Report, _ a: Workspace, _ b: Workspace, _ other: Workspace) async {
+    let sender = a.panes[0], target = b.panes[0], stranger = other.panes[0]
+    let token = c.token(for: sender) ?? ""
+    let oldDefaults = c.defaults, oldID = other.projectID, oldTitle = other.customTitle
+    let suite = "dev.fsterminal.tests.\(UUID().uuidString)"
+    let otherProject = c.addProject(path: paths.stateDir.path, name: "Other", openTerminal: false)
+    c.defaults = UserDefaults(suiteName: suite)!
+    defer {
+        c.defaults.removePersistentDomain(forName: suite)
+        c.defaults = oldDefaults
+        other.projectID = oldID
+        other.customTitle = oldTitle
+        b.customTitle = nil
+        c.model.projects.removeAll { $0 === otherProject }
+    }
+    other.projectID = otherProject.id
+    other.customTitle = "Other only"
+    b.customTitle = "Migración DB"
+    func list(_ name: String = "") -> [[String:Any]] {
+        c.handleControl(["cmd":"agent_list","token":token,"name":name])["workspaces"] as? [[String:Any]] ?? []
+    }
+    func denied(_ cmd: String, _ ref: String) -> Bool {
+        c.handleControl(["cmd":cmd,"token":token,"pane":ref,"text":"blocked"])["ok"] as? Bool == false
+    }
+    r.check("MCP list requires caller", c.handleControl(["cmd":"agent_list"])["ok"] as? Bool == false)
+    r.check("list only caller project", Set(list().compactMap { $0["id"] as? String }) == Set([a.id,b.id]))
+    r.check("name filter accepts accents and case", list(" MIGRACION db ").first?["title"] as? String == b.customTitle && list("Other only").isEmpty)
+    let rpc = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"terminals_list","arguments":{"name":"migracion db"}}}"#
+    let mcp = await runProcess(paths.binDir!.appendingPathComponent("lmux").path, ["mcp"],
+        env: ["LMUX_CONTROL_SOCKET":paths.controlSocket, "LMUX_PANE_NONCE":token, "LMUX_PANE_ID":sender.id],
+        stdin: Data((rpc + "\n").utf8))
+    r.check("MCP name filter through the real socket", mcp.status == 0 && mcp.out.contains(target.id)
+            && !mcp.out.contains(stranger.id) && !mcp.out.contains(sender.id), mcp.err)
+    r.check("no lookup outside project by name or id", denied("resolve_pane", "Other only") && denied("resolve_pane", stranger.id))
+    var answer: [String:Any] = [:]
+    _ = c.startAgentWait(["token":token,"pane":target.id]) { answer = $0 }
+    r.check("wait respects disabled setting", answer["ok"] as? Bool == false)
+    c.defaults.set(true, forKey:"allowCrossPaneSend")
+    r.check("cross-project send, read and new-tab denied", ["send","read_pane","new-tab"].allSatisfy { denied($0, stranger.id) })
+    answer = [:]
+    _ = c.startAgentMessage(["token":token,"pane":"Other only","text":"blocked"]) { answer = $0 }
+    r.check("cross-project ask denied", answer["ok"] as? Bool == false)
+    answer = [:]
+    _ = c.startAgentWait(["token":token,"pane":stranger.id]) { answer = $0 }
+    r.check("cross-project agent wait denied", answer["ok"] as? Bool == false)
+    answer = [:]
+    _ = c.startWait(["token":token,"target":other.id]) { answer = $0 }
+    r.check("cross-project CLI workspace wait denied", answer["ok"] as? Bool == false)
+    other.customTitle = b.customTitle
+    r.check("same name in another project ignored", (try? c.resolveTerminal("migracion db", caller:sender).get()) === target)
+    r.check("named terminal can be read", !denied("read_pane","migracion db"))
+    let deliver = c.scopedReply(from:sender, to:target) { answer = $0 }
+    other.projectID = a.projectID
+    r.check("ambiguous local name refused", denied("resolve_pane","Migración DB"))
+    other.projectID = otherProject.id
+    let id = b.projectID
+    b.projectID = otherProject.id
+    answer = [:]
+    deliver(["ok":true,"reply":"private"])
+    r.check("moving while waiting blocks answer",answer["ok"] as? Bool == false && answer["reply"] == nil)
+    b.projectID = nil
+    a.projectID = nil
+    r.check("loose terminals cannot talk",denied("resolve_pane",target.id) && list().count == 1)
+    a.projectID = id
+    b.projectID = id
 }

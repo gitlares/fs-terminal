@@ -22,22 +22,34 @@ enum MosaicMove: Equatable {
     case reset
 }
 
-/// CLI identity survives tab changes and shell restarts. The sidebar keeps its own order.
+/// Persist workspace IDs independently of the agent running in each terminal.
 struct MosaicPlacement: Codable, Equatable {
     var order: [String] = []
     var pinned: String?
     var edge: MosaicEdge?
 
+    var byWorkspace: Bool? = true
+
+    /// Layouts saved before per-terminal tiles used CLI names. Keep each
+    /// original slot for the first matching terminal and append the others.
+    mutating func migrate(_ tiles: [MosaicTile]) {
+        let first = Dictionary(tiles.map { ($0.cli, $0.shown.id) }, uniquingKeysWith: { old, _ in old })
+        order = order.compactMap { first[$0] }
+        pinned = pinned.flatMap { first[$0] }
+        if pinned == nil { edge = nil }
+        byWorkspace = true
+    }
+
     func arranged(_ tiles: [MosaicTile]) -> [MosaicTile] {
         var remaining = tiles
         var result: [MosaicTile] = []
-        for cli in order {
-            if let index = remaining.firstIndex(where: { $0.cli == cli }) {
+        for id in order {
+            if let index = remaining.firstIndex(where: { $0.shown.id == id }) {
                 result.append(remaining.remove(at: index))
             }
         }
         result += remaining
-        if let edge, let index = result.firstIndex(where: { $0.cli == pinned }) {
+        if let edge, let index = result.firstIndex(where: { $0.shown.id == pinned }) {
             let item = result.remove(at:index)
             result.insert(item, at:edge.first ? 0:result.count)
         }
@@ -52,23 +64,23 @@ extension LmuxController {
         saveMosaicSizes()
     }
 
-    func moveMosaicTile(_ cli: String, _ move: MosaicMove) {
+    func moveMosaicTile(_ id: String, _ move: MosaicMove) {
         guard let view = mosaicView, let selected = model.selected else { return }
         let project = selected.projectID ?? "-"
         var current = model.mosaicPlacements[project] ?? MosaicPlacement()
-        var order = view.tiles.map(\.cli)
-        guard let source = order.firstIndex(of:cli) else { return }
+        var order = view.tiles.map(\.shownID)
+        guard let source = order.firstIndex(of:id) else { return }
         switch move {
         case .reset:
             clearMosaicLayout(project)
         case .swap(let target):
             guard let destination = order.firstIndex(of:target), destination != source else { return }
             order.swapAt(source,destination)
-            if current.pinned == cli { current.pinned = target }
-            else if current.pinned == target { current.pinned = cli }
+            if current.pinned == id { current.pinned = target }
+            else if current.pinned == target { current.pinned = id }
         case .dock(let edge):
             guard order.count > 1 else { return }
-            current.pinned = cli
+            current.pinned = id
             current.edge = edge
         }
         if move != .reset {
@@ -81,7 +93,7 @@ extension LmuxController {
     }
 }
 
-/// Only the title and empty header space are handles. Tab, expand and close clicks stay native.
+/// Only the title and empty header space are handles. Expand and close clicks stay native.
 struct MosaicHandle: NSViewRepresentable {
     func makeNSView(context: Context) -> MosaicHandleView { MosaicHandleView() }
     func updateNSView(_ view: MosaicHandleView, context: Context) {}
@@ -110,7 +122,7 @@ final class MosaicHandleView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { grid?.onMove?(tile?.cli ?? "",.reset); return }
+        if event.clickCount == 2 { grid?.onMove?(tile?.shownID ?? "",.reset); return }
         start = event.locationInWindow
     }
 
@@ -136,7 +148,7 @@ final class MosaicHandleView: NSView {
         let target = grid.drop(at:grid.convert(event.locationInWindow,from:nil),from:tile)
         finish()
         if !dragged { tile.header.rootView.controller.select(tile.header.rootView.tile.shown) }
-        else if let target { grid.onMove?(tile.cli,target.move) }
+        else if let target { grid.onMove?(tile.shownID,target.move) }
     }
 
     private func finish() {
@@ -162,6 +174,6 @@ final class MosaicHandleView: NSView {
     @objc private func choose(_ item: NSMenuItem) {
         guard let tile else { return }
         let edge = (item.representedObject as? String).flatMap(MosaicEdge.init(rawValue:))
-        grid?.onMove?(tile.cli,edge.map(MosaicMove.dock) ?? .reset)
+        grid?.onMove?(tile.shownID,edge.map(MosaicMove.dock) ?? .reset)
     }
 }

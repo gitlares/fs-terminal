@@ -1067,13 +1067,13 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             }
             let projectKey = ws.projectID ?? "-"
             if let placement = model.mosaicPlacements[projectKey], tiles.count > 1,
-               tiles.contains(where: { $0.cli == placement.pinned }) {
+               tiles.contains(where: { $0.shown.id == placement.pinned }) {
                 m.edge = placement.edge
             }
             let sizeKey = projectKey + "/\(tiles.count)" + (m.edge.map { "/" + $0.rawValue } ?? "")
-            m.onMove = { [weak self, weak m] cli, move in
+            m.onMove = { [weak self, weak m] id, move in
                 guard let self, let m, self.mosaicView === m else { return }
-                self.moveMosaicTile(cli,move)
+                self.moveMosaicTile(id,move)
             }
             m.sizes = model.mosaicSizes[sizeKey] ?? MosaicSizes()
             m.onResize = { [weak self] s in
@@ -1513,9 +1513,18 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// (unless `allowCrossPaneSend`); a caller without a valid token only when `allowExternalSend`
     /// is on, and then still not from inside another pane (its tty says which).
     public func send(text: String, toPane id: String, token: String? = nil, peerPID: Int? = nil) -> SendResult {
-        guard let p = panesByID[id] else { return .noSuchPane }
+        let caller = callerPane(token: token, peerPID: peerPID)
+        let p: Pane
+        if let caller {
+            guard case .success(let found) = resolveTerminal(id, caller: caller) else { return .noSuchPane }
+            p = found
+        } else {
+            guard let found = panesByID[id] else { return .noSuchPane }
+            guard token == nil else { return .externalDenied }
+            p = found
+        }
         if pane(token: token) == nil, !allowExternalSend { return .externalDenied }
-        if let caller = callerPane(token: token, peerPID: peerPID), caller !== p, !allowCrossPaneSend { return .crossPaneDenied }
+        if let caller, caller !== p, !allowCrossPaneSend { return .crossPaneDenied }
         // lmux is driving Claude Code's rewind menu there: typed text would land in it.
         if p.surface.inputHeld { return .paneBusy }
         p.surface.sendText(text)

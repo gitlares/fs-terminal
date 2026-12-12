@@ -156,8 +156,8 @@ These captures use the native app with scripted sample sessions.
 
 [Replay the demo with playback controls](https://gitlares.github.io/fs-terminal/#demo)
 
-- **One tile per CLI.** A second Codex joins the Codex tile as a tab ("Codex · 2"); shells share
-  a Terminal tile. Each tile's header shows the agent's state (Working, Needs you, Done).
+- **One tile per terminal.** Open multiple sessions of the same agent or several shells side by side.
+  Each can be moved, expanded and closed independently. Each tile's header shows the agent's state (Working, Needs you, Done).
 - **Drag a tile by its title** onto another tile to swap positions. Drop at the top or bottom
   for a full-width row, or at the left or right for a full-height column. The other tiles
   adjust automatically. Right-click the title for the same options. Escape cancels a drag.
@@ -270,14 +270,19 @@ Isolation:
 
 ### Agents working together
 
-With **Settings → Agents can talk to each other** on (off by default), an agent can hand work to
-an agent in another terminal and get its answer back, through the same MCP server as the browser
-tools:
+Enable **Settings → General → Agents can talk to each other** to let agents in the same project
+exchange messages using FS Terminal’s MCP server. This is off by default. An agent can list
+only its project’s terminals. Ungrouped terminals see only themselves.
+
+Rename a terminal **Database review** and ask another agent in the same project to
+“Ask Database review to check the migration and return its findings.” Use the sidebar name
+directly in the `pane` field. Names ignore case and accents. A duplicate name requires the
+terminal ID from the project list.
 
 | MCP tool | What it does |
 |---|---|
-| `terminal_ask` | Sends a request to another agent (by id or by name: `codex`, `claude`) and returns its answer, in one call |
-| `terminals_list` | Terminals with their project, agent, state and folder |
+| `terminal_ask` | Sends a request to another agent (by terminal name, ID or agent name) and returns its answer, in one call |
+| `terminals_list` | Terminals in the current project, optionally filtered by `name` |
 | `terminal_send` + `terminal_wait` | The same in two steps, to hand work to several agents in parallel |
 | `terminal_read` | What another terminal shows, to check what it did |
 
@@ -285,7 +290,7 @@ The message goes in as one prompt, even with several lines, and the answer is th
 reply: from Claude Code's hooks, or from Codex's own session file, without depending on its
 hooks. A message is never typed while that agent is working, or while it waits for you (a
 question, a permission or a folder-trust prompt): the asking agent is told to wait or to ask
-you. Listing works either way; the rest needs the switch.
+you. Listing works with the switch off. Reading or messaging another terminal requires it.
 
 ### Updates
 

@@ -632,7 +632,7 @@ struct GeneralTab: View {
                 Toggle(isOn: Binding(get: { model.agentsTalk }, set: { model.setAgentsTalk($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Agents can talk to each other")
-                        Text("An agent may type into another terminal (terminal_send, fsterm send) and wait for its answer. What it sends runs there as if you typed it, so leave this off unless you want agents to coordinate.")
+                        Text("Agents can read and message other terminals in the same project by name or ID. What it sends runs there as if you typed it, so leave this off unless you want agents to coordinate.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }

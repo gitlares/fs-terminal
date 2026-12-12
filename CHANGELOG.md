@@ -3,6 +3,12 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.16 — 2026-12-12
+
+- **One tile per terminal.** Keep two Codex sessions or several shells side by side in Mosaic. Move, expand or close each independently. The sidebar still groups sessions by agent.
+- **Agent communication stays within the project.** Agents can list only their own project’s terminals. Reading, messaging and waiting for another terminal require **Settings → General → Agents can talk to each other**, which is off by default. An ungrouped terminal sees only itself.
+- **Find a terminal by its sidebar name.** Use the name directly or filter `terminals_list` by `name`. Matching ignores case and accents. If two names match in the same project, use the terminal ID.
+
 ## 0.1.0-beta.15 — 2026-12-12
 
 - **Project Usage** opens beside your terminal. Right-click a project or use the side panel’s **+** menu. Switch from **Project** to **All** for a global view. See reported tokens for open Claude Code and Codex sessions, plus the last context size and account snapshot when Codex records them.

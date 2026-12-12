@@ -151,7 +151,7 @@ import AppKit
         c.select(b)
         await sleepMs(400)
         try await drag("claude") { NSPoint(x:12,y:$0.bounds.midY) }
-        c.moveMosaicTile("claude",.reset)
+        c.moveMosaicTile(a.id,.reset)
         await sleepMs(500)
         try c.snapshotPNG(to:dir.appendingPathComponent("reset.png"),scale:2)
         c.setMosaic(false)

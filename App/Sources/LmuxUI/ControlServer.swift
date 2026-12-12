@@ -336,17 +336,35 @@ extension LmuxController {
             if command != nil, pane(token: req["token"] as? String) == nil, !allowExternalSend {
                 return ["ok": false, "error": Self.externalSendOff]
             }
+            if let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int),
+               !sameTerminalProject(caller, target) {
+                return ["ok": false, "error": "No matching terminal in this project."]
+            }
             guard let tab = newTab(target, command: command, select: req["background"] as? Bool != true) else {
                 return ["ok": false, "error": "no such pane: \(target.id)"]
             }
             return ["ok": true, "workspace": tab.workspace?.id ?? "", "pane": tab.id]
         case "show_url":
             return handleShowURL(req)
-        case "list":
-            return ["ok": true, "workspaces": model.workspaces.map { ws in
-                ["id": ws.id, "title": ws.title, "selected": ws.id == model.selectedID,
+        case "list", "agent_list":
+            let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
+            let agentList = req["cmd"] as? String == "agent_list"
+            if caller == nil && (agentList || req["token"] != nil) {
+                return ["ok": false, "error": "Open this agent inside FS Terminal to list its project."]
+            }
+            let scope = caller.map { terminalWorkspaces(for: $0) } ?? model.workspaces
+            let names = caller == nil ? [:] : terminalNames(scope)
+            let query = terminalNameKey(req["name"] as? String ?? "")
+            let rows = scope.compactMap { ws -> [String:Any]? in
+                let name = names[ws.id] ?? ws.title
+                let panes = ws.panes.filter { p in
+                    if let caller, !sameTerminalProject(caller, p) { return false }
+                    return query.isEmpty || [name, ws.title, p.headerTitle].contains { terminalNameKey($0) == query }
+                }
+                guard !panes.isEmpty else { return nil }
+                return ["id": ws.id, "title": name, "selected": ws.id == model.selectedID,
                  "project": model.project(ws.projectID)?.name ?? "", "browser": ws.browser?.id ?? "",
-                 "panes": ws.panes.map { p in
+                 "panes": panes.map { p in
                      var e: [String: Any] = ["id": p.id, "title": p.headerTitle, "cwd": p.cwd ?? "", "state": p.display.stateName,
                                              "focused": ws.focusedPane === p, "claude": p.runsClaude,
                                              "agent": agentCLI(p) ?? "", "session": p.claudeSessionID ?? "",
@@ -359,7 +377,8 @@ extension LmuxController {
                      }
                      return e
                  }] as [String: Any]
-            }]
+            }
+            return ["ok": true, "workspaces": rows]
         case "activate":
             activationRequests += 1
             reopenWindow()

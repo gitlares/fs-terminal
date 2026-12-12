@@ -4,20 +4,19 @@ import SwiftUI
 
 private typealias T = LmuxTokens
 
-/// FS Terminal: the mosaic. A project's terminals (its sidebar rows) on screen together, one tile
-/// per CLI: a second Codex joins the Codex tile as a tab, shells share one tile. Only a way of
-/// drawing the workspaces: nothing about them is stored differently, and the single view (one
-/// terminal, as lmux shows it) is one click or ⇧⌘↩ away.
+/// One tile per workspace. Agent identity affects only the header.
 struct MosaicTile {
-    /// Project + CLI: which member a tile shows is remembered by it.
-    let key: String
-    /// The binary ("claude", "codex"), or "shell".
     let cli: String
-    let members: [Workspace]
     let shown: Workspace
+    let ordinal: Int?
 
-    var name: String { cli == "shell" ? "Terminal" : AgentCLI.named(cli)?.name ?? cli.capitalized }
-    var isAgent: Bool { cli != "shell" }
+    @MainActor var name: String {
+        let title = shown.sidebarTitle(nestedAt: nil)
+        if let ordinal, shown.customTitle == nil, shown.primary?.titleState.isManual != true {
+            return "\(title) · \(ordinal)"
+        }
+        return title
+    }
 }
 
 extension LmuxController {
@@ -33,19 +32,27 @@ extension LmuxController {
         return ws.cliKey
     }
 
-    /// The selected workspace's mosaic: its project's terminals, one tile per CLI in sidebar order.
+    /// The selected workspace's mosaic: its project's terminals, one tile per terminal.
     /// nil: the single view (turned off, or the project has one terminal).
     func mosaicTiles(for sel: Workspace) -> [MosaicTile]? {
         let members = model.workspaces.filter { $0.projectID == sel.projectID }
         for w in members { model.tileKeys[w.id] = tileCLI(w) }
         guard model.mosaic, members.count > 1 else { return nil }
-        let tiles = model.cliGroups(members).map { g in
-            let key = (sel.projectID ?? "-") + "/" + g.cli
-            if g.members.contains(where: { $0 === sel }) { model.tileShown[key] = sel.id }
-            return MosaicTile(key: key, cli: g.cli, members: g.members,
-                              shown: g.members.first { $0.id == model.tileShown[key] } ?? g.members[0])
+        let counts = members.reduce(into: [String:Int]()) { $0[$1.cliKey, default: 0] += 1 }
+        var indices: [String:Int] = [:]
+        let tiles = members.map { ws in
+            let cli = ws.cliKey
+            indices[cli, default: 0] += 1
+            return MosaicTile(cli: cli, shown: ws, ordinal: counts[cli] == 1 ? nil : indices[cli])
         }
-        return model.mosaicPlacements[sel.projectID ?? "-"]?.arranged(tiles) ?? tiles
+        let project = sel.projectID ?? "-"
+        guard var placement = model.mosaicPlacements[project] else { return tiles }
+        if placement.byWorkspace != true {
+            placement.migrate(tiles)
+            model.mosaicPlacements[project] = placement
+            saveMosaicSizes()
+        }
+        return placement.arranged(tiles)
     }
 
     /// On screen: the selected workspace, or another tile of its mosaic.
@@ -95,7 +102,7 @@ extension LmuxController {
         for t in m.tiles { t.selected = t.shownID == model.selectedID }
     }
 
-    /// A pane started or stopped running an agent: its terminal moves to the tile of its CLI.
+    /// A pane started or stopped running an agent: refresh labels without moving the terminal.
     func mosaicAgentChanged(_ p: Pane) {
         guard let ws = p.workspace, model.mosaicShown.contains(ws.id) || model.tileKeys[ws.id] != nil,
               ws.projectID == model.selected?.projectID, model.tileKeys[ws.id] != tileCLI(ws) else { return }
@@ -183,7 +190,7 @@ final class MosaicView: NSView {
             return (.dock(side),frame)
         }
         guard let target = tiles.first(where: { $0.frame.contains(p) }), target !== source else { return nil }
-        return (.swap(target.cli),target.frame)
+        return (.swap(target.shownID),target.frame)
     }
 
     func previewDrop(at p:NSPoint, from source:MosaicTileView) {
@@ -338,8 +345,7 @@ struct MosaicSizes: Codable, Equatable {
     var cols: [[CGFloat]] = []
 }
 
-/// One tile: its header (CLI, the terminals of that CLI as tabs, state, expand, close) over the
-/// shown terminal. The selected tile has the accent ring.
+/// A terminal with a draggable header and an accent ring when selected.
 final class MosaicTileView: NSView {
     static let headerHeight: CGFloat = 26
     var cli: String { header.rootView.tile.cli }
@@ -425,22 +431,13 @@ struct MosaicTileHeader: View {
         HStack(spacing: 6) {
             HStack(spacing:6) {
                 AgentLogo(cli: tile.cli)
-                Text(tile.members.count > 1 ? "\(tile.name) · \(tile.members.count)" : tile.name)
+                Text(tile.name)
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(selected ? .primary : .secondary)
                     .lineLimit(1)
-                    .fixedSize()
+                    .truncationMode(.middle)
+                    .help(tile.name)
             }.frame(maxHeight:.infinity).overlay { MosaicHandle() }
-            if tile.members.count > 1 {
-                HStack(spacing: 2) {
-                    ForEach(Array(tile.members.enumerated()), id: \.element.id) { i, w in
-                        MosaicTab(title: tabTitle(w, i), on: w === tile.shown, alert: w !== tile.shown && w.display.priority >= 3) {
-                            controller.select(w)
-                        }
-                    }
-                }
-                .layoutPriority(-1)
-            }
             HStack(spacing:6) {
                 Spacer(minLength: 4)
                 MosaicStatePill(display: tile.shown.display)
@@ -459,38 +456,6 @@ struct MosaicTileHeader: View {
         .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1) }
         .contentShape(Rectangle())
         .onTapGesture { controller.select(tile.shown) }
-    }
-
-    /// A tab says what the sidebar row under the CLI's group says (`Workspace.sidebarTitle`).
-    private func tabTitle(_ w: Workspace, _ i: Int) -> String {
-        let t = w.sidebarTitle(nestedAt: i).trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return "\(i + 1)" }
-        return t.count > 22 ? String(t.prefix(21)) + "…" : t
-    }
-}
-
-private struct MosaicTab: View {
-    let title: String
-    let on: Bool
-    let alert: Bool
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if alert { Circle().fill(Color.accentColor).frame(width: 5, height: 5) }
-                Text(title).font(.system(size: 11)).lineLimit(1)
-            }
-            .padding(.horizontal, 7)
-            .frame(height: 18)
-            .foregroundStyle(on ? .primary : .secondary)
-            .background(RoundedRectangle(cornerRadius: 5).fill(.primary.opacity(on ? 0.12 : hover ? 0.06 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .help(title)
     }
 }
 

@@ -19,24 +19,76 @@ extension LmuxController {
         return Self.agentCommand(of: pid)
     }
 
-    /// A terminal by id, or by the agent it runs ("codex", "claude") or its title: the caller's
-    /// own terminal never matches a name, and its project wins over the others.
-    func resolveTerminal(_ ref: String, caller: Pane?) -> Result<Pane, TerminalRefError> {
-        if let p = pane(id: ref) { return .success(p) }
-        let want = ref.lowercased().trimmingCharacters(in: .whitespaces)
-        guard !want.isEmpty else { return .failure(TerminalRefError(message: "which terminal? (terminals_list shows them)")) }
-        let all = model.workspaces.flatMap(\.panes).filter { $0 !== caller }
-        var hits = all.filter { agentCLI($0)?.lowercased() == want }
-        if hits.isEmpty { hits = all.filter { $0.headerTitle.lowercased() == want || $0.workspace?.title.lowercased() == want } }
-        if hits.count > 1, let proj = caller?.workspace?.projectID {
-            let mine = hits.filter { $0.workspace?.projectID == proj }
-            if !mine.isEmpty { hits = mine }
+    /// Loose terminals have no common project. A pane always sees itself.
+    func sameTerminalProject(_ caller: Pane, _ target: Pane) -> Bool {
+        if caller === target { return true }
+        guard let id = caller.workspace?.projectID, model.project(id) != nil else { return false }
+        return target.workspace?.projectID == id
+    }
+
+    func terminalWorkspaces(for caller: Pane) -> [Workspace] {
+        guard let ws = caller.workspace else { return [] }
+        guard let id = ws.projectID, model.project(id) != nil else { return [ws] }
+        return model.workspaces.filter { $0.projectID == id }
+    }
+
+    /// Include numbered sessions in the sidebar's agent groups.
+    func terminalNames(_ scope: [Workspace]) -> [String:String] {
+        var names: [String:String] = [:]
+        for group in model.cliGroups(scope) {
+            for (index, ws) in group.members.enumerated() {
+                let nested = ws.projectID != nil && group.members.count > 1
+                names[ws.id] = ws.projectID == nil && ws.primary?.sessionModel == nil
+                    ? ws.title : ws.sidebarTitle(nestedAt: nested ? index : nil)
+            }
         }
+        return names
+    }
+
+    func terminalNameKey(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    func resolveTerminal(_ ref: String, caller: Pane?) -> Result<Pane, TerminalRefError> {
+        guard let caller else { return .failure(TerminalRefError(message: "Use a terminal inside FS Terminal.")) }
+        let want = terminalNameKey(ref)
+        guard !want.isEmpty else { return .failure(TerminalRefError(message: "Choose a terminal from terminals_list.")) }
+        let scope = terminalWorkspaces(for: caller)
+        let panes = scope.flatMap(\.panes).filter { sameTerminalProject(caller, $0) }
+        if let p = panes.first(where: { $0.id == ref }) { return .success(p) }
+        let names = terminalNames(scope)
+        let others = panes.filter { $0 !== caller }
+        var hits = others.filter { p in
+            guard let name = p.workspace?.customTitle else { return false }
+            return terminalNameKey(name) == want
+        }
+        if hits.isEmpty {
+            hits = others.filter { p in
+                guard let ws = p.workspace else { return false }
+                return [names[ws.id] ?? "", ws.title, p.headerTitle].contains { terminalNameKey($0) == want }
+            }
+        }
+        if hits.isEmpty { hits = others.filter { terminalNameKey(agentCLI($0) ?? "") == want } }
         switch hits.count {
         case 1: return .success(hits[0])
-        case 0: return .failure(TerminalRefError(message: "no terminal runs or is called \"\(ref)\" (terminals_list shows them)"))
-        default: return .failure(TerminalRefError(message: "\"\(ref)\" matches \(hits.count) terminals: use one of these ids: "
-                                 + hits.map(\.id).joined(separator: ", ")))
+        case 0: return .failure(TerminalRefError(message: "No matching terminal in this project. Use terminals_list."))
+        default:
+            let choices = hits.map { p in "\(names[p.workspace?.id ?? ""] ?? p.headerTitle) (\(p.id))" }
+            return .failure(TerminalRefError(message: "Multiple matches in this project. Use an ID from " + choices.joined(separator: ", ")))
+        }
+    }
+
+    /// A terminal can move or close while the other agent is working.
+    func scopedReply(from caller: Pane, to target: Pane, reply: @escaping ([String:Any]) -> Void) -> ([String:Any]) -> Void {
+        { [weak self, weak caller, weak target] answer in
+            guard let self, let caller, let target, self.pane(id: caller.id) === caller,
+                  self.pane(id: target.id) === target, self.sameTerminalProject(caller, target),
+                  caller === target || self.allowCrossPaneSend else {
+                reply(["ok": false, "error": "Terminal unavailable in this project."])
+                return
+            }
+            reply(answer)
         }
     }
 
@@ -49,7 +101,7 @@ extension LmuxController {
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             reply(["ok": false, "error": "pane and text are required"]); return {}
         }
-        guard caller != nil else {
+        guard let caller else {
             reply(["ok": false, "error": "messages between agents only go from inside FS Terminal"]); return {}
         }
         let p: Pane
@@ -78,8 +130,8 @@ extension LmuxController {
                    "error": "\(agentCLI(p) ?? "that terminal") is working on something else: terminal_wait on \(p.id), then ask again"])
             return {}
         }
-        let from = caller.flatMap { agentCLI($0) } ?? "an agent"
-        let place = caller?.workspace.map { " in \"\($0.title)\"" } ?? ""
+        let from = agentCLI(caller) ?? "an agent"
+        let place = caller.workspace.map { " in \"\($0.title)\"" } ?? ""
         let wait = req["wait"] as? Bool ?? false
         let tag = "[from \(from)\(place) via FS Terminal #\(String(UUID().uuidString.prefix(8)).lowercased())\(wait ? "; your reply goes back to it" : "")]"
         let message = "\(text)\n\n\(tag)"
@@ -89,11 +141,15 @@ extension LmuxController {
         if p.needsInput, p.programApp != nil { p.programAnswered = true }
         p.surface.pasteText(message)
         // Return on its own, a moment later: a TUI that times keys (paste bursts) takes it as Enter.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak p] in
-            MainActor.assumeIsolated { p?.surface.sendText("\r") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak caller, weak p] in
+            MainActor.assumeIsolated {
+                guard let self, let caller, let p, self.allowCrossPaneSend, self.sameTerminalProject(caller, p),
+                      self.pane(id: caller.id) === caller, self.pane(id: p.id) === p else { return }
+                p.surface.sendText("\r")
+            }
         }
         guard wait else { reply(["ok": true, "pane": p.id, "agent": agentCLI(p) ?? ""]); return {} }
-        return watchTurn(p, sentAt: sentAt, reply: reply)
+        return watchTurn(p, sentAt: sentAt, reply: scopedReply(from: caller, to: p, reply: reply))
     }
 
     /// `{"cmd":"agent_wait","pane":"codex"}`: the answer to the last message typed there, now if
@@ -105,6 +161,11 @@ extension LmuxController {
         case .success(let found): p = found
         case .failure(let why): reply(["ok": false, "error": why.message]); return {}
         }
+        guard let caller, caller === p || allowCrossPaneSend else {
+            reply(["ok": false, "error": "Enable Agents can talk to each other in Settings."])
+            return {}
+        }
+        let reply = scopedReply(from: caller, to: p, reply: reply)
         let sentAt = p.lastSentAt ?? .distantPast
         let state = p.display.stateName
         if state == "needs input" { finishAnswer(waitAnswer(p.id), pane: p, sentAt: sentAt, reply: reply); return {} }

@@ -20,10 +20,10 @@ func usage() -> Never {
     FileHandle.standardError.write(Data("""
     usage: fsterm new-workspace [--cwd DIR] [--cmd CMD] [--background]
            fsterm new-tab [--pane ID] [--cmd CMD] [--background]
-           fsterm send [--pane ID] TEXT
+           fsterm send [--pane ID|NAME] TEXT
            fsterm notify [--title TITLE] TEXT
            fsterm list [--json]
-           fsterm read [--pane] ID [--lines N]   (what another terminal shows)
+           fsterm read [--pane] ID|NAME [--lines N]   (what another terminal shows)
            fsterm wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
            fsterm browser …          (built-in browser for agents; `fsterm browser` for help)
            fsterm mcp                (MCP server on stdio: browser_* and terminal_* tools)
@@ -189,7 +189,9 @@ func wait(_ args: ArraySlice<String>) -> Never {
         guard let v = Double(t), v >= 0 else { fail("--timeout needs seconds") }
         timeout = max(v, 0.05)  // (time for lmux to answer at all: a state it's already in still counts)
     }
-    let fd = connectAndSend(["cmd": "wait", "target": target, "until": until])
+    var request = ["cmd": "wait", "target": target, "until": until]
+    if let token = paneToken() { request["token"] = token }
+    let fd = connectAndSend(request)
     guard let r = readResponse(fd, timeout: timeout) else {
         close(fd)  // (the app sees the hang-up and forgets the wait)
         FileHandle.standardError.write(Data("fsterm: timed out waiting for \(target)\n".utf8))

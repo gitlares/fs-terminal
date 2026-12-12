@@ -40,7 +40,7 @@ func runMosaicTests() async -> Int32 {
     r.check("outside drop ignored",c.mosaicView === first)
     await click(first,at:origin,dragTo:center)
     await settle()
-    r.check("header drag swaps groups",c.mosaicView?.tiles.map(\.cli) == [order[1],order[0],order[2],order[3]])
+    r.check("header drag swaps terminals",c.mosaicView?.tiles.map(\.cli) == [order[1],order[0],order[2],order[3]])
     for edge in MosaicEdge.allCases {
         guard let m = c.mosaicView, let source = m.tiles.first(where: { $0.cli == "codex" }) else { break }
         let p = NSPoint(x:edge.vertical ? (edge.first ? 15:m.bounds.width-15):m.bounds.midX,
@@ -74,18 +74,52 @@ func runMosaicTests() async -> Int32 {
     r.check("restore project layout and sizes",c.model.mosaicPlacements[project.id]?.edge == .right && c.model.mosaicSizes == sizes)
     let extra = c.newWorkspace(project:project,relaunch:"mcode")
     await settle()
-    r.check("new group fits",c.mosaicView?.tiles.count == 5 && c.mosaicView?.tiles.last?.cli == "codex")
+    r.check("new terminal fits",c.mosaicView?.tiles.count == 5 && c.mosaicView?.tiles.last?.cli == "codex")
     c.closeWorkspace(extra)
     let duplicate = c.newWorkspace(project:project,relaunch:"codex")
     await settle()
-    r.check("same agent stays tabbed",c.mosaicView?.tiles.count == 4 && c.mosaicView?.tiles.last?.shownID == duplicate.id)
+    let original = workspaces[0]
+    let ids = c.mosaicView?.tiles.map(\.shownID) ?? []
+    r.check("two Codex terminals have separate tiles",ids.count == 5 && ids.contains(duplicate.id) && ids.last == original.id)
+    r.check("both Codex terminals are visible", [duplicate,original].allSatisfy { $0.panes[0].surface.window === c.window })
+    r.check("sidebar keeps one Codex group", c.model.cliGroups([duplicate,original]).count == 1)
+    c.renameWorkspace(duplicate, to: "Review")
+    c.select(original)
+    await settle()
+    r.check("focus does not move or hide duplicate", c.mosaicView?.tiles.map(\.shownID) == ids)
+    r.check("custom title in header", c.mosaicView?.tiles.first { $0.shownID == duplicate.id }?.header.rootView.tile.name == "Review")
+    if let grid = c.mosaicView, let source = grid.tiles.first(where: { $0.shownID == duplicate.id }),
+       let target = grid.tiles.first(where: { $0.shownID == original.id }) {
+        await click(grid, at: start(source), dragTo: NSPoint(x: target.frame.midX, y: target.frame.midY))
+        await settle()
+    }
+    r.check("drag swaps same-agent tiles independently", c.mosaicView?.tiles.last?.shownID == duplicate.id && c.model.mosaicPlacements[project.id]?.pinned == duplicate.id)
+    c.moveMosaicTile(original.id, .dock(.right))
+    c.model.mosaicPlacements = [:]
+    c.loadMosaicSizes()
+    c.rebuildContent()
+    await settle()
+    r.check("restore the exact pinned Codex terminal",c.mosaicView?.tiles.last?.shownID == original.id)
+    let legacy = Data(#"{"order":["claude","codex"],"pinned":"codex","edge":"right"}"#.utf8)
+    c.model.mosaicPlacements[project.id] = try? JSONDecoder().decode(MosaicPlacement.self, from: legacy)
+    c.rebuildContent()
+    await settle()
+    r.check("old layout migrates without grouping",c.mosaicView?.tiles.count == 5 && c.mosaicView?.edge == .right &&
+        c.mosaicView?.tiles.first?.cli == "claude" && c.model.mosaicPlacements[project.id]?.byWorkspace == true)
+    c.moveMosaicTile(original.id, .dock(.right))
     c.closeWorkspace(duplicate)
+    await settle()
+    r.check("closing one duplicate preserves the other",c.mosaicView?.tiles.last?.shownID == original.id && c.mosaicView?.tiles.count == 4)
     c.closeWorkspace(workspaces[0])
     await settle()
-    r.check("closed pinned group frees space",c.mosaicView?.edge == nil && c.mosaicView?.tiles.count == 3)
+    r.check("closed pinned terminal frees space",c.mosaicView?.edge == nil && c.mosaicView?.tiles.count == 3)
     let reopened = c.newWorkspace(project:project,relaunch:"codex")
     await settle()
-    r.check("reopened group recovers position",c.mosaicView?.edge == .right && c.mosaicView?.tiles.last?.shownID == reopened.id)
+    r.check("new Codex does not inherit closed terminal pin",c.mosaicView?.edge == nil && c.mosaicView?.tiles.count == 4)
+    let shells = [c.newWorkspace(project:project), c.newWorkspace(project:project)]
+    await settle()
+    r.check("shells also get separate tiles", c.mosaicView?.tiles.count == 6 && shells.allSatisfy { c.model.mosaicShown.contains($0.id) })
+    c.moveMosaicTile(reopened.id, .dock(.right))
     let other = c.addProject(path:paths.stateDir.deletingLastPathComponent().path,openTerminal:false)
     c.newWorkspace(project:other,relaunch:"codex")
     c.newWorkspace(project:other,relaunch:"claude")

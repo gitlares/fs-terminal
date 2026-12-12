@@ -74,6 +74,8 @@ func runMain() async -> Int32 {
     let c = makeController()
     let w = c.window!
 
+    // This pass tests hidden workspaces in single view. The mosaic suite covers simultaneous visibility.
+    c.model.mosaic = false
     // ---------------------------------------------------------------- startup
     r.section = "startup"
     r.check("one workspace with one pane", c.model.workspaces.count == 1 && c.model.selected?.panes.count == 1)
@@ -485,7 +487,10 @@ func runMain() async -> Int32 {
     let envNames = Set(envText.split(separator: "\n").compactMap { $0.split(separator: "=", maxSplits: 1).first.map(String.init) })
     // libghostty sets TERM_PROGRAM(_VERSION) and GHOSTTY_BIN_DIR / _SHELL_FEATURES / _SURFACE_ID for its child, as in Ghostty.
     let ghosttyOwn: Set<String> = ["TERM_PROGRAM", "TERM_PROGRAM_VERSION", "GHOSTTY_BIN_DIR", "GHOSTTY_SHELL_FEATURES", "GHOSTTY_SURFACE_ID"]
-    let leaked = envNames.filter { LmuxController.isInherited($0) && !ghosttyOwn.contains($0) && !$0.hasPrefix("LMUX_") }
+    let appHook = paths.hookBinary.map { envText.contains("FSTERM_HOOK=\($0)\n") } ?? false
+    r.check("the pane gets FS Terminal’s own hook path", appHook)
+    let leaked = envNames.filter { LmuxController.isInherited($0) && !ghosttyOwn.contains($0) && !$0.hasPrefix("LMUX_")
+        && !($0 == "FSTERM_HOOK" && appHook) }
     r.check("a pane's environment has no inherited CLAUDECODE / CLAUDE_CODE_* / CMUX_* / other-terminal vars", leaked.isEmpty,
             leaked.sorted().joined(separator: ","))
     r.check("…set by lmux's parent, they're dropped at startup", ProcessInfo.processInfo.environment["CLAUDE_CODE_CHILD_SESSION"] == nil
@@ -508,6 +513,10 @@ func runMain() async -> Int32 {
     let oldArrived = await sinks.wait(p2.id, contains: "oldname")
     r.check("…also with only the old LMUX_PANE_TOKEN set (an older shell's environment, one release)",
             oldName.status == 0 && oldArrived, oldName.err)
+    let previousProjects = (ws1.projectID, ws2.projectID)
+    let sendProject = c.addProject(path: paths.stateDir.appendingPathComponent("dock-tests").path, openTerminal: false)
+    ws1.projectID = sendProject.id
+    ws2.projectID = sendProject.id
     let cross = await runProcess(cli, ["send", "--pane", p2.id, "evil"], env: cliEnv.merging(["LMUX_PANE_NONCE": tok1]) { $1 })
     await sleepMs(150)
     r.check("lmux send from pane 1 into pane 2 is refused by default", cross.status != 0 && cross.err.contains("Settings → Agents can talk to each other")
@@ -525,6 +534,7 @@ func runMain() async -> Int32 {
     let crossOff = await runProcess(cli, ["send", "--pane", p2.id, "revoked"], env: cliEnv.merging(["LMUX_PANE_NONCE": tok1]) { $1 })
     await sleepMs(150)
     r.check("…and refused again once it's turned off", crossOff.status != 0 && !sinks.text(p2.id).contains("revoked"), crossOff.err)
+    (ws1.projectID, ws2.projectID) = previousProjects
     c.defaults.removePersistentDomain(forName: suite)
     _ = await runProcess("/usr/bin/defaults", ["delete", suite], env: cliEnv)
     c.defaults = .standard

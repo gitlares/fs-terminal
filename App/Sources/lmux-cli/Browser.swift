@@ -139,28 +139,29 @@ let mcpTools: [[String: Any]] = [
     tool("browser_console", "Console messages and page errors captured since the page opened (agent browsers).",
          ["clear": ["type": "boolean"]]),
     tool("browser_close", "Close the browser (frees its memory)."),
-    terminalTool("terminals_list", "List FS Terminal's terminals: id, project, workspace, the agent CLI running there (claude, codex, "
-                 + "gemini, …), its state (running, needs input, done, idle) and folder. Yours is marked."),
+    terminalTool("terminals_list", "List only this project’s terminals. Filter by exact terminal name. Shows id, project, name, agent (claude, codex, "
+                 + "gemini, …), its state (running, needs input, done, idle) and folder. Yours is marked.",
+                 ["name": ["type": "string", "description": "Optional sidebar name, ignoring case and accents."]]),
     terminalTool("terminal_ask", "Ask the agent in another terminal to do something and get its answer, in one call: the message "
                  + "goes in as one prompt, then this waits until that agent finishes the turn and returns its reply (or, for a CLI "
-                 + "without hooks, what its screen shows). Address it by id or by the agent's name (\"codex\", \"claude\"; the "
-                 + "caller's project wins). Refused while that agent is working on something else. Needs Settings → Agents can "
+                 + "without hooks, what its screen shows). Use the sidebar name, terminal ID or agent name "
+                 + "in your project only. Refused while that agent is working on something else. Needs Settings → Agents can "
                  + "talk to each other.",
-                 ["pane": ["type": "string", "description": "Terminal id, or the agent's name (codex, claude, gemini…)."],
+                 ["pane": ["type": "string", "description": "Terminal name, ID or agent name (codex, claude, gemini…)."],
                   "text": ["type": "string", "description": "The request, as you would type it to that agent."],
                   "timeout": ["type": "number", "description": "Seconds to wait (default 900)."]],
                  required: ["pane", "text"]),
     terminalTool("terminal_send", "Same as terminal_ask without waiting: the message goes in and this returns at once. To hand work "
                  + "to several agents in parallel: terminal_send to each, then terminal_wait on each.",
-                 ["pane": ["type": "string"], "text": ["type": "string"]], required: ["pane", "text"]),
+                 ["pane": ["type": "string", "description": "Terminal name, ID or agent name in this project."], "text": ["type": "string"]], required: ["pane", "text"]),
     terminalTool("terminal_wait", "Wait for the answer to the last message sent to a terminal (terminal_send): returns once "
                  + "that agent has finished the turn or needs the user, with its reply.",
-                 ["pane": ["type": "string", "description": "Terminal id or agent name."],
+                 ["pane": ["type": "string", "description": "Terminal name, ID or agent name in this project."],
                   "timeout": ["type": "number", "description": "Seconds (default 900)."]],
                  required: ["pane"]),
     terminalTool("terminal_read", "Read what another terminal shows: its recent output as text. Use it to check what another agent "
                  + "did; for file changes, prefer git diff in its folder. Needs Settings → Agents can talk to each other.",
-                 ["pane": ["type": "string", "description": "Terminal id or agent name."],
+                 ["pane": ["type": "string", "description": "Terminal name, ID or agent name in this project."],
                   "lines": ["type": "integer", "description": "How many of the last lines (default 120, at most 3000)."]],
                  required: ["pane"]),
 ]
@@ -179,7 +180,7 @@ private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: A
     }
     switch name {
     case "terminals_list":
-        let r = browserRequest(["cmd": "list"], timeout: 5)
+        let r = browserRequest(["cmd": "agent_list", "name": args["name"] as? String ?? ""], timeout: 5)
         guard r["ok"] as? Bool == true, let wss = r["workspaces"] as? [[String: Any]] else { return text(r["error"] as? String ?? "failed", error: true) }
         let me = env["LMUX_PANE_ID"] ?? ""
         var lines: [String] = []
@@ -192,7 +193,7 @@ private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: A
                 lines.append(bits.joined(separator: " | "))
             }
         }
-        return text("id | project | workspace | agent | state | folder\n" + lines.joined(separator: "\n"))
+        return text("id | project | name | agent | state | folder\n" + lines.joined(separator: "\n"))
     case "terminal_send", "terminal_ask":
         guard let pane = args["pane"] as? String, let t = args["text"] as? String else { return text("pane and text are required", error: true) }
         let ask = name == "terminal_ask"
@@ -288,7 +289,7 @@ func runMCP() -> Never {
                       "serverInfo": ["name": "fsterminal-browser", "version": "0.1.0"],
                       "instructions": "Drive FS Terminal's built-in browser: open localhost, snapshot, click, type, screenshot, read console errors. "
                         + "Agent browsers never carry the user's cookies; the user's own browser is off-limits unless they share it. "
-                        + "terminal_ask hands a task to the agent in another FS Terminal terminal and returns its answer "
+                        + "Use terminal_ask with a sidebar name or ID in your own project to request work and get a reply "
                         + "(terminals_list, terminal_send, terminal_wait, terminal_read; the user turns this on in Settings)."]
         case "ping":
             result = [:]

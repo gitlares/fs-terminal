@@ -458,7 +458,7 @@ public final class SplitNode {
     }
 }
 
-/// FS Terminal: the terminals of one CLI within a project (a sidebar group, a mosaic tile).
+/// FS Terminal: the terminals of one CLI within a project (a sidebar group).
 @MainActor
 struct CLIGroup: Identifiable {
     let cli: String
@@ -561,7 +561,7 @@ public final class Workspace: Identifiable {
     /// `tileCLI`), for one that doesn't report itself through hooks.
     public var detectedCLI: String?
 
-    /// FS Terminal: the CLI this terminal is grouped by, in the sidebar and the mosaic: the agent a
+    /// FS Terminal: the CLI this terminal is grouped by in the sidebar: the agent a
     /// pane reports, else the one it was opened with (the project's + menu), else one seen
     /// running, else "shell".
     public var cliKey: String {
@@ -796,14 +796,12 @@ public final class AppModel {
     public var clock = Date()
     /// A pane's agent state changed (`lmux wait` looks then; nil while nothing waits).
     @ObservationIgnored var onAgentStateChange: ((Pane) -> Void)?
-    /// FS Terminal: told of every agent state change (the mosaic regroups a terminal whose CLI changed).
+    /// FS Terminal: told of every agent state change (the mosaic refreshes the terminal header).
     @ObservationIgnored var onPaneAgentChange: ((Pane) -> Void)?
     /// FS Terminal: the mosaic (Mosaic.swift): on (the user's choice, saved), the ids of the
-    /// workspaces its tiles show (empty in the single view), each tile's shown member by its key,
-    /// and the CLI each workspace was grouped by.
+    /// workspaces its tiles show (empty in the single view) and each workspace’s last detected CLI.
     public var mosaic = true
     @ObservationIgnored public var mosaicShown: [String] = []
-    @ObservationIgnored var tileShown: [String: String] = [:]
     @ObservationIgnored var tileKeys: [String: String] = [:]
     /// FS Terminal: mosaic sizes the user dragged, by project id + "/" + tile count.
     @ObservationIgnored var mosaicPlacements: [String: MosaicPlacement] = [:]
@@ -907,7 +905,7 @@ public final class AppModel {
         workspaces.filter { $0.sameSidebarGroup(as: ws) }.map(\.id)
     }
 
-    /// FS Terminal: a project's terminals as the sidebar and the mosaic group them: one group per
+    /// FS Terminal: a project's terminals as the sidebar groups them: one group per
     /// CLI, in the order each first appears.
     func cliGroups(_ members: [Workspace]) -> [CLIGroup] {
         var order: [String] = []
