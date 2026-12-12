@@ -13,7 +13,7 @@ mkdir -p "$T/state" "$C/MacOS" "$C/Resources"
 cp .build/debug/lmux-apptest "$C/MacOS/"
 cp -R Resources/ProjectConfiguration Resources/AgentLogos "$C/Resources/"
 export LMUX_HEADLESS=1 LMUX_STATE_DIR="$T/state" LMUX_FONTS_DIR="$PWD/Resources/Fonts" LMUX_CONFIG_FILE="$T/config"
-export LMUX_CMUX_HOME="$T/cmux" CLAUDE_CONFIG_DIR="$T/claude" CODEX_HOME="$T/codex" LMUX_PANE_COMMAND=/bin/cat
+export CLAUDE_CONFIG_DIR="$T/claude" CODEX_HOME="$T/codex" LMUX_PANE_COMMAND=/bin/cat
 export GHOSTTY_RESOURCES_DIR="$PWD/build/test-resources/ghostty"
 if [ -d .build/config-tools/node_modules ] && [ -z "${FS_TEST_INSTALL:-}" ]; then
   mkdir -p "$T/state/rulesync-47-8-v1"

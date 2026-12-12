@@ -94,7 +94,6 @@ export LMUX_FONTS_DIR="$APP_DIR/Resources/Fonts" LMUX_SCRIPTS_DIR="$APP_DIR/scri
 export CLAUDE_CONFIG_DIR="$T/claude"   # never the real ~/.claude
 export CODEX_HOME="$T/codex" LMUX_CODEX_HOME="$T/codex"   # never the real ~/.codex
 export LMUX_CONFIG_FILE="$T/lmux-config"   # never the real ~/.config/lmux/config
-export LMUX_CMUX_HOME="$T/no-cmux"         # cmux import reads only fixtures, never the real cmux
 export LMUX_ALLOW_EXTERNAL_SEND=1          # the harness drives panes with `lmux send` from outside (security.swift turns it off)
 RES="$APP_DIR/build/test-resources/ghostty"
 mkdir -p "$RES/themes" && cp "$APP_DIR/Resources/themes/"* "$RES/themes/"
@@ -150,7 +149,7 @@ for phase in --new-workspace-dir --new-workspace-dir-restore; do
     LMUX_IGNORE_GHOSTTY_CONFIG=1 LMUX_CONFIG_FILE="$T/nwd/lmux-config" \
     "$BIN/lmux-apptest" $phase 2>/dev/null | filter || phase_failed $?
 done
-# Settings (themes, font, toggles; lmux's config is $LMUX_CONFIG_FILE) and the cmux import from fixtures.
+# Settings (themes, font, toggles; lmux's config is $LMUX_CONFIG_FILE).
 mkdir -p "$T/settings"
 LMUX_STATE_DIR="$T/settings" LMUX_CONFIG_FILE="$T/settings/lmux-config" LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --settings 2>/dev/null | filter || phase_failed $?
 # Unattended rows: the breathing reminder (fake clock) and its idle cost.
@@ -187,7 +186,7 @@ LMUX_STATE_DIR="$T/contrast" LMUX_CONTRAST_DIR="$APP_DIR/scripts/contrast" LMUX_
 mkdir -p "$T/parity"
 LMUX_STATE_DIR="$T/parity" LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --parity 2>/dev/null | filter || phase_failed $?
 # A new user's first days: the README's shortcut table on a real (isolated) zsh, a keybind in the
-# "user's" Ghostty config (XDG_CONFIG_HOME on a temp dir), edge cases, cmux leftovers.
+# "user's" Ghostty config (XDG_CONFIG_HOME on a temp dir), edge cases.
 mkdir -p "$T/newuser" "$T/xdg"
 LMUX_STATE_DIR="$T/newuser" XDG_CONFIG_HOME="$T/xdg" "$BIN/lmux-apptest" --newuser 2>/dev/null | filter || phase_failed $?
 # Where features meet (restore without hooks, zoom + arrows / attention, undo with an image, Clear

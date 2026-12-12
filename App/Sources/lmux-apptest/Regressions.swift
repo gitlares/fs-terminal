@@ -8,8 +8,7 @@ import LmuxHooks
 // foreground; no hooks), so a resumed session never starts a real agent.
 //
 //   restore: an agent session lmux resumes is kept while the shell prints its prompt first, with
-//            no hook ever arriving (an import from cmux, Codex hooks not trusted), and saved again.
-//            The same for a cmux import, whose Undo then closes every untouched workspace.
+//            no hook ever arriving (Codex hooks not trusted), and saved again.
 //   zoom:    ⌘⌥←/→ (goto_split left/right) while zoomed moves to that pane; a pane hidden behind
 //            the zoom still gets the unattended reminder.
 //   undo:    Undo send finds a prompt that carried an image.
@@ -101,27 +100,6 @@ func runRegressions() async -> Int32 {
     if let pf { c.relaunchGraceEnded(pf, failSID) }
     r.check("…and when it ends with no agent back: a plain shell, the restored ✓ gone",
             pf?.display == .idle && pf?.claudeSessionID == nil, "\(String(describing: pf?.display))")
-
-    // The same through a cmux import (first launch: hooks not installed yet), then Undo Import:
-    // nobody touched the imported workspaces, so all of them close.
-    r.section = "cmux import + undo, no hooks"
-    let cmuxHome = paths.stateDir.appendingPathComponent("cmux-home", isDirectory: true)
-    let fixture = writeCmuxFixture(cmuxHome)
-    c.importFromCmux(CmuxImport.plan(CmuxSources(home: cmuxHome)), sections: [.workspaces])
-    let imported = c.model.workspaces.filter { $0.id.hasPrefix("cmux-") }
-    let agentPane = imported.flatMap(\.panes).first { $0.claudeSessionID == fixture.sid }
-    let resumed = await waitFor(10) {
-        ((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").contains("--resume \(fixture.sid)")
-            && agentPane.map { c.runningProcess($0) != nil } == true
-    }
-    await sleepMs(300)
-    r.check("(setup) 3 workspaces imported, the Claude one resumed by its shell", imported.count == 3 && resumed,
-            "\(imported.count) " + ((try? String(contentsOfFile: log, encoding: .utf8)) ?? ""))
-    r.check("the imported Claude pane keeps its session through the shell's prompt", agentPane?.claudeSessionID == fixture.sid,
-            agentPane?.claudeSessionID ?? "nil")
-    let undone = c.undoCmuxImport()
-    r.check("Undo Import right away: every imported workspace closes (none counts as used)",
-            !c.model.workspaces.contains { $0.id.hasPrefix("cmux-") } && !undone.contains("Kept"), undone)
 
     // ------------------------------------------------------------- zoom + directional focus
     r.section = "zoom + arrows"

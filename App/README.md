@@ -1,8 +1,6 @@
-# lmux App
+# FS Terminal for macOS
 
-One window: a SwiftUI sidebar of workspaces, each workspace a split tree of libghostty
-surfaces (AppKit). SwiftUI is only in the sidebar and titlebar buttons, never in the
-terminal path; no WebKit.
+The SwiftUI sidebar groups terminals by project. Each terminal can contain multiple panes and tabs rendered by libghostty.
 
 **Build from source**: `App/Frameworks/GhosttyKit.xcframework` links into `vendor/ghostty`, which a fresh
 checkout doesn't have. `scripts/bootstrap.sh` clones Ghostty at the commit in `GHOSTTY_COMMIT`, fetches Zig
@@ -14,7 +12,7 @@ checkout doesn't have. `scripts/bootstrap.sh` clones Ghostty at the commit in `G
 scripts/bootstrap.sh             # once: vendor/ghostty at GHOSTTY_COMMIT, Zig, GhosttyKit.xcframework
 App/scripts/bundle.sh            # release build -> App/build/lmux.app (+ bin/lmux, bin/lmux-hook, icon)
 open App/build/lmux.app          # run it
-App/scripts/apptest.sh           # app harness, headless: workspaces, splits, focus, hooks, CLI, persistence,
+App/scripts/apptest.sh           # app harness, headless: terminals, splits, focus, hooks, CLI, persistence,
                                  #   + a fresh process with a 50MB transcript (memory budget) and key->pty latency
                                  #   + --compat: real programs off the happy path (wide text, 2M lines, binary garbage,
                                  #   title/bell/OSC storms, kitty keys, mouse, 10MB paste, resize storms, vim/less/top,
@@ -33,7 +31,7 @@ App/scripts/imetest.sh           # IME/font/theme checklist, headless (no window
 App/scripts/imetest.sh --visible # + same checks against the REAL Korean IME (takes focus,
                                  #   switches the input source temporarily)
 App/scripts/measure_idle.sh 20            # idle CPU / RSS, 1 pane, headless (exit 1 if CPU >= 1% or RSS >= 300MB)
-App/scripts/measure_idle.sh 20 10 2       # 10 panes as 5 workspaces x 2
+App/scripts/measure_idle.sh 20 10 2       # 10 panes as 5 terminals x 2
 App/scripts/perf_budget.py [scenario…]    # budgets, headless, on the bundle: idle 20x2, footprint (GPU included), running agents, CPU per
                                           #   hook event, spinner titles, hidden-pane memory, restore 120, History index peak
 App/scripts/make-fonts.py assets/fonts/D2Coding-Ver1.3.3-20260725-all.ttc App/Resources/Fonts
@@ -51,7 +49,7 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
 |---|---|
 | `LmuxTerminal` | libghostty runtime + `SurfaceView` (adapted from Ghostty, MIT) |
 | `LmuxTokens` | design tokens (`design/Tokens.swift` is a symlink to it) |
-| `LmuxUI` | window, sidebar, workspaces/splits, focus, agent awareness, persistence, CLI socket, hooks onboarding |
+| `LmuxUI` | window, sidebar, terminals/splits, focus, agent awareness, persistence, CLI socket, hooks onboarding |
 | `lmux` | the app (`main.swift` only) |
 | `lmux-cli` | the `lmux` command, bundled as `Contents/Resources/bin/lmux` (on PATH inside panes) |
 | `lmux-apptest`, `lmux-imetest` | headless harnesses |
@@ -60,11 +58,11 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
 
 ## Behavior
 
-- **Shortcuts** (Ghostty `keybind` config wins; menus show the bound key): ⌘N new workspace, ⌘D / ⇧⌘D split
-  right / down, ⌘W close pane, ⇧⌘W close workspace, ⌘1–8 workspace (⌘9 last), ⇧⌘[ ⇧⌘] prev/next workspace,
+- **Shortcuts** (Ghostty `keybind` config wins; menus show the bound key): ⌘N new terminal, ⌘D / ⇧⌘D split
+  right / down, ⌘W close pane, ⇧⌘W close terminal, ⌘1–8 terminal (⌘9 last), ⌃⌘[ ⌃⌘] prev/next terminal,
   ⌘[ ⌘] / ⌥⌘arrows move between panes, ⌃⌘arrows resize, ⌃⌘= equalize, ⇧⌘↩ zoom split (View → Zoom Split,
-  Ghostty's `toggle_split_zoom`: the focused pane fills the workspace and the others stop rendering; closing or
-  splitting while zoomed unzooms first; each workspace's zoom is saved in `layout.json` and comes back on relaunch).
+  Ghostty's `toggle_split_zoom`: the focused pane fills the terminal and the others stop rendering; closing or
+  splitting while zoomed unzooms first; each terminal's zoom is saved in `layout.json` and comes back on relaunch).
   lmux's own: **⇧⌘J next pane that needs input** (cycles; Ghostty's default ⇧⌘J binding is unbound unless your
   config binds it), ⇧⌘U latest unread (= bell), ⌃⌘S sidebar,
   ⌥⌘C copy Claude's last reply as markdown, ⌘Z undo send (while the toast is up; Ghostty's `undo` routes here).
@@ -75,10 +73,10 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
   slide out of the way and it springs into its slot on drop, instant under Reduce Motion; a row inside a
   multi-selection moves the whole selection in order; Esc springs it back; auto-scroll near the edges), saved to
   `layout.json`, so ⌘1–8 follow it. The row menu has **Clear Status** (resets the badge and ring of every pane in
-  the workspace, or the selection, to idle without touching the processes; the next hook updates it again);
+  the terminal, or the selection, to idle without touching the processes; the next hook updates it again);
   VoiceOver gets Move Up / Move Down.
 - **Focus (R6)**: any click on a pane (terminal or header) focuses it; after any click the keyboard is
-  always on a visible pane of the selected workspace (never the sidebar, never a hidden pane).
+  always on a visible pane of the selected terminal (never the sidebar, never a hidden pane).
 - **Agent state (R13-R15)**: each pane gets `LMUX_PANE_ID`, `LMUX_SOCKET` (hooks) and `LMUX_CONTROL_SOCKET`
   (CLI). Hook events drive `PaneAgent` per pane -> row state (running = neutral spinner, needs input = frost
   dot + ring on the pane, done = check, failed = x), unread badges, bell count. A pane is bound to its first live
@@ -102,7 +100,7 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
   runs in its own session on the wrapper's pty, which looks the same to lmux as a claude that isn't the pane's.
   Deciding by claude's controlling tty instead of the foreground group wouldn't change that: script and tmux give
   claude a pty of their own, never the pane's. Run claude directly in the pane.
-- **Persistence (R11)**: `layout.json` (workspaces, split tree + ratios, cwd, titles, accents, Claude session
+- **Persistence (R11)**: `layout.json` (terminals, split tree + ratios, cwd, titles, accents, Claude session
   per pane) in the state dir, saved 1s after a change and on quit. At SessionStart lmux captures how that claude was
   started (`ClaudeCommand`: argv minus prompt / `-p` / `--resume` / `--continue` / `--session-id`, multi-value flags
   such as `--add-dir a b` kept whole) and, apart from it, the claude's environment limited to an explicit allowlist
@@ -136,7 +134,7 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
   prompt, so lmux hides the rewound turns (`Pane.rewoundFrom`) until the transcript's chain no longer has them or
   the next SessionStart. `<state>/forgotten/` backups left by the old transcript-editing Forget are still deleted 7
   days after they were made.
-- **Wrong-session guard (R7)**: a legend on the rule above Claude's input, only with 2+ workspaces: the workspace's
+- **Wrong-session guard (R7)**: a legend on the rule above Claude's input, only with 2+ terminals: the terminal's
   6pt color chip and its title in tertiary text (it follows Claude's input box on the pane's frames: when the
   renderer draws, lmux checks the cursor and moves the label only if it moved, so an idle Claude or a hidden pane costs
   nothing; hidden on Return until the box is redrawn); a typed
@@ -147,14 +145,14 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
 - **Transcripts**: hover actions and titles read each pane's transcript through an incremental `TranscriptIndex`
   (Core) on one background queue: only appended bytes are parsed (inode + tail fingerprint, like the History index),
   memory holds one small record per entry, reply markdown and long prompts are read from the file on demand.
-- **Start directory**: a new workspace with no directory given (⌘N, +, the menu, Ghostty's `new_tab` /
-  `new_window`, closing the last workspace, `lmux new-workspace` without `--cwd`) starts in Ghostty's
+- **Start directory**: a new terminal with no directory given (⌘N, +, the menu, Ghostty's `new_tab` /
+  `new_window`, closing the last terminal, `lmux new-terminal` without `--cwd`) starts in Ghostty's
   `working-directory` (an absolute path or `~/…` that exists; `home`, unset or anything else: home). It inherits the
   focused pane's directory only when the config asks: `working-directory = inherit`, or
   `window-inherit-working-directory` / `tab-inherit-working-directory = true` set explicitly (Ghostty's default for
   those is true; lmux's default when unset is home). Splits inherit the pane's directory unless
   `split-inherit-working-directory = false` (then `working-directory`). Read with `LmuxConfig.value(of:)` (Ghostty's
-  files then lmux's config, `config-file` includes not followed). Restore and the cmux import use saved directories.
+  files then lmux's config, `config-file` includes not followed). Restore uses saved directories.
 - **⌘W**: asks first unless the pane's foreground process is an idle shell.
 - **Window**: the red button closes the window, not the sessions: panes keep running, and the Dock icon, ⌘N or a
   second launch bring it back. ⌘Q asks first while a process is running (Ghostty's `confirm-close-surface`);
@@ -177,11 +175,11 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
   calls a model. A rewind reads it again. Row
   titles: manual name, session title, a running command's terminal title, the folder ("Home" for ~), "Terminal";
   status glyphs, path-like titles and a leaked " - Session start" are cleaned, 48 characters max. Double-click a
-  pane header or a workspace title (or the context menu) to rename (empty goes back to Claude's title); a manual
+  pane header or a terminal title (or the context menu) to rename (empty goes back to Claude's title); a manual
   name locks it. Persisted in `layout.json`.
 - **History (R12)**: a search field at the bottom of the sidebar (⇧⌘H; hidden while there is no history) that opens
   into the 6 most recent or matching sessions; Esc clears, a second Esc hands the keyboard back. Closed sessions (not open in a pane), Korean full-text search with
-  highlighted snippets, click / Enter = resume in a new workspace at the session's cwd (restored from lmux's archive
+  highlighted snippets, click / Enter = resume in a new terminal at the session's cwd (restored from lmux's archive
   first if Claude deleted it). Context menu: Hide, Move to Trash (confirm). The first index runs when History is
   first opened (the field shows as soon as Claude Code has sessions); from then on it is refreshed at launch and after
   Stop/SessionEnd (debounced), never polled. Indexing and archiving run in a short-lived child process
@@ -211,11 +209,11 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
 - **Drag & drop, image paste (R18)**: dropped files are inserted as shell-escaped paths (like Ghostty), as a paste;
   an image on the clipboard or dropped (a screenshot) is saved as a temp PNG (0600, pruned after a day) and its path
   pasted, which Claude Code attaches as an image.
-- **CLI**: `lmux new-workspace [--cwd DIR] [--cmd CMD]`, `lmux send [--pane ID] TEXT` (`\n` = Return),
-  `lmux notify [--title T] TEXT`, `lmux list [--json]` (workspaces, pane ids, titles, cwd, state). Outside lmux the
+- **CLI**: `lmux new-terminal [--cwd DIR] [--cmd CMD]`, `lmux send [--pane ID] TEXT` (`\n` = Return),
+  `lmux notify [--title T] TEXT`, `lmux list [--json]` (terminals, pane ids, titles, cwd, state). Outside lmux the
   CLI talks to `$LMUX_CONTROL_SOCKET`, else the instance of `$LMUX_STATE_DIR`, else the default one. Each pane gets a secret `LMUX_PANE_NONCE` (also still as `LMUX_PANE_TOKEN`, the old name, for one release); from inside a pane, `send` may only
   target that pane (`defaults write dev.lmux.app allowCrossPaneSend -bool true` lifts it, read at each send, no
-  relaunch); from outside lmux (no valid token), `send` and `new-workspace --cmd` are refused unless
+  relaunch); from outside lmux (no valid token), `send` and `new-terminal --cmd` are refused unless
   `defaults write dev.lmux.app allowExternalSend -bool true` (or `LMUX_ALLOW_EXTERNAL_SEND=1` in lmux's own
   environment, as `scripts/bench.sh` and the test harness do). Both sockets serve only peers of the same uid
   (getpeereid), live in the 0700 state dir (owner-checked at launch), and cap reads (1 MB control, 8 MB hook line)
@@ -234,7 +232,7 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
   If its path is too long for a Unix socket, the sockets go to `/tmp/lmux-<uid>/<hash>` (0700, owner-checked).
 - `LMUX_BIN_DIR`, `LMUX_PANE_COMMAND`: test overrides (helper binaries; command run in every pane).
 - `LMUX_ALLOW_EXTERNAL_SEND=1` (or `defaults write dev.lmux.app allowExternalSend -bool true`): lets `lmux send`
-  and `new-workspace --cmd` work from outside lmux (no pane token); the harnesses and `scripts/bench.sh` set it.
+  and `new-terminal --cmd` work from outside lmux (no pane token); the harnesses and `scripts/bench.sh` set it.
 - `CODEX_HOME`: where Codex's `hooks.json`, `config.toml` and sessions are (default `~/.codex`).
 - `LMUX_CLAUDE_PROJECTS`: projects dir History reads (default `$CLAUDE_CONFIG_DIR/projects`, else `~/.claude/projects`).
   Its index (`sessions.db`) and archive live in the state dir.

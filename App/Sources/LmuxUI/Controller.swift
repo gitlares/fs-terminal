@@ -168,7 +168,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var notificationsPopover: NSPopover?
     var notificationsView: NotificationsHostingView?
     let notificationsPanel = NotificationsPanel()
-    /// lmux's app settings (appearance, quit warning, notifications, cmux import).
+    /// lmux's app settings (appearance, quit warning, notifications).
     public lazy var settings = LmuxSettings(url: paths.stateDir.appendingPathComponent("settings.plist"))
     var dockBadgeShown: String?
     /// Config reloads done by lmux (Theme / Font / import), for tests.
@@ -182,11 +182,6 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var attentionClock: (() -> Date)?
     var reduceMotionOverride: Bool?
     var settingsModel: SettingsModel?
-    /// The cmux import sheet's model (headless: built, never shown) and the window frame it applied.
-    var cmuxImportModel: CmuxImportModel?
-    public internal(set) var importedWindowFrame: NSRect?
-    /// What the last cmux import changed, until it is undone or lmux quits (Undo cmux Import).
-    var cmuxUndo: CmuxImportUndo?
     /// Closed sessions + search (R12).
     public private(set) var history: HistoryModel!
 
@@ -268,7 +263,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             MainActor.assumeIsolated { self?.applySecureInput() }
         }
         if !headless { secureKeyboardEntry = UserDefaults.standard.bool(forKey: "secureKeyboardEntry") }
-        // lmux's own settings (Settings window, cmux import). System appearance leaves NSApp's alone.
+        // lmux's own settings (Settings window). System appearance leaves NSApp's alone.
         if settings.appearance != .system { applyAppearance() }
         notifier.sound = settings.notificationSound
         applySidebarLook()
@@ -843,7 +838,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func promptRename(_ ws: Workspace) {
         guard !headless else { return }
         let alert = NSAlert()
-        alert.messageText = "Rename Workspace"
+        alert.messageText = "Rename Terminal"
         alert.informativeText = "Leave empty to use the model or terminal title."
         let field = NSTextField(string: ws.customTitle ?? "")
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
@@ -1232,7 +1227,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     /// Recompute focus-derived chrome: ring, pane header emphasis, unread clearing.
-    /// The unread count on the Dock icon (setting `dockBadge`, imported from cmux).
+    /// The unread count on the Dock icon (setting `dockBadge`).
     func updateDockBadge() {
         guard !headless else { return }
         let n = model.totalUnread

@@ -13,7 +13,7 @@ lmux_isolated_shell "$T/shell"
 mkdir -p "$T/state" "$T/Preview.app/Contents/MacOS" "$T/Preview.app/Contents/Resources"
 cp .build/debug/lmux-apptest "$T/Preview.app/Contents/MacOS/lmux-apptest"
 cp -R Resources/AgentLogos "$T/Preview.app/Contents/Resources/"
-export LMUX_HEADLESS=1 LMUX_STATE_DIR="$T/state" LMUX_BIN_DIR="$PWD/build/FS Terminal.app/Contents/Resources/bin" LMUX_FONTS_DIR="$PWD/Resources/Fonts" GHOSTTY_RESOURCES_DIR="$PWD/build/test-resources/ghostty" LMUX_CONFIG_FILE="$T/config" LMUX_CMUX_HOME="$T/cmux" CLAUDE_CONFIG_DIR="$T/claude" CODEX_HOME="$T/codex" LMUX_PANE_COMMAND=/bin/cat
+export LMUX_HEADLESS=1 LMUX_STATE_DIR="$T/state" LMUX_BIN_DIR="$PWD/build/FS Terminal.app/Contents/Resources/bin" LMUX_FONTS_DIR="$PWD/Resources/Fonts" GHOSTTY_RESOURCES_DIR="$PWD/build/test-resources/ghostty" LMUX_CONFIG_FILE="$T/config" CLAUDE_CONFIG_DIR="$T/claude" CODEX_HOME="$T/codex" LMUX_PANE_COMMAND=/bin/cat
 "$T/Preview.app/Contents/MacOS/lmux-apptest" --gallery "$OUT"
 
 # Two crisp stills, a silent web clip and the GitHub-compatible demo.

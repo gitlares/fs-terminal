@@ -1,13 +1,13 @@
 // lmux: tiny CLI for a running lmux app (bundled as lmux.app/Contents/Resources/bin/lmux,
 // which is on PATH inside lmux panes).
 //
-//   lmux new-workspace [--cwd DIR] [--cmd CMD] [--background]   (--background: not selected, the view stays)
+//   lmux new-terminal [--cwd DIR] [--cmd CMD] [--background]   (--background: not selected, the view stays)
 //   lmux new-tab [--pane ID] [--cmd CMD] [--background]   (a tab in that pane; default: this one, else the focused one)
 //   lmux send [--pane ID] TEXT      ("\n" in TEXT presses Return; default pane: $LMUX_PANE_ID)
 //   lmux notify [--title T] TEXT    (attributed to $LMUX_PANE_ID when run inside a pane)
-//   lmux list [--json]              workspaces and panes: ids, titles, cwd, agent state
+//   lmux list [--json]              terminals and panes: ids, titles, cwd, agent state
 //   lmux wait ID [--until S] [--timeout SECS] [--json]
-//                                   block until a pane's (or workspace's) agent gets there, print it
+//                                   block until a pane's (or terminal's) agent gets there, print it
 //
 // Talks to $LMUX_CONTROL_SOCKET, else the control socket of $LMUX_STATE_DIR (the app's own
 // rule, see LmuxPaths.socketDir), else ~/Library/Application Support/lmux/control.sock.
@@ -18,13 +18,13 @@ let env = ProcessInfo.processInfo.environment
 
 func usage() -> Never {
     FileHandle.standardError.write(Data("""
-    usage: fsterm new-workspace [--cwd DIR] [--cmd CMD] [--background]
+    usage: fsterm new-terminal [--cwd DIR] [--cmd CMD] [--background]
            fsterm new-tab [--pane ID] [--cmd CMD] [--background]
            fsterm send [--pane ID|NAME] TEXT
            fsterm notify [--title TITLE] TEXT
            fsterm list [--json]
            fsterm read [--pane] ID|NAME [--lines N]   (what another terminal shows)
-           fsterm wait PANE|WORKSPACE [--until idle|done|needs-you|any] [--timeout SECS] [--json]
+           fsterm wait PANE|TERMINAL [--until idle|done|needs-you|any] [--timeout SECS] [--json]
            fsterm browser …          (built-in browser for agents; `fsterm browser` for help)
            fsterm mcp                (MCP server on stdio: browser_* and terminal_* tools)
 
@@ -181,7 +181,7 @@ func wait(_ args: ArraySlice<String>) -> Never {
     let (o, rest) = parse(args, options: ["--until", "--timeout", "--pane"])
     let json = rest.contains("--json")
     let ids = rest.filter { $0 != "--json" } + (o["--pane"].map { [$0] } ?? [])
-    guard ids.count == 1, let target = ids.first else { fail("wait needs one pane or workspace id (fsterm list shows them)") }
+    guard ids.count == 1, let target = ids.first else { fail("wait needs one pane or terminal id (fsterm list shows them)") }
     let until = o["--until"] ?? "settled"
     guard ["idle", "done", "needs-you", "any", "settled"].contains(until) else { fail("--until is idle, done, needs-you or any") }
     var timeout: Double?
@@ -236,7 +236,7 @@ if (CommandLine.arguments[0] as NSString).lastPathComponent == "fsterm-open" { o
 guard let cmd = args.first else { usage() }
 var req: [String: Any]
 switch cmd {
-case "new-workspace":
+case "new-terminal", "new-workspace":
     let (o, rest) = parse(args.dropFirst(), options: ["--cwd", "--cmd"])
     guard rest.allSatisfy({ $0 == "--background" }) else { usage() }
     req = ["cmd": "new-workspace"]
@@ -285,6 +285,8 @@ default:
 if let t = [env["LMUX_PANE_NONCE"], env["LMUX_PANE_TOKEN"]].compactMap({ $0 }).first(where: { !$0.isEmpty }) { req["token"] = t }
 let r = request(req)
 guard r["ok"] as? Bool == true else { fail(r["error"] as? String ?? "failed") }
+// Keep legacy labels in piped output for existing scripts.
+let terminalLabel = isatty(STDOUT_FILENO) != 0 || cmd == "new-terminal" ? "terminal" : "workspace"
 if cmd == "list" {
     let wss = r["workspaces"] as? [[String: Any]] ?? []
     if args.contains("--json") {
@@ -292,7 +294,7 @@ if cmd == "list" {
         print(String(decoding: d, as: UTF8.self))
     } else {
         for ws in wss {
-            print("\((ws["selected"] as? Bool) == true ? "*" : " ") workspace \(clean(ws["id"]))  \(clean(ws["title"]))")
+            print("\((ws["selected"] as? Bool) == true ? "*" : " ") \(terminalLabel) \(clean(ws["id"]))  \(clean(ws["title"]))")
             for p in ws["panes"] as? [[String: Any]] ?? [] {
                 // A tab of a pane: "tab 2/3" (* the one shown).
                 let tab = (p["tab"] as? Int).map { "tab \($0)/\(p["tabs"] as? Int ?? 0)\((p["tabShown"] as? Bool) == true ? "*" : "")  " } ?? ""
@@ -304,6 +306,6 @@ if cmd == "list" {
     }
 }
 if cmd == "read" { print(clean(r["text"], keepNewlines: true)) }
-if cmd == "new-workspace" || cmd == "new-tab" {
-    print("workspace \(r["workspace"] as? String ?? "") pane \(r["pane"] as? String ?? "")")
+if cmd == "new-terminal" || cmd == "new-workspace" || cmd == "new-tab" {
+    print("\(terminalLabel) \(r["workspace"] as? String ?? "") pane \(r["pane"] as? String ?? "")")
 }

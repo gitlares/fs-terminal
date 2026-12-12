@@ -180,7 +180,7 @@ public enum LmuxConfig {
     }
 
     /// lmux's own config (Ghostty syntax), loaded after Ghostty's files: what the Theme / Font
-    /// menus and the cmux import write. `LMUX_CONFIG_FILE` points elsewhere (tests).
+    /// menus write. `LMUX_CONFIG_FILE` points elsewhere (tests).
     public static var configFile: URL {
         if let f = ProcessInfo.processInfo.environment["LMUX_CONFIG_FILE"], !f.isEmpty { return URL(fileURLWithPath: f) }
         let home = FileManager.default.homeDirectoryForCurrentUser

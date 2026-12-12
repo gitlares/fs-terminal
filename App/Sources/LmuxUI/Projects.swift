@@ -108,12 +108,12 @@ extension LmuxController {
             let alert = NSAlert()
             alert.messageText = "Remove “\(project.name)” from FS Terminal?"
             alert.informativeText = "Nothing in \(abbreviateHome(project.path)) is deleted or changed."
-                + (members.isEmpty ? "" : " Its \(members.count) workspace\(members.count == 1 ? "" : "s") can close or stay ungrouped.")
+                + (members.isEmpty ? "" : " Its \(members.count) terminal\(members.count == 1 ? "" : "s") can close or stay ungrouped.")
             if members.isEmpty {
                 alert.addButton(withTitle: "Remove")
             } else {
-                alert.addButton(withTitle: "Remove and Close Workspaces")
-                alert.addButton(withTitle: "Remove, Keep Workspaces")
+                alert.addButton(withTitle: "Remove and Close Terminals")
+                alert.addButton(withTitle: "Remove, Keep Terminals")
             }
             alert.addButton(withTitle: "Cancel")
             let r = alert.runModal()

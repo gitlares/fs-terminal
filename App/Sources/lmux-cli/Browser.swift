@@ -109,7 +109,7 @@ func browserCommand(_ args: ArraySlice<String>) -> Never {
 
 // MARK: - MCP (stdio)
 
-private let browserParam: [String: Any] = ["type": "string", "description": "Browser id (browser_list). Default: this pane's workspace browser, else the agents' browser."]
+private let browserParam: [String: Any] = ["type": "string", "description": "Browser id (browser_list). Default: this project's browser, else the agents' browser."]
 
 private func tool(_ name: String, _ description: String, _ props: [String: Any] = [:], required: [String] = []) -> [String: Any] {
     var p = props

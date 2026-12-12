@@ -3,6 +3,12 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## Unreleased
+
+- Mosaic stacks two terminals when the window is too narrow for side-by-side use. Pinned layouts stay in place.
+- Use **Projects → New Project…** to open a folder and **New Terminal** to start a session. The CLI now accepts `fsterm new-terminal`.
+- Removed the first-launch import prompt, configuration detection and third-party terminal importer. Existing projects and saved settings are preserved.
+
 ## 0.1.0-beta.16 — 2026-12-12
 
 - **One tile per terminal.** Keep two Codex sessions or several shells side by side in Mosaic. Move, expand or close each independently. The sidebar still groups sessions by agent.

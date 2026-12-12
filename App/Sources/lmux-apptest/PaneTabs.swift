@@ -319,8 +319,8 @@ func runPaneTabs() async -> Int32 {
             && sw.root.find(r1)?.tabs.last === a2 && sw.root.find(r1)?.shownTab === a2 && sw.focusedPane === a2
             && aLeaf.tabs.map(\.id) == [a.id] && isShown(a2) && w.firstResponder === a2.surface)
     let sub = c.tabMenu(for: a2).item(withTitle: "Move Tab")?.submenu
-    r.check("Move Tab ▸ Move Tab to New Workspace: a workspace of its own, right after this one, selected",
-            sub.map { run($0, "Move Tab to New Workspace") } == true && c.model.selected !== sw && c.model.selected?.panes.map(\.id) == [a2.id]
+    r.check("Move Tab ▸ Move Tab to New Terminal: a workspace of its own, right after this one, selected",
+            sub.map { run($0, "Move Tab to New Terminal") } == true && c.model.selected !== sw && c.model.selected?.panes.map(\.id) == [a2.id]
             && c.model.workspaces.firstIndex { $0 === c.model.selected } == (c.model.workspaces.firstIndex { $0 === sw } ?? -9) + 1
             && sw.root.find(r1)?.tabs.map(\.id) == [r1.id] && isShown(a2))
     let lone = c.model.selected!

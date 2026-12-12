@@ -16,12 +16,12 @@ struct PaneWait {
 }
 
 extension LmuxController {
-    /// `{"cmd":"wait","target":"<pane or workspace id>","until":"done"}`: answered now if the
+    /// `{"cmd":"wait","target":"<pane or terminal id>","until":"done"}`: answered now if the
     /// target is already there (or doesn't exist), else once it is. Returns a cancel for when the
     /// CLI leaves first.
     func startWait(_ req: [String: Any], reply: @escaping ([String: Any]) -> Void) -> () -> Void {
         guard let target = req["target"] as? String, !target.isEmpty else {
-            reply(["ok": false, "error": "wait needs a pane or workspace id"])
+            reply(["ok": false, "error": "wait needs a pane or terminal id"])
             return {}
         }
         guard let until = WaitUntil(rawValue: req["until"] as? String ?? "settled") else {

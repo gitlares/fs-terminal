@@ -60,7 +60,7 @@ public final class SettingsModel {
     public var appearance: LmuxSettings.Appearance = .system
     public var lightTheme = "Nord Light"
 
-    /// A theme can be a file path (`theme = /Users/me/.config/ghostty/themes/X`, common after a cmux import).
+    /// A theme can be a file path (`theme = /Users/me/.config/ghostty/themes/X`).
     /// Show only the file name, capped, so a long path can't push the Settings window wider (#7).
     public static func themeLabel(_ theme: String) -> String {
         let name = theme.contains("/") ? (theme as NSString).lastPathComponent : theme
@@ -95,7 +95,6 @@ public final class SettingsModel {
     public var codexFound = false
     public var codexHooksInstalled = false
     public var codexTrust: CodexHookInstaller.Trust = .notInstalled
-    public var cmuxFound = false
     @ObservationIgnored lazy var families: [String] = LmuxFonts.families()
     @ObservationIgnored var palettes: [String: ThemePalette] = [:]
 
@@ -133,7 +132,6 @@ public final class SettingsModel {
         agentsTalk = c.allowCrossPaneSend
         mcpAgents = c.settings.mcpAgents
         refreshHooks()
-        cmuxFound = CmuxSources.current.exists
     }
 
     /// Hooks status for both agents (after an install / uninstall, and when the window opens).
@@ -674,16 +672,6 @@ struct GeneralTab: View {
                             Text("Codex hooks")
                             Text(codexStatus).font(.system(size: 11)).foregroundStyle(.secondary)
                         }
-                    }
-                }
-                LabeledContent {
-                    Button("Import from cmux…") { model.controller?.presentCmuxImport() }
-                        .disabled(!model.cmuxFound)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("cmux")
-                        Text(model.cmuxFound ? "Bring over your theme, fonts, shortcuts and workspaces." : "No cmux setup found on this Mac.")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
             }

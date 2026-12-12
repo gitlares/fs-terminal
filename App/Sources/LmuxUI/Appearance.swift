@@ -101,7 +101,7 @@ extension LmuxController {
         reloadTerminalConfig()
     }
 
-    /// Re-read lmux's config (after a menu change or the cmux import), every surface follows.
+    /// Re-read lmux's config (after a menu change), every surface follows.
     public func reloadTerminalConfig() {
         configReloads += 1
         runtime.reloadConfig()

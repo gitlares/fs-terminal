@@ -43,7 +43,7 @@ import UniformTypeIdentifiers
 let aBold = "\u{1b}[1m"
 
 enum Hero {
-    static let lmux = home + "/code/lmux", ime = home + "/code/lmux-ime", cmux = home + "/code/lmux-cmux",
+    static let lmux = home + "/code/lmux", ime = home + "/code/lmux-ime", layout = home + "/code/lmux-layout",
                 release = home + "/code/lmux-release", site = home + "/code/lmux-site"
 
     // 1. fix sidebar redraw: a split. Left: one turn done, the typed prompt streams back.
@@ -116,22 +116,22 @@ enum Hero {
                                  ].joined(separator: "\n")], working: "Noodling…")
     static let imeDone = "First jamo shows while composing; imetest passes."
 
-    // 3. cmux import: asks for permission.
-    static let cmuxPrompt = "import cmux workspaces on first launch, keep splits"
-    static var cmuxS = LiveSession(id: "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d01", cwd: cmux, turns: [FixtureTurn(prompt: cmuxPrompt, reply: nil)],
-                                  screens: [cmuxPrompt: [
-                                      tool("Read(LmuxUI/CmuxImport.swift)"), result("Read 268 lines"), "",
-                                      said("cmux's session file already has the split tree."),
+    // 3. project layout: asks for permission.
+    static let layoutPrompt = "restore project layouts with their splits"
+    static var layoutS = LiveSession(id: "b2c3d4e5-6f7a-4b8c-9d0e-1f2a3b4c5d01", cwd: layout, turns: [FixtureTurn(prompt: layoutPrompt, reply: nil)],
+                                  screens: [layoutPrompt: [
+                                      tool("Read(LmuxUI/Persistence.swift)"), result("Read 268 lines"), "",
+                                      said("The saved project already has the split tree."),
                                       "  Checking its settings before mapping them:",
                                   ].joined(separator: "\n")], working: "Spelunking…")
-    static let cmuxDialog = dialog("plutil -p ~/Library/Preferences/com.cmuxterm.app.plist",
-                                   "Read cmux's settings (read-only)", always: "plutil -p")
+    static let layoutDialog = dialog("plutil -p App/Resources/Info.plist",
+                                   "Read app metadata", always: "plutil -p")
         + "\n\n \(aDim)Esc to cancel · Tab to amend\(aOff)"
-    static let cmuxApproved = [
-        "", tool("Bash(plutil -p ~/Library/Preferences/com.cmuxterm.app.plist)"),
-        result("23 keys, 9 have an lmux equivalent"), "",
-        said("Mapping font, theme and shortcuts into one block"),
-        "  of lmux's config, replaced on each import.",
+    static let layoutApproved = [
+        "", tool("Bash(plutil -p App/Resources/Info.plist)"),
+        result("23 keys"), "",
+        said("Restoring each terminal to its saved position"),
+        "  within the project.",
     ].joined(separator: "\n")
 
     // 4. notarize v0.1: failed 12 minutes ago.
@@ -694,14 +694,14 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     c.updatePulseMotion()
     let first = c.model.selected!
     Hero.writeHistory()
-    var bench = Hero.bench, ime = Hero.imeS, cmux = Hero.cmuxS, storm = Hero.storm
-    for s in [Hero.redraw, bench, storm, ime, cmux, Hero.rel, Hero.siteS] { writeSession(s, ago: 1500) }
+    var bench = Hero.bench, ime = Hero.imeS, layout = Hero.layoutS, storm = Hero.storm
+    for s in [Hero.redraw, bench, storm, ime, layout, Hero.rel, Hero.siteS] { writeSession(s, ago: 1500) }
     // Stepped: every `claude` counts its timer in film ticks; answers stream as the film says.
     writeMeta(Hero.redraw, ["step": true])
     writeMeta(bench, ["step": true, "elapsed": 52, "tokens": 3400])
     writeMeta(storm, ["step": true, "elapsed": 40, "tokens": 1200])
     writeMeta(ime, ["step": true, "elapsed": 96, "tokens": 6100])
-    writeMeta(cmux, ["step": true, "elapsed": 23, "tokens": 1900])
+    writeMeta(layout, ["step": true, "elapsed": 23, "tokens": 1900])
     writeMeta(Hero.rel, ["step": true])
     writeMeta(Hero.siteS, ["step": true])
 
@@ -713,11 +713,11 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     // Each new one goes right after the selected (first) workspace: created last to first.
     let wSite = ws("site", Hero.siteS)
     let wRel = ws("notarize v0.1", Hero.rel)
-    let wCmux = ws("cmux import", cmux)
+    let wLayout = ws("project layout", layout)
     let wIme = ws("korean ime jamo", ime)
     let wRedraw = ws("fix sidebar redraw", Hero.redraw)
     c.closeWorkspace(first)
-    let pL = wRedraw.panes[0], iP = wIme.panes[0], xP = wCmux.panes[0], rP = wRel.panes[0], sP = wSite.panes[0]
+    let pL = wRedraw.panes[0], iP = wIme.panes[0], xP = wLayout.panes[0], rP = wRel.panes[0], sP = wSite.panes[0]
     let sh = URL(fileURLWithPath: env["LMUX_STATE_DIR"]!).appendingPathComponent("split-bench.sh")
     try? "#!/bin/zsh -f\ncd '\(bench.cwd)'\ncodex resume \(bench.id)\nexec '\(paths.paneCommand ?? "/bin/zsh")'\n"
         .write(to: sh, atomically: true, encoding: .utf8)
@@ -726,12 +726,12 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     // The split's Claude has two tabs behind it (opened behind, so it stays shown and focused).
     let pS = c.newTab(pL, command: "claude --resume \(storm.id)", select: false)!
     _ = c.newTab(pL, after: pS, select: false)
-    let all: [(Pane, LiveSession)] = [(pL, Hero.redraw), (pR, bench), (pS, storm), (iP, ime), (xP, cmux), (rP, Hero.rel), (sP, Hero.siteS)]
+    let all: [(Pane, LiveSession)] = [(pL, Hero.redraw), (pR, bench), (pS, storm), (iP, ime), (xP, layout), (rP, Hero.rel), (sP, Hero.siteS)]
     let bound = await waitFor(20) { all.allSatisfy { $0.0.claudeSessionID == $0.1.id } }
     print(bound ? "all panes bound to their sessions" : "warning: not every pane bound")
     // Claude Code's own titles for each pane.
     for (p, title) in [(pL, "sidebar redraw"), (pR, "idle cpu before/after"), (pS, "title storm test"), (iP, "first jamo preedit"),
-                       (xP, "cmux import"), (rP, "v0.1 release"), (sP, "hero video size")] {
+                       (xP, "project layout"), (rP, "v0.1 release"), (sP, "hero video size")] {
         p.titleState = TitleState(title: title)
         c.titlesChanged(p)
     }
@@ -752,8 +752,8 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     hookFor(c, pS, "PreToolUse", storm, ["tool_name": "Bash"])
     hookFor(c, iP, "UserPromptSubmit", ime, ["prompt": Hero.imePrompt])
     hookFor(c, iP, "PreToolUse", ime, ["tool_name": "Bash"])
-    hookFor(c, xP, "UserPromptSubmit", cmux, ["prompt": Hero.cmuxPrompt])
-    hookFor(c, xP, "PreToolUse", cmux, ["tool_name": "Read"])
+    hookFor(c, xP, "UserPromptSubmit", layout, ["prompt": Hero.layoutPrompt])
+    hookFor(c, xP, "PreToolUse", layout, ["tool_name": "Read"])
     c.model.clock = Date()
 
     // The opening: the split, the cursor in Claude's input box.
@@ -957,15 +957,15 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
             hookFor(c, pS, "Stop", storm, ["last_assistant_message": Hero.stormDone])
             await settle()
         }
-        // …and cmux import needs input: ring, badge, "Permission: Bash".
+        // …and project layout needs input: ring, badge, "Permission: Bash".
         if i == 10 {
-            cmux.working = nil
-            cmux.dialog = Hero.cmuxDialog
-            writeMeta(cmux, ["approved": Hero.cmuxApproved, "approved_working": "Spelunking…", "step": true,
+            layout.working = nil
+            layout.dialog = Hero.layoutDialog
+            writeMeta(layout, ["approved": Hero.layoutApproved, "approved_working": "Spelunking…", "step": true,
                              "elapsed": 31, "tokens": 2300])
             _ = await waitFor(3) { screenText(xP).contains("Do you want to proceed") }
-            hookFor(c, xP, "PreToolUse", cmux, ["tool_name": "Bash"])
-            hookFor(c, xP, "PermissionRequest", cmux, ["tool_name": "Bash"])
+            hookFor(c, xP, "PreToolUse", layout, ["tool_name": "Bash"])
+            hookFor(c, xP, "PermissionRequest", layout, ["tool_name": "Bash"])
             await settle()
         }
     }
@@ -995,8 +995,8 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     _ = await waitFor(3) { !screenText(xP).contains("Do you want to proceed") }
     await settle(40)
     await run(0.15)
-    for line in Hero.cmuxApproved.components(separatedBy: "\n") {
-        await step(cmux, xP, hold: hold(line))
+    for line in Hero.layoutApproved.components(separatedBy: "\n") {
+        await step(layout, xP, hold: hold(line))
     }
     await run(0.2)
 
@@ -1179,7 +1179,7 @@ func runHero(_ out: URL, light: Bool) async -> Int32 {
     if let img = film.first, let png = NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:]) {
         try? png.write(to: out.appendingPathComponent("poster.png"))
     }
-    print("states: ime=\(iP.agent.state) cmux=\(xP.agent.state) rel=\(rP.agent.state) bell=\(c.model.workspaces.reduce(0) { $0 + $1.unread }) "
+    print("states: ime=\(iP.agent.state) layout=\(xP.agent.state) rel=\(rP.agent.state) bell=\(c.model.workspaces.reduce(0) { $0 + $1.unread }) "
           + "breathing=\(c.model.workspaces.filter { $0.unattendedSince != nil }.map(\.title)) history=\(c.history.items.count) "
           + "typed=\(screenText(pL).contains("❯ " + Hero.typedText)) resumed=\(resumed != nil)")
     c.clearPendingUndo()

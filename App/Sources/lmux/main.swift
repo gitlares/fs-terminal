@@ -80,8 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if env["FSTERM_ARTIFACTS_AT_LAUNCH"] == "1" { controller.refreshClaudeArtifacts(force: true) }
             // (FSTERM_BACKGROUND=1: a test instance that must not take the user's keyboard.)
             if env["FSTERM_BACKGROUND"] != "1" { NSApp.activate(ignoringOtherApps: true) }
-            // Coming from cmux: offer to bring the setup over first, then the hooks.
-            controller.offerCmuxImportIfNeeded { controller.offerHooksOnboardingIfNeeded() }
+            controller.offerHooksOnboardingIfNeeded()
         }
 
         if let out = env["LMUX_SNAPSHOT"] {

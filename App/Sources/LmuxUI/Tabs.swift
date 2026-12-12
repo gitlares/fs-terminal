@@ -334,7 +334,7 @@ extension LmuxController {
         let move = NSMenuItem(title: "Move Tab", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.autoenablesItems = false
-        add("Move Tab to New Workspace", enabled: ws.panes.count > 1, to: sub) { [weak self] in self?.moveTabToNewWorkspace(tab) }
+        add("Move Tab to New Terminal", enabled: ws.panes.count > 1, to: sub) { [weak self] in self?.moveTabToNewWorkspace(tab) }
         for other in model.workspaces where other !== ws {
             add(other.title, to: sub) { [weak self] in self?.moveTab(tab, to: other) }
         }

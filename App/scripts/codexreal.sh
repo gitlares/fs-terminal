@@ -69,7 +69,7 @@ TOML
   export LMUX_HEADLESS=1 LMUX_STATE_DIR="$T/state" LMUX_BIN_DIR="$T/bin"
   export LMUX_FONTS_DIR="$APP_DIR/Resources/Fonts"
   export CLAUDE_CONFIG_DIR="$T/claude" CODEX_HOME="$B/codex" LMUX_CODEX_HOME="$B/codex"
-  export LMUX_CONFIG_FILE="$T/lmux-config" LMUX_CMUX_HOME="$T/no-cmux" LMUX_QA_CODEX_WORK="$B/work"
+  export LMUX_CONFIG_FILE="$T/lmux-config" LMUX_QA_CODEX_WORK="$B/work"
   export GHOSTTY_RESOURCES_DIR="$APP_DIR/../vendor/ghostty/zig-out/share/ghostty" LMUX_QA_CODEX_MODE="$1"
   if [ "$1" = outside ]; then
     env -i HOME="$B/home" CODEX_HOME="$B/codex" PATH="$PATH" MOCK_KEY=mock "$CODEX" app-server daemon start >/dev/null 2>&1

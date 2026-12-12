@@ -132,8 +132,8 @@ func runSidebar() async -> Int32 {
     let fC = closeButtonRect(c, ws[2])
     r.check("…hit target ≥ 20×20pt (rowCloseButtonSize), line 1's trailing 12pt slot centered in it",
             fC.width >= 20 && fC.height >= 20 && abs(fC.midX - (host.bounds.width - 8 - 8 - 6)) < 0.5, "\(fC)")
-    r.check("…accessibility label “Close C”, tooltip “Close Workspace (⇧⌘W)”", WorkspaceRow.closeLabel("C") == "Close C"
-            && WorkspaceRow.closeHelp(c.closeTitle(count: 1)) == "Close Workspace (⇧⌘W)")
+    r.check("…accessibility label “Close C”, tooltip “Close Terminal (⇧⌘W)”", WorkspaceRow.closeLabel("C") == "Close C"
+            && WorkspaceRow.closeHelp(c.closeTitle(count: 1)) == "Close Terminal (⇧⌘W)")
     print("INFO  [sidebar ×] hover from a synthesized mouse-moved event: \(hoverByEvent) (else the row's hover state is set directly)")
     await hover(nil)
     // Not hovered there is no ×: a click on that spot just selects the row.
@@ -231,9 +231,9 @@ func runSidebar() async -> Int32 {
     func sel() -> String { c.model.workspaces.filter { c.model.isInSelection($0) }.map(\.title).joined() }
     await click(host, at: rowPoint(c, 2), modifiers: .command)
     r.check("⌘-click adds a row; it becomes the active workspace", sel() == "AC" && c.model.selected === ws[2], sel())
-    r.check("…announced to VoiceOver", c.lastSelectionAnnouncement == "2 workspaces selected", c.lastSelectionAnnouncement ?? "nil")
-    r.check("Close titles follow the selection", c.closeTitle(count: c.model.selectedWorkspaces.count) == "Close 2 Workspaces"
-            && (c.closePaneMenuItem.map { c.validateMenuItem($0); return $0.title } ?? "") == "Close 2 Workspaces")
+    r.check("…announced to VoiceOver", c.lastSelectionAnnouncement == "2 terminals selected", c.lastSelectionAnnouncement ?? "nil")
+    r.check("Close titles follow the selection", c.closeTitle(count: c.model.selectedWorkspaces.count) == "Close 2 Terminals"
+            && (c.closePaneMenuItem.map { c.validateMenuItem($0); return $0.title } ?? "") == "Close 2 Terminals")
     await click(host, at: rowPoint(c, 3), modifiers: .command)
     await click(host, at: rowPoint(c, 0), modifiers: .command)
     r.check("⌘-click on a selected row removes it", sel() == "CD" && c.model.selected === ws[3], sel())
@@ -253,21 +253,21 @@ func runSidebar() async -> Int32 {
     r.check("⌘-click again", sel() == "BD", sel() + " " + sidebarClickDiagnosis(c, rowPoint(c, 3)))
     await type("\u{1b}", window: w)
     r.check("Esc clears the multi-selection to the active workspace", sel() == "D" && c.model.selected === ws[3], sel())
-    r.check("…announced", c.lastSelectionAnnouncement == "1 workspace selected", c.lastSelectionAnnouncement ?? "nil")
+    r.check("…announced", c.lastSelectionAnnouncement == "1 terminal selected", c.lastSelectionAnnouncement ?? "nil")
 
     // Context menu (Control-click / right-click).
     r.section = "row menu"
     let single = c.rowMenu(for: ws[1]).map { $0?.title ?? "—" }
     r.check("row menu: Close, Rename, Clear Status (no Move to Top / Bottom: drag reorders)",
-            single == ["Close Workspace", "Rename Workspace…", "—", "Clear Status", "—", "Open Browser"], "\(single)")
+            single == ["Close Terminal", "Rename Terminal…", "—", "Clear Status", "—", "Open Browser"], "\(single)")
     await click(host, at: rowPoint(c, 0), modifiers: .command)  // D + A
     // (A synthesized Control-click would open the real menu: the click handler is checked directly.)
     c.clickRow(ws[2], modifiers: .control)
     r.check("Control-click doesn't change the selection", sel() == "AD", sel())
     let multiMenu = c.rowMenu(for: ws[3]).map { $0?.title ?? "—" }
-    r.check("in a multi-selection: Close 2 Workspaces, no Rename", multiMenu == ["Close 2 Workspaces", "—", "Clear Status"],
+    r.check("in a multi-selection: Close 2 Terminals, no Rename", multiMenu == ["Close 2 Terminals", "—", "Clear Status"],
             "\(multiMenu)")
-    r.check("…a row outside it gets its own menu", c.rowMenu(for: ws[2]).first??.title == "Close Workspace")
+    r.check("…a row outside it gets its own menu", c.rowMenu(for: ws[2]).first??.title == "Close Terminal")
 
     // × with a multi-selection.
     r.section = "multi-select close"
@@ -275,7 +275,7 @@ func runSidebar() async -> Int32 {
     await click(host, at: rowPoint(c, 1), modifiers: .command)
     await click(host, at: rowPoint(c, 3), modifiers: .command)  // A B D, D active
     await hover(ws[2])
-    r.check("× on a row outside the selection says Close Workspace; inside, Close 3 Workspaces",
+    r.check("× on a row outside the selection says Close Terminal; inside, Close 3 Terminals",
             c.closeTargets(for: ws[2]).count == 1 && c.closeTargets(for: ws[0]).count == 3)
     r.check("× on an unselected row closes only it", await clickClose(ws[2]) && titles() == "ABDE" && sel() == "ABD"
             && c.model.selected === ws[3], "\(titles()) \(sel())")
@@ -293,15 +293,15 @@ func runSidebar() async -> Int32 {
     let msg = host2.view.overlay.card?.message.stringValue ?? ""
     r.check("⌘W with busy rows asks once for all of them", c.cardShown(host2) && titles() == "ABCD"
             && c.model.workspaces.flatMap(\.panes).filter { c.cardShown($0) }.count == 1, msg)
-    r.check("…“Close 3 workspaces? “B” is running sleep, “C” is running sleep.”",
-            msg == "Close 3 workspaces? “B” is running sleep, “C” is running sleep.", msg)
+    r.check("…“Close 3 terminals? “B” is running sleep, “C” is running sleep.”",
+            msg == "Close 3 terminals? “B” is running sleep, “C” is running sleep.", msg)
     await type("\u{1b}", window: w)
     r.check("Cancel (Esc) keeps all three", !c.cardShown(host2) && titles() == "ABCD" && sel() == "ABC")
     await cmd("w", window: w)
     await type("\r", window: w)
     _ = await waitFor(3) { titles() == "D" }
     r.check("Close (Enter) closes all three", titles() == "D" && c.model.selected === ws[3] && firstResponderPane(c) === ws[3].panes[0], titles())
-    // ⇧⌘W (Close Workspace) the same; all idle: no question.
+    // ⇧⌘W (Close Terminal) the same; all idle: no question.
     ws = await stage(["A", "B", "C"])
     await click(host, at: rowPoint(c, 2), modifiers: .command)
     await cmd("w", shift: true, window: w)

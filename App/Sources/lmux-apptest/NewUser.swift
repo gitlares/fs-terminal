@@ -4,7 +4,6 @@
 //   - a `keybind` in the user's Ghostty config: picked up after a config reload, in the menu too
 //   - closing the last workspace, 100 workspaces, a very long title, a Korean path with spaces,
 //     a narrow window
-//   - cmux leftovers that hold nothing to import, and a cmux window frame on a display that's gone
 //
 // apptest.sh runs it with panes on the isolated zsh (idle shells close without a confirmation),
 // XDG_CONFIG_HOME on a temp dir (the "user's" Ghostty config) and a temp LMUX_STATE_DIR.
@@ -136,8 +135,13 @@ func runNewUser() async -> Int32 {
     let n0 = c.model.workspaces.count
     await press("t", .command, window: w)
     r.check("after a config reload, the user's ⌘T = new_window opens a workspace", c.model.workspaces.count == n0 + 1)
-    let menuNew = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == "New Workspace" }
-    r.check("…and the menu shows the user's key for New Workspace", menuNew?.keyEquivalent == "t",
+    let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+    let projects = menus.first { $0.title == "Projects" }
+    r.check("Projects separates creating a project from opening a terminal",
+            projects?.item(withTitle: "New Project…") != nil && projects?.item(withTitle: "New Terminal") != nil)
+    r.check("no third-party import action", !menus.flatMap(\.items).contains { $0.title.hasPrefix("Import from ") })
+    let menuNew = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == "New Terminal" }
+    r.check("…and the menu shows the user's key for New Terminal", menuNew?.keyEquivalent == "t",
             "menu: \(menuNew?.keyEquivalent ?? "nil")")
     let menuDown = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == "Split Down" }
     r.check("…an unbound ⇧⌘D loses its menu key", menuDown?.keyEquivalent == "", "menu: \(menuDown?.keyEquivalent ?? "nil")")
@@ -182,9 +186,14 @@ func runNewUser() async -> Int32 {
     c.root.layoutSubtreeIfNeeded()
     let pv = kp.view
     r.check("a narrow window still leaves the terminal a usable width", pv.frame.width >= 120 && pv.frame.height > 50,
-            "\(pv.frame)")
+            "\(pv.frame) root=\(c.root.bounds) sidebar=\(c.root.sidebarHost.frame) content=\(c.root.content.frame)")
     w.setFrame(NSRect(x: 0, y: 0, width: 1280, height: 800), display: false)
 
+    c.root.layoutSubtreeIfNeeded()
+    if let mosaic = c.mosaicView, mosaic.tiles.count == 2 {
+        r.check("widening the window restores side-by-side terminals",
+                mosaic.tiles[0].frame.maxX <= mosaic.tiles[1].frame.minX)
+    }
     let t0 = Date()
     while c.model.workspaces.count < 100 { c.newWorkspace(select: false) }
     r.check("100 workspaces open", c.model.workspaces.count == 100, "\(Date().timeIntervalSince(t0))s")
@@ -288,37 +297,6 @@ func runNewUser() async -> Int32 {
     r.check("…from Applications (or a build dir) it does",
             !HooksSetup.runsFromTemporaryCopy("/Applications/lmux.app/Contents/Resources/bin/lmux-hook")
             && !HooksSetup.runsFromTemporaryCopy(c.paths.hookBinary ?? ""))
-
-    // ------------------------------------------------------------------- cmux leftovers
-    r.section = "cmux leftovers"
-    let fm = FileManager.default
-    let home = c.paths.stateDir.appendingPathComponent("cmux-broken", isDirectory: true)
-    let src = CmuxSources(home: home)
-    for u in src.allFiles { try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true) }
-    try? "{ \"app\": { \"appearance\": ".write(to: src.settingsFiles[0], atomically: true, encoding: .utf8)  // truncated
-    try? "{\"windows\": [{\"tabManager\": {\"workspaces\": [".write(to: src.session, atomically: true, encoding: .utf8)
-    try? "".write(to: src.ghosttyConfig, atomically: true, encoding: .utf8)
-    try? Data("not a plist".utf8).write(to: src.defaultsPlist)
-    let plan = CmuxImport.plan(src)
-    r.check("broken / empty cmux files: nothing to import", CmuxImportPlan.Section.allCases.allSatisfy { !plan.has($0) })
-    r.check("…so the first launch doesn't offer an import sheet with nothing in it", !c.shouldOfferCmuxImport(src))
-
-    // A session whose only workspace is a browser, and one whose window sat on a display that's gone.
-    let session = """
-    {"windows": [{"frame": {"x": 9000, "y": 9000, "width": 1200, "height": 800},
-      "tabManager": {"workspaces": [
-        {"workspaceId": "web", "layout": {"pane": {"panelIds": ["b1"]}}, "panels": [{"id": "b1", "type": "browser"}]},
-        {"workspaceId": "term", "currentDirectory": "/tmp", "layout": {"pane": {"panelIds": ["t1"]}},
-         "panels": [{"id": "t1", "type": "terminal"}]}]}}]}
-    """
-    try? fm.removeItem(at: src.settingsFiles[0])
-    try? session.write(to: src.session, atomically: true, encoding: .utf8)
-    let plan2 = CmuxImport.plan(src)
-    r.check("a browser-only cmux workspace is skipped, the terminal one comes along",
-            plan2.workspaces.map(\.id) == ["cmux-term"], "\(plan2.workspaces.map(\.id))")
-    r.check("cmux's window frame off every screen isn't applied (the window would vanish)",
-            plan2.windowFrame.map { f in NSScreen.screens.contains { $0.frame.intersects(f) } } ?? true,
-            "\(plan2.windowFrame.map { "\($0)" } ?? "nil") screens: \(NSScreen.screens.map(\.frame))")
 
     print("INFO  [harness] \(MouseQueue.environment)")
     print("\nRESULT: \(r.failed == 0 ? "PASS" : "FAIL") (\(r.passed)/\(r.passed + r.failed) checks passed)")

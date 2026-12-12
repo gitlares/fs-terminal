@@ -17,7 +17,7 @@ FFMPEG="${FFMPEG:-$(command -v ffmpeg || true)}"
 [ -n "$FFMPEG" ] && [ -x "$FFMPEG" ] || { echo "hero: needs ffmpeg on PATH (or FFMPEG=/path/to/ffmpeg)" >&2; exit 1; }
 
 # The fixture repos: lmux and its worktrees, one branch each.
-for repo in lmux:fix/sidebar-redraw lmux-ime:fix/ime-jamo lmux-cmux:cmux-import \
+for repo in lmux:fix/sidebar-redraw lmux-ime:fix/ime-jamo lmux-layout:project-layout \
             lmux-release:release/v0.1 lmux-site:main; do
   d="$T/home/code/${repo%%:*}"
   mkdir -p "$d/.git"

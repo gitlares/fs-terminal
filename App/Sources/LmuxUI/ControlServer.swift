@@ -11,7 +11,7 @@ import LmuxHooks
 ///      without a valid token only when the user turned on `allowExternalSend`, which also
 ///      gates `new-workspace` with a command)
 ///   {"cmd":"notify","text":"..","title":"..","pane":"<id>"}     -> {"ok":true}
-///   {"cmd":"wait","target":"<pane or workspace id>","until":"done"} -> {"ok":true,"state":"done",..}
+///   {"cmd":"wait","target":"<pane or terminal id>","until":"done"} -> {"ok":true,"state":"done",..}
 ///     (answered when the target gets there: the connection stays open until then, see Wait.swift;
 ///      the client keeps it open both ways: an EOF, even a half-close after the request, ends the
 ///      wait unanswered; lmux quitting answers {"ok":true,"gone":true})

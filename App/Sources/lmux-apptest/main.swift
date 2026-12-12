@@ -4,15 +4,14 @@
 //
 //   lmux-apptest                 workspaces, splits, focus, hooks, CLI, installer; saves layout
 //   lmux-apptest --restore       relaunch on the saved layout and check the round trip
-//   lmux-apptest --newuser       a new user's first days: README shortcuts, user keybinds, edge cases, cmux leftovers
+//   lmux-apptest --newuser       a new user's first days: README shortcuts, user keybinds, edge cases
 //   lmux-apptest --compat        real programs outside the happy path (see Compat.swift)
 //   lmux-apptest --parity        Ghostty parity: scrollback scroller, link hover / ⌘-click
 //   lmux-apptest --titlebar      titlebar buttons + ⇧⌘H in the real titled chrome (never shown)
 //   lmux-apptest --attention     unattended rows breathe after the reminder delay (fake clock), idle CPU
 //   lmux-apptest --status-extras subagent count, bypass / auto badge, usage-limit wait, quiet hint (fake clock);
 //                                --status-extras-shots D: their dark / light PNGs
-//   lmux-apptest --settings      Settings window, theme / font writes + live reload, cmux import (fixtures)
-//   lmux-apptest --cmux-real D   dry-run the cmux import on a COPY of real cmux files (LMUX_CMUX_HOME), PNGs into D
+//   lmux-apptest --settings      Settings window, theme / font writes + live reload
 //   lmux-apptest --bell          the bell's notification list (rows, read state, keys, cap)
 //   lmux-apptest --sidebar       row × on hover, ⌘/⇧-click multi-selection, closing (idle shells, busy panes)
 //   lmux-apptest --zoom-clear-reorder  split zoom, Clear Status, sidebar drag-to-reorder
@@ -134,8 +133,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 code = await runSettings()
             } else if let i = args.firstIndex(of: "--settings-shots"), i + 1 < args.count {
                 code = await runSettingsShots(URL(fileURLWithPath: args[i + 1]))
-            } else if let i = args.firstIndex(of: "--cmux-real"), i + 1 < args.count {
-                code = await runCmuxReal(URL(fileURLWithPath: args[i + 1]))
             } else if args.contains("--bell") {
                 code = await runBell()
             } else if let i = args.firstIndex(of: "--bell-shots"), i + 1 < args.count {

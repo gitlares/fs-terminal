@@ -670,7 +670,7 @@ final class PaneOverlayView: FlippedView {
         }
         if let c = card {
             // As wide as its one-line message needs (it only truncates in a narrow pane),
-            // right above Claude's input box with the "● workspace" label between, like the mockup.
+            // right above Claude's input box with the "● terminal" label between, like the mockup.
             let w = min(W - 24, max(360, c.naturalWidth))
             let h = c.height(forWidth: w)
             let rule = inputRuleRow.map { $0.top } ?? (H - 8)

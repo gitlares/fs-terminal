@@ -51,8 +51,8 @@ If you want the original, go use lmux. It is excellent. Its README is kept here 
 
 ### Projects
 
-A project is a local folder you pick (**Workspace → New Project…**, `⇧⌘N`, or the folder button
-in the title bar). No Git or provider is required. It groups workspaces in the sidebar:
+A project is a local folder you pick (**Projects → New Project…**, `⇧⌘N`, or the folder button
+in the title bar). No Git or provider is required. It groups terminals in the sidebar:
 
 ```
 Nuboo
@@ -77,11 +77,11 @@ Marketing
   are available for Claude and Codex. To add your own commands to the menu:
   `defaults write dev.fsterminal.app agents -array "npm run dev" aider`
 - Rename, reorder (Move Up / Down), collapse and remove projects from the header's context menu.
-  Drag workspaces within a project, or right-click a row → **Move to …**.
+  Drag terminals within a project, or right-click a row → **Move to …**.
 - **Agents come back when you reopen the app.** Claude Code and Codex resume their session (from
   their hooks). Any other agent or command you opened a terminal for (Gemini, MiniMax, a dev
   server) starts again in its folder.
-- **Removing a project never touches its files.** You choose whether its workspaces close or stay
+- **Removing a project never touches its files.** You choose whether its terminals close or stay
   ungrouped.
 - Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
   stored, and there is no sync with ChatGPT or Claude Projects.
@@ -116,14 +116,7 @@ It reveals a collapsed project and puts the keyboard in the chosen terminal.
 
 The sidebar groups terminals under project headers. Claude Code and Codex rows show the
 latest model reported in the session when available. Double-click a row or right-click →
-**Rename Workspace…** to set a name. Clear the name to restore automatic naming.
-
-### Import from cmux
-
-**FS Terminal → Import from cmux…** previews appearance, app settings, notifications,
-shortcuts and open workspaces. Choose which sections to bring over. If cmux is running,
-the imported terminals open shells in their folders. Quit cmux first to resume supported
-Claude Code and Codex sessions. The preview lists unsupported items.
+**Rename Terminal…** to set a name. Clear the name to restore automatic naming.
 
 ### Project Usage
 
@@ -172,7 +165,7 @@ These captures use the native app with scripted sample sessions.
 ### Project tabs and Markdown
 
 The right panel belongs to the project. Switch between Claude, Codex and other terminals
-to keep the same selected tab, page and draft. Ungrouped workspaces have separate panels.
+to keep the same selected tab, page and draft. Ungrouped terminals have separate panels.
 Use **+** for a personal tab, an agent-controlled tab or a Markdown document.
 Ask the next agent to use `browser_list` and reuse the tab ID with `browser_snapshot`
 and `browser_click`. Opening another page creates a new tab. Agent tabs use the shared
@@ -192,7 +185,7 @@ Files outside the project and terminal folders need to be reopened manually.
 macOS's own WebKit. No Chromium, no Electron.
 
 - `⇧⌘B`, or the globe at the right of the titlebar, docks a browser beside the project's terminals, sharing
-  the same draggable divider as splits. The expand button makes it fill the workspace. `⌘L` jumps
+  the same draggable divider as splits. The expand button makes it fill the terminal. `⌘L` jumps
   to the address bar. A new browser starts blank with the address bar ready (nothing loads until
   you type).
 - **Links open here by default.** ⌘-click a web link in a terminal and it opens in the side
@@ -305,13 +298,13 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); **Help → What's New**
 
 On an M3 Pro running macOS 27.0.1, the two apps used similar amounts of physical memory.
 
-| Headless workspaces | lmux | FS Terminal |
+| Headless terminals | lmux | FS Terminal |
 |---|---:|---:|
 | 1 | 171 MB | 172 MB |
 | 8 | 183 MB | 185 MB |
 
 Median of three launches per configuration, measured with the macOS footprint tool
-after five seconds. Both builds used a 1000 × 650 window, one idle shell per workspace,
+after five seconds. Both builds used a 1000 × 650 window, one idle shell per terminal,
 and no browser. These numbers cover the main process, excluding shells, model CLIs
 and optional setup tools. Memory varies with the display, window size and active processes.
 

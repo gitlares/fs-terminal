@@ -35,7 +35,7 @@ body:
       label: Steps to reproduce
       description: What did you do, in order?
       placeholder: |
-        1. Open lmux, open two workspaces
+        1. Open FS Terminal and create two terminals in a project
         2. ...
     validations:
       required: true

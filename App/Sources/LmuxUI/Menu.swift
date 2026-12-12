@@ -38,8 +38,6 @@ extension LmuxController {
         }
         appMenu.addItem(.separator())
         add(appMenu, "Settings…", #selector(openSettings), ghostty: "open_config", fallback: (",", .command))
-        add(appMenu, "Import from cmux…", #selector(menuImportFromCmux(_:)))
-        if cmuxUndo != nil { add(appMenu, "Undo cmux Import", #selector(menuUndoCmuxImport(_:))) }
         appMenu.addItem(.separator())
         add(appMenu, "Install Claude Code Hooks…", #selector(installHooksMenu(_:)))
         add(appMenu, "Uninstall Claude Code Hooks…", #selector(uninstallHooksMenu(_:)))
@@ -59,8 +57,8 @@ extension LmuxController {
         main.addItem(appItem)
 
         let fileItem = NSMenuItem()
-        let file = NSMenu(title: "Workspace")
-        add(file, "New Workspace", #selector(menuNewWorkspace(_:)), ghostty: "new_window", fallback: ("n", .command))
+        let file = NSMenu(title: "Projects")
+        add(file, "New Terminal", #selector(menuNewWorkspace(_:)), ghostty: "new_window", fallback: ("n", .command))
         add(file, "New Tab", #selector(menuNewTab(_:)), ghostty: "new_tab", fallback: ("t", .command))
         add(file, "Split Right", #selector(menuSplitRight(_:)), ghostty: "new_split:right", fallback: ("d", .command))
         add(file, "Split Down", #selector(menuSplitDown(_:)), ghostty: "new_split:down", fallback: ("d", [.command, .shift]))
@@ -68,9 +66,9 @@ extension LmuxController {
         file.addItem(.separator())
         closePaneMenuItem = add(file, "Close Pane", #selector(menuClosePane(_:)), ghostty: "close_surface", fallback: ("w", .command))
         add(file, "Close Other Tabs", #selector(menuCloseOtherTabs(_:)), fallback: ("t", [.command, .option]), id: "closeOtherTabs")
-        add(file, "Close Workspace", #selector(menuCloseWorkspace(_:)), ghostty: "close_window", fallback: ("w", [.command, .shift]))
+        add(file, "Close Terminal", #selector(menuCloseWorkspace(_:)), ghostty: "close_window", fallback: ("w", [.command, .shift]))
         add(file, "Rename Tab…", #selector(menuRenameTab(_:)), fallback: ("r", .command), id: "renameTab")
-        add(file, "Rename Workspace…", #selector(menuRename(_:)), id: "renameWorkspace")
+        add(file, "Rename Terminal…", #selector(menuRename(_:)), id: "renameWorkspace")
         file.addItem(.separator())
         add(file, "New Project…", #selector(menuNewProject(_:)), fallback: ("n", [.command, .shift]), id: "newProject")
         fileItem.submenu = file
@@ -83,7 +81,7 @@ extension LmuxController {
         add(browser, "Open Markdown…", #selector(menuOpenMarkdown(_:)), id: "openMarkdown")
         add(browser, "Toggle Browser", #selector(menuToggleBrowser(_:)), fallback: ("b", [.command, .shift]), id: "toggleBrowser")
         add(browser, "Open Location…", #selector(menuOpenLocation(_:)), fallback: ("l", .command), id: "openLocation")
-        add(browser, "Fill Workspace with Browser", #selector(menuMaximizeBrowser(_:)), id: "maximizeBrowser")
+        add(browser, "Fill Terminal with Browser", #selector(menuMaximizeBrowser(_:)), id: "maximizeBrowser")
         browser.addItem(.separator())
         add(browser, "Claude Artifacts", #selector(menuOpenArtifacts(_:)), id: "claudeArtifacts").representedObject = "https://claude.ai/artifacts"
         add(browser, "Claude Code Artifacts", #selector(menuOpenArtifacts(_:)), id: "claudeCodeArtifacts").representedObject = "https://claude.ai/code/artifacts"
@@ -145,8 +143,8 @@ extension LmuxController {
         add(win, "Previous Tab", #selector(menuPreviousTab(_:)), ghostty: "previous_tab", fallback: ("[", [.command, .shift]))
         add(win, "Move Tab Right", #selector(menuMoveTabRight(_:)), fallback: ("]", [.command, .shift, .option]), id: "moveTabRight")
         add(win, "Move Tab Left", #selector(menuMoveTabLeft(_:)), fallback: ("[", [.command, .shift, .option]), id: "moveTabLeft")
-        add(win, "Next Workspace", #selector(menuNextWorkspace(_:)), fallback: ("]", [.command, .control]), id: "nextWorkspace")
-        add(win, "Previous Workspace", #selector(menuPreviousWorkspace(_:)), fallback: ("[", [.command, .control]), id: "previousWorkspace")
+        add(win, "Next Terminal", #selector(menuNextWorkspace(_:)), fallback: ("]", [.command, .control]), id: "nextWorkspace")
+        add(win, "Previous Terminal", #selector(menuPreviousWorkspace(_:)), fallback: ("[", [.command, .control]), id: "previousWorkspace")
         win.addItem(.separator())
         for i in 1...9 {
             let item = add(win, i == 9 ? "Select Last Tab" : "Select Tab \(i)", #selector(menuSelectTab(_:)), fallback: ("\(i)", .control))
@@ -155,7 +153,7 @@ extension LmuxController {
         win.addItem(.separator())
         for i in 1...9 {
             let action = i == 9 ? "last_tab" : "goto_tab:\(i)"
-            let item = add(win, i == 9 ? "Select Last Workspace" : "Select Workspace \(i)",
+            let item = add(win, i == 9 ? "Select Last Terminal" : "Select Terminal \(i)",
                            #selector(menuSelectWorkspace(_:)), ghostty: action, fallback: ("\(i)", .command))
             item.tag = i
         }
@@ -186,7 +184,7 @@ extension LmuxController {
         let item = NSMenuItem(title: title, action: sel, keyEquivalent: "")
         item.target = self
         if let id, let s = settings.shortcuts[id], let (key, mods) = parseShortcut(s) {
-            // An lmux-only shortcut the user changed (imported from cmux).
+            // An lmux-only shortcut the user changed.
             item.keyEquivalent = key
             item.keyEquivalentModifierMask = mods
         } else if let action {

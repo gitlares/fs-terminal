@@ -500,7 +500,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         p.sharedWithAgents.toggle()
         self?.refresh()
     }
-    private lazy var maximize = button("arrow.up.left.and.arrow.down.right", "Fill workspace") { [weak self] in
+    private lazy var maximize = button("arrow.up.left.and.arrow.down.right", "Fill terminal") { [weak self] in
         self?.onToggleMaximize?()
     }
     private lazy var close = button("xmark", "Close browser") { [weak self] in self?.onClose?() }

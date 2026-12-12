@@ -227,6 +227,11 @@ final class MosaicView: NSView {
         vertical ? NSRect(x:rect.minY,y:rect.minX,width:rect.height,height:rect.width):rect
     }
     private var shape: (rows:Int,inRow:[Int]) {
+        // Keep both terminals readable when the sidebar leaves too little room for two columns.
+        if edge == nil, tiles.count == 2, width < 2 * 120 + 3 * Self.gap,
+           height >= 2 * minSide + 3 * Self.gap {
+            return (2, [1, 1])
+        }
         let bands = Self.bands(tiles.count,edge)
         return (bands.count,bands)
     }
@@ -307,7 +312,9 @@ final class MosaicView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         let p = vertical ? NSPoint(x:point.y,y:point.x):point
         let s = shape, g = Self.gap
-        var f = sizes
+        // A window resize during a drag can change the gutter orientation.
+        guard gutters.contains(where: { $0.0 == gt }) else { dragging = nil; return }
+        var f = fitted()
         switch gt {
         case .row(let r):
             let avail = max(1, height - g * CGFloat(s.rows + 1))

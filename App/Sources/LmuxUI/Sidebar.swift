@@ -244,7 +244,7 @@ struct WorkspaceRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(inSelection ? [.isSelected, .isButton] : [.isButton])
             .accessibilityValue([inSelection && controller.model.isMultiSelection
-                                    ? "\(controller.model.selection.count) workspaces selected" : nil,
+                                    ? "\(controller.model.selection.count) terminals selected" : nil,
                                  ws.unattendedSince == nil ? nil : controller.waitingLabel(ws)]
                                     .compactMap { $0 }.joined(separator: ", "))
             .accessibilityAction(named: "Close \(ws.title)") { controller.closeFromRow(ws) }
@@ -272,7 +272,7 @@ struct WorkspaceRow: View {
     }
 
     static func closeLabel(_ title: String) -> String { "Close \(title)" }
-    /// "Close Workspace (⇧⌘W)": the Close Workspace shortcut (Ghostty's `close_window`, ⇧⌘W by default).
+    /// "Close Terminal (⇧⌘W)": the Close Workspace shortcut (Ghostty's `close_window`, ⇧⌘W by default).
     static func closeHelp(_ title: String) -> String { "\(title) (⇧⌘W)" }
 
     /// The × centered on line 1's trailing 12pt slot, its hit target `rowCloseButtonSize` square.
@@ -637,7 +637,7 @@ struct TitlebarCluster: View {
                 }
             }
             IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
-            IconButton(symbol: "plus", help: "New Workspace (⌘N)") { controller.newWorkspace() }
+            IconButton(symbol: "plus", help: "New Terminal (⌘N)") { controller.newWorkspace() }
             if model.hasActiveClaude {
                 ArtifactsMenuButton(model: model, controller: controller).id(model.selected?.projectID ?? model.selectedID)
             }

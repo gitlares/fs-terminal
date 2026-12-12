@@ -110,12 +110,12 @@ func shortcutTable() -> [Shortcut] {
         Shortcut(name: "⌘C copy (selection)", keys: [K("c", cmd)], check: .copy, prep: "select_all", compose: false),
         Shortcut(name: "⌘V paste", keys: [K("v", cmd)], check: .paste("lmux-paste-OK")),
         Shortcut(name: "⌘K clear screen", keys: [K("k", cmd)], check: .clear, prep: "select_all"),
-        Shortcut(name: "⌘N new workspace", keys: [K("n", cmd)], ghostty: [GHOSTTY_ACTION_NEW_WINDOW], menu: "New Workspace"),
+        Shortcut(name: "⌘N new terminal", keys: [K("n", cmd)], ghostty: [GHOSTTY_ACTION_NEW_WINDOW], menu: "New Terminal"),
         Shortcut(name: "⌘T new tab", keys: [K("t", cmd)], ghostty: [GHOSTTY_ACTION_NEW_TAB]),
         Shortcut(name: "⌘D split right", keys: [K("d", cmd)], ghostty: [GHOSTTY_ACTION_NEW_SPLIT], menu: "Split Right"),
         Shortcut(name: "⇧⌘D split down", keys: [K("d", sc)], ghostty: [GHOSTTY_ACTION_NEW_SPLIT], menu: "Split Down"),
         Shortcut(name: "⌘W close pane", keys: [K("w", cmd)], menu: "Close Pane", check: .closeSurface),
-        Shortcut(name: "⇧⌘W close workspace", keys: [K("w", sc)], ghostty: [GHOSTTY_ACTION_CLOSE_WINDOW], menu: "Close Workspace"),
+        Shortcut(name: "⇧⌘W close terminal", keys: [K("w", sc)], ghostty: [GHOSTTY_ACTION_CLOSE_WINDOW], menu: "Close Terminal"),
         Shortcut(name: "⌘F find", keys: [K("f", cmd)], ghostty: [GHOSTTY_ACTION_START_SEARCH], menu: "Find…"),
         Shortcut(name: "⌘E find selection", keys: [K("e", cmd)], ghostty: [GHOSTTY_ACTION_START_SEARCH], check: .actionOrKey(101)),
         Shortcut(name: "⌘Z undo send", keys: [K("z", cmd)], ghostty: [GHOSTTY_ACTION_UNDO], menu: "Undo Send"),
@@ -141,11 +141,11 @@ func shortcutTable() -> [Shortcut] {
         Shortcut(name: "⌘- smaller", keys: [K("-", cmd)], check: .cellSize),
         Shortcut(name: "⌘[ previous pane", keys: [K("[", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_SPLIT], menu: "Previous Pane"),
         Shortcut(name: "⌘] next pane", keys: [K("]", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_SPLIT], menu: "Next Pane"),
-        Shortcut(name: "⇧⌘[ previous workspace", keys: [K("[", sc)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Previous Workspace"),
-        Shortcut(name: "⇧⌘] next workspace", keys: [K("]", sc)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Next Workspace"),
-        Shortcut(name: "⌃⇥ next workspace", keys: [K("⇥", [.control])], ghostty: [GHOSTTY_ACTION_GOTO_TAB]),
-        Shortcut(name: "⌘1 workspace 1", keys: [K("1", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Select Workspace 1"),
-        Shortcut(name: "⌘9 last workspace", keys: [K("9", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Select Last Workspace"),
+        Shortcut(name: "⇧⌘[ previous terminal", keys: [K("[", sc)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Previous Terminal"),
+        Shortcut(name: "⇧⌘] next terminal", keys: [K("]", sc)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Next Terminal"),
+        Shortcut(name: "⌃⇥ next terminal", keys: [K("⇥", [.control])], ghostty: [GHOSTTY_ACTION_GOTO_TAB]),
+        Shortcut(name: "⌘1 terminal 1", keys: [K("1", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Select Terminal 1"),
+        Shortcut(name: "⌘9 last terminal", keys: [K("9", cmd)], ghostty: [GHOSTTY_ACTION_GOTO_TAB], menu: "Select Last Terminal"),
         Shortcut(name: "⇧⌘↩ zoom split", keys: [K("↩", sc)], ghostty: [GHOSTTY_ACTION_TOGGLE_SPLIT_ZOOM], menu: "Zoom Split"),
         Shortcut(name: "⌥⌘← pane left", keys: [K("←", [.command, .option])], ghostty: [GHOSTTY_ACTION_GOTO_SPLIT]),
         Shortcut(name: "⌃⌘→ resize", keys: [K("→", [.command, .control])], ghostty: [GHOSTTY_ACTION_RESIZE_SPLIT]),
@@ -182,8 +182,8 @@ final class MenuRecorder: NSObject {
         var items: [Item] = [
             ("Settings…", ",", [.command], nil), ("Hide lmux", "h", [.command], nil), ("Hide Others", "h", [.command, .option], nil),
             ("Quit lmux", "q", [.command], nil),
-            ("New Workspace", "n", [.command], nil), ("Split Right", "d", [.command], nil), ("Split Down", "D", [.command, .shift], nil),
-            ("Close Pane", "w", [.command], nil), ("Close Workspace", "W", [.command, .shift], nil),
+            ("New Terminal", "n", [.command], nil), ("Split Right", "d", [.command], nil), ("Split Down", "D", [.command, .shift], nil),
+            ("Close Pane", "w", [.command], nil), ("Close Terminal", "W", [.command, .shift], nil),
             ("Undo Send", "z", [.command], nil), ("Copy", "c", [.command], #selector(SurfaceView.copy(_:))),
             ("Copy Original Reply", "c", [.command, .option], nil), ("Paste", "v", [.command], #selector(SurfaceView.paste(_:))),
             ("Select All", "a", [.command], #selector(NSResponder.selectAll(_:))),
@@ -194,9 +194,9 @@ final class MenuRecorder: NSObject {
             ("Enter Full Screen", "f", [.command, .control], nil), ("Jump to Latest Unread", "U", [.command, .shift], nil),
             ("Jump to Agent That Needs You", "J", [.command, .shift], nil), ("Minimize", "m", [.command], nil),
             ("Next Pane", "]", [.command], nil), ("Previous Pane", "[", [.command], nil),
-            ("Next Workspace", "]", [.command, .shift], nil), ("Previous Workspace", "[", [.command, .shift], nil),
+            ("Next Terminal", "]", [.command, .shift], nil), ("Previous Terminal", "[", [.command, .shift], nil),
         ]
-        for i in 1...9 { items.append((i == 9 ? "Select Last Workspace" : "Select Workspace \(i)", "\(i)", [.command], nil)) }
+        for i in 1...9 { items.append((i == 9 ? "Select Last Terminal" : "Select Terminal \(i)", "\(i)", [.command], nil)) }
         let item = NSMenuItem()
         let sub = NSMenu(title: "lmux")
         for (title, key, mods, sel) in items {

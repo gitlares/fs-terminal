@@ -414,31 +414,6 @@ func runCodex() async -> Int32 {
     c.closeWorkspace(other)
     c.closeWorkspace(sws)
 
-    // ------------------------------------------------------------ cmux import
-    r.section = "codex cmux"
-    let cmuxHome = state.appendingPathComponent("cmux-home", isDirectory: true)
-    _ = writeCmuxFixture(cmuxHome)
-    let src = CmuxSources(home: cmuxHome)
-    // A Codex pane as cmux records it: kind "codex", its session id and the launch argv it captured.
-    if let d = try? Data(contentsOf: src.session), var o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-       var wins = o["windows"] as? [[String: Any]], var tm = wins[0]["tabManager"] as? [String: Any],
-       var wss = tm["workspaces"] as? [[String: Any]], var panels = wss[2]["panels"] as? [[String: Any]] {
-        panels[0]["terminal"] = ["workingDirectory": "/tmp", "agent": [
-            "kind": "codex", "sessionId": CodexFixture.koID,
-            "launchCommand": ["arguments": ["codex", "--yolo", "-m", "gpt-6", "do it"], "launcher": "codex",
-                              "environment": ["CODEX_HOME": "/tmp/cx-home", "OPENAI_API_KEY": "sk-SECRET"]]]]
-        wss[2]["panels"] = panels; tm["workspaces"] = wss; wins[0]["tabManager"] = tm; o["windows"] = wins
-        try? JSONSerialization.data(withJSONObject: o).write(to: src.session)
-    }
-    let plan = CmuxImport.plan(src)
-    let cx = plan.workspaces.count > 2 ? plan.workspaces[2].root.pane : nil
-    r.check("a cmux Codex pane imports as a Codex session: codex resume with its flags, CODEX_HOME, no secret",
-            cx?.agent == "codex" && cx?.claudeSession == CodexFixture.koID
-            && cx?.resumeCommand == "codex resume --yolo -m gpt-6 \(CodexFixture.koID)"
-            && cx?.resumeEnvironment == ["CODEX_HOME": "/tmp/cx-home"], "\(String(describing: cx))")
-    r.check("…and the summary says so", plan.summary[.workspaces]?.first?.contains("1 Codex session resumes") == true,
-            "\(plan.summary[.workspaces] ?? [])")
-
     // ------------------------------------------------------------ History
     r.section = "codex history"
     await c.history.refresh()

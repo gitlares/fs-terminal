@@ -116,11 +116,6 @@ public final class LmuxSettings {
         get { get("shortcuts") as? [String: String] ?? [:] }
         set { put("shortcuts", newValue) }
     }
-    /// When the cmux import ran (nil: never), and whether the first-launch offer was made.
-    public var cmuxImportedAt: Date? {
-        get { get("cmuxImportedAt") as? Date }
-        set { put("cmuxImportedAt", newValue) }
-    }
     /// FS Terminal: web links (⌘-click, and what agent CLIs open through $BROWSER) open in the
     /// side browser; ⌥-click uses the default browser. Default on.
     public var linksInApp: Bool {
@@ -151,10 +146,6 @@ public final class LmuxSettings {
     public var mcpAgents: String {
         get { get("mcpAgents") as? String ?? "" }
         set { put("mcpAgents", newValue) }
-    }
-    public var cmuxOffered: Bool {
-        get { get("cmuxOffered") as? Bool ?? false }
-        set { put("cmuxOffered", newValue) }
     }
 }
 

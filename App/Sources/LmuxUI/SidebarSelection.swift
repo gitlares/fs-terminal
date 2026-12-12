@@ -46,7 +46,7 @@ extension LmuxController {
         model.selectionAnchorID = anchor
         if model.isMultiSelection || wasMulti {
             let n = model.isMultiSelection ? model.selection.count : 1
-            announceSelection(n == 1 ? "1 workspace selected" : "\(n) workspaces selected")
+            announceSelection(n == 1 ? "1 terminal selected" : "\(n) terminals selected")
         }
     }
 
@@ -96,7 +96,7 @@ extension LmuxController {
         model.isMultiSelection && model.selection.contains(ws.id) ? model.selectedWorkspaces : [ws]
     }
 
-    public func closeTitle(count n: Int) -> String { n > 1 ? "Close \(n) Workspaces" : "Close Workspace" }
+    public func closeTitle(count n: Int) -> String { n > 1 ? "Close \(n) Terminals" : "Close Terminal" }
 
     /// The row ×: closes the row (or the selection it is part of), asking first if anything runs.
     public func closeFromRow(_ ws: Workspace) {
@@ -119,7 +119,7 @@ extension LmuxController {
         if list.count == 1 {
             message = Self.bold("Close “\(list[0].title)”? ", busy[0].1, " is still running.")
         } else {
-            let m = NSMutableAttributedString(attributedString: Self.bold("Close \(list.count) workspaces? ", "", ""))
+            let m = NSMutableAttributedString(attributedString: Self.bold("Close \(list.count) terminals? ", "", ""))
             for (i, (w, proc)) in busy.enumerated() {
                 m.append(Self.bold((i == 0 ? "" : ", ") + "“\(w.title)” is running ", proc, ""))
             }
@@ -149,7 +149,7 @@ extension LmuxController {
         var items: [(title: String, run: () -> Void)?] = [
             (closeTitle(count: targets.count), { [weak self] in self?.requestCloseWorkspaces(targets) }),
         ]
-        if targets.count == 1 { items.append(("Rename Workspace…", { [weak self] in self?.promptRename(ws) })) }
+        if targets.count == 1 { items.append(("Rename Terminal…", { [weak self] in self?.promptRename(ws) })) }
         items.append(nil)
         items.append(("Clear Status", { [weak self] in self?.clearStatus(for: ws) }))
         // Opening or closing a tab acts on one project. A selection can span projects.
@@ -170,7 +170,7 @@ extension LmuxController {
 }
 
 extension LmuxController: NSMenuItemValidation {
-    /// Close titles follow the selection ("Close 3 Workspaces"); Zoom Split's title tracks
+    /// Close titles follow the selection ("Close 3 Terminals"); Zoom Split's title tracks
     /// whether the selected workspace is currently zoomed.
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(menuOpenArtifacts(_:)) { return model.hasActiveClaude }
