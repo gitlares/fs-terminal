@@ -110,6 +110,11 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var waits: [Int: PaneWait] = [:]
     var nextWaitID = 0
     var waitsScheduled = false
+    /// FS Terminal: agents' questions to another terminal waiting for its turn (AgentTalk.swift).
+    var askWatchers: [Int: (Pane) -> Void] = [:]
+    var nextAskID = 0
+    /// Per pane: the tag of the last agent message typed there (its answer is found by it).
+    var sentMessageTag: [String: String] = [:]
     /// Panes whose chrome a hook event changed, refreshed together at the end of the runloop turn.
     var chromePending: Set<String> = []
     var chromeScheduled = false

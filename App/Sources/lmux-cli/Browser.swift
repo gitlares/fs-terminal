@@ -139,27 +139,29 @@ let mcpTools: [[String: Any]] = [
     tool("browser_console", "Console messages and page errors captured since the page opened (agent browsers).",
          ["clear": ["type": "boolean"]]),
     tool("browser_close", "Close the browser (frees its memory)."),
-    terminalTool("terminals_list", "List FS Terminal's terminals: id, project, workspace, the agent running (claude, codex, …), "
-                 + "its state (working, needs-you, done, idle) and folder. Yours is marked."),
-    terminalTool("terminal_send", "Type a message into another terminal, as if the user typed it, and press Enter (agent CLIs "
-                 + "take it as a prompt). Only works when the user turned on Settings → Agents can talk to each other. "
-                 + "Then use terminal_wait to get the answer.",
-                 ["pane": ["type": "string", "description": "Terminal id from terminals_list."],
-                  "text": ["type": "string"],
-                  "enter": ["type": "boolean", "description": "Press Enter after the text (default true)."]],
+    terminalTool("terminals_list", "List FS Terminal's terminals: id, project, workspace, the agent CLI running there (claude, codex, "
+                 + "gemini, …), its state (running, needs input, done, idle) and folder. Yours is marked."),
+    terminalTool("terminal_ask", "Ask the agent in another terminal to do something and get its answer, in one call: the message "
+                 + "goes in as one prompt, then this waits until that agent finishes the turn and returns its reply (or, for a CLI "
+                 + "without hooks, what its screen shows). Address it by id or by the agent's name (\"codex\", \"claude\"; the "
+                 + "caller's project wins). Refused while that agent is working on something else. Needs Settings → Agents can "
+                 + "talk to each other.",
+                 ["pane": ["type": "string", "description": "Terminal id, or the agent's name (codex, claude, gemini…)."],
+                  "text": ["type": "string", "description": "The request, as you would type it to that agent."],
+                  "timeout": ["type": "number", "description": "Seconds to wait (default 900)."]],
                  required: ["pane", "text"]),
-    terminalTool("terminal_read", "Read what another terminal shows: its recent output as text (an agent's conversation, a "
-                 + "command's results). Use it to check what another agent did; for file changes, run git diff in its folder. "
-                 + "Needs Settings → Agents can talk to each other.",
-                 ["pane": ["type": "string"],
-                  "lines": ["type": "integer", "description": "How many of the last lines (default 200, at most 3000)."]],
+    terminalTool("terminal_send", "Same as terminal_ask without waiting: the message goes in and this returns at once. To hand work "
+                 + "to several agents in parallel: terminal_send to each, then terminal_wait on each.",
+                 ["pane": ["type": "string"], "text": ["type": "string"]], required: ["pane", "text"]),
+    terminalTool("terminal_wait", "Wait for the answer to the last message sent to a terminal (terminal_send): returns once "
+                 + "that agent has finished the turn or needs the user, with its reply.",
+                 ["pane": ["type": "string", "description": "Terminal id or agent name."],
+                  "timeout": ["type": "number", "description": "Seconds (default 900)."]],
                  required: ["pane"]),
-    terminalTool("terminal_wait", "Wait until a terminal's agent finishes its turn or needs the user, and return its state and "
-                 + "its last reply.",
-                 ["pane": ["type": "string"],
-                  "until": ["type": "string", "enum": ["settled", "done", "needs-you", "idle", "any"],
-                            "description": "Default settled: done, needs-you or idle."],
-                  "timeout": ["type": "number", "description": "Seconds (default 600)."]],
+    terminalTool("terminal_read", "Read what another terminal shows: its recent output as text. Use it to check what another agent "
+                 + "did; for file changes, prefer git diff in its folder. Needs Settings → Agents can talk to each other.",
+                 ["pane": ["type": "string", "description": "Terminal id or agent name."],
+                  "lines": ["type": "integer", "description": "How many of the last lines (default 120, at most 3000)."]],
                  required: ["pane"]),
 ]
 
@@ -191,28 +193,41 @@ private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: A
             }
         }
         return text("id | project | workspace | agent | state | folder\n" + lines.joined(separator: "\n"))
-    case "terminal_send":
+    case "terminal_send", "terminal_ask":
         guard let pane = args["pane"] as? String, let t = args["text"] as? String else { return text("pane and text are required", error: true) }
-        let enter = args["enter"] as? Bool ?? true
-        let r = browserRequest(["cmd": "send", "pane": pane, "text": enter ? t + "\n" : t], timeout: 10)
-        return r["ok"] as? Bool == true ? text("sent to \(pane)") : text(r["error"] as? String ?? "failed", error: true)
+        let ask = name == "terminal_ask"
+        let timeout = (args["timeout"] as? Double) ?? Double(args["timeout"] as? Int ?? 900)
+        let r = browserRequest(["cmd": "agent_message", "pane": pane, "text": t, "wait": ask], timeout: ask ? max(5, timeout) : 10)
+        guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
+        if r["gone"] as? Bool == true { return text("that terminal closed", error: true) }
+        guard ask else { return text("sent to \(clean(r["agent"]).isEmpty ? "" : clean(r["agent"]) + " in ")\(clean(r["pane"])); terminal_wait on it for the answer") }
+        return text(answerText(r))
     case "terminal_read":
         guard let pane = args["pane"] as? String else { return text("pane is required", error: true) }
-        let r = browserRequest(["cmd": "read_pane", "pane": pane, "rows": args["lines"] as? Int ?? 200], timeout: 10)
+        let r = browserRequest(["cmd": "read_pane", "pane": pane, "rows": args["lines"] as? Int ?? 120], timeout: 10)
         guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
         let head = "\(clean(r["agent"]).isEmpty ? "shell" : clean(r["agent"])) | \(clean(r["state"])) | \(clean(r["cwd"]))"
         return text(head + "\n\n" + clean(r["text"], keepNewlines: true))
     default:  // terminal_wait
-        guard let pane = args["pane"] as? String else { return text("pane is required", error: true) }
-        let until = args["until"] as? String ?? "settled"
-        let timeout = (args["timeout"] as? Double) ?? Double(args["timeout"] as? Int ?? 600)
-        let r = browserRequest(["cmd": "wait", "target": pane, "until": until], timeout: max(1, timeout))
-        if r["gone"] as? Bool == true { return text("\(pane) is gone", error: true) }
+        guard let ref = args["pane"] as? String else { return text("pane is required", error: true) }
+        let timeout = (args["timeout"] as? Double) ?? Double(args["timeout"] as? Int ?? 900)
+        let r = browserRequest(["cmd": "agent_wait", "pane": ref], timeout: max(1, timeout))
+        if r["gone"] as? Bool == true { return text("\(ref) is gone", error: true) }
         guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
-        let state = clean(r["state"])
-        let reply = state == "done" ? r["reply"] as? String ?? "" : r["detail"] as? String ?? ""
-        return text(state + (reply.isEmpty ? "" : "\n\n" + clean(reply, keepNewlines: true)))
+        return text(answerText(r))
     }
+}
+
+/// An agent's answer for another agent: who and how it ended, then its reply (or its screen).
+private func answerText(_ r: [String: Any]) -> String {
+    let who = clean(r["agent"]).isEmpty ? "terminal \(clean(r["pane"]))" : "\(clean(r["agent"])) (\(clean(r["pane"])))"
+    var out = "\(who): \(clean(r["state"]))"
+    let reply = r["reply"] as? String ?? ""
+    let detail = r["detail"] as? String ?? ""
+    if !reply.isEmpty { out += "\n\n" + clean(reply, keepNewlines: true) }
+    else if let screen = r["screen"] as? String, !screen.isEmpty { out += "\n\nIts screen:\n" + clean(screen, keepNewlines: true) }
+    else if !detail.isEmpty { out += "\n\n" + clean(detail, keepNewlines: true) }
+    return out
 }
 
 private func writeMessage(_ obj: [String: Any]) {
@@ -273,8 +288,8 @@ func runMCP() -> Never {
                       "serverInfo": ["name": "fsterminal-browser", "version": "0.1.0"],
                       "instructions": "Drive FS Terminal's built-in browser: open localhost, snapshot, click, type, screenshot, read console errors. "
                         + "Agent browsers never carry the user's cookies; the user's own browser is off-limits unless they share it. "
-                        + "terminals_list, terminal_send and terminal_wait let agents in other FS Terminal terminals work together "
-                        + "(sending needs the user's OK in Settings)."]
+                        + "terminal_ask hands a task to the agent in another FS Terminal terminal and returns its answer "
+                        + "(terminals_list, terminal_send, terminal_wait, terminal_read; the user turns this on in Settings)."]
         case "ping":
             result = [:]
         case "tools/list":

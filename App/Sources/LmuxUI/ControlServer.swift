@@ -26,6 +26,9 @@ public final class ControlServer {
     var handleWait: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
     /// FS Terminal: `browser_*` commands, answered later like `wait` (pages load, scripts run).
     var handleBrowser: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
+    /// FS Terminal: `agent_message`, answered once the message is typed (or, with wait, answered).
+    var handleAgentMessage: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
+    var handleAgentWait: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
     private var listenFD: Int32 = -1
     private var listenSource: DispatchSourceRead?
     private var clients: [Int32: (DispatchSourceRead, Data)] = [:]
@@ -240,7 +243,9 @@ public final class ControlServer {
                 var len = socklen_t(MemoryLayout<pid_t>.size)
                 obj["_peerpid"] = getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &len) == 0 ? Int(pid) : 0
                 let cmd = obj["cmd"] as? String ?? ""
-                let deferred = cmd == "wait" ? handleWait : cmd.hasPrefix("browser_") ? handleBrowser : nil
+                let deferred = cmd == "wait" ? handleWait : cmd == "agent_message" ? handleAgentMessage
+                    : cmd == "agent_wait" ? handleAgentWait
+                    : cmd.hasPrefix("browser_") ? handleBrowser : nil
                 if let deferred {
                     clients[fd] = nil
                     guard waiting.count < maxWaiting else {
@@ -282,6 +287,12 @@ extension LmuxController {
         }
         server.handleWait = { [weak self] req, reply in
             MainActor.assumeIsolated { self?.startWait(req, reply: reply) ?? {} }
+        }
+        server.handleAgentMessage = { [weak self] req, reply in
+            MainActor.assumeIsolated { self?.startAgentMessage(req, reply: reply) ?? {} }
+        }
+        server.handleAgentWait = { [weak self] req, reply in
+            MainActor.assumeIsolated { self?.startAgentWait(req, reply: reply) ?? {} }
         }
         server.handleBrowser = { [weak self] req, reply in
             MainActor.assumeIsolated { self?.handleBrowser(req, reply: reply) ?? {} }
@@ -338,7 +349,7 @@ extension LmuxController {
                  "panes": ws.panes.map { p in
                      var e: [String: Any] = ["id": p.id, "title": p.headerTitle, "cwd": p.cwd ?? "", "state": p.display.stateName,
                                              "focused": ws.focusedPane === p, "claude": p.runsClaude,
-                                             "agent": p.agentName ?? "", "session": p.claudeSessionID ?? "",
+                                             "agent": agentCLI(p) ?? "", "session": p.claudeSessionID ?? "",
                                              "workspaceTitle": ws.title]
                      // One of several tabs of a pane: its place (1-based) and whether it's the one shown.
                      if let leaf = ws.root.find(p), leaf.hasTabs, let i = leaf.tabs.firstIndex(where: { $0 === p }) {
@@ -372,11 +383,13 @@ extension LmuxController {
             // FS Terminal: what another terminal shows (its scrollback as text), for an agent to see
             // what another one did. Only from inside FS Terminal, and for another terminal only with
             // Settings → Agents can talk to each other.
-            guard let id = req["pane"] as? String, let p = pane(id: id) else {
-                return ["ok": false, "error": "no such pane: \(req["pane"] as? String ?? "")"]
-            }
             guard let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int) else {
                 return ["ok": false, "error": "reading a terminal only works from inside FS Terminal"]
+            }
+            let p: Pane
+            switch resolveTerminal(req["pane"] as? String ?? "", caller: caller) {
+            case .success(let found): p = found
+            case .failure(let why): return ["ok": false, "error": why.message]
             }
             if caller !== p, !allowCrossPaneSend {
                 return ["ok": false, "error": "agents can't read other terminals: the user can turn on "
@@ -385,7 +398,13 @@ extension LmuxController {
             let rows = min(max(req["rows"] as? Int ?? 200, 10), 3000)
             var text = p.surface.screenText(rows: rows)
             while text.hasSuffix("\n") || text.hasSuffix(" ") { text.removeLast() }
-            return ["ok": true, "text": text, "state": p.display.stateName, "agent": p.agentName ?? "", "cwd": p.cwd ?? ""]
+            return ["ok": true, "text": text, "state": p.display.stateName, "agent": agentCLI(p) ?? "", "cwd": p.cwd ?? "", "pane": p.id]
+        case "resolve_pane":
+            let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
+            switch resolveTerminal(req["pane"] as? String ?? "", caller: caller) {
+            case .success(let p): return ["ok": true, "pane": p.id, "agent": agentCLI(p) ?? ""]
+            case .failure(let why): return ["ok": false, "error": why.message]
+            }
         case "notify":
             guard let text = req["text"] as? String else { return ["ok": false, "error": "notify needs text"] }
             // The calling pane is the one its token names; LMUX_PANE_ID alone is only a hint.

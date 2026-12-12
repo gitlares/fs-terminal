@@ -1,0 +1,4 @@
+- **Agents talk to each other for real:** `terminal_ask` sends a request to the agent in another terminal (by name: "codex", "claude") and returns its answer in one call. Tested with Claude Code and Codex: about 2 seconds for a short question.
+- Messages with several lines arrive as one prompt, and the answer is the agent's real reply (Codex's from its own session file, even when its hooks aren't trusted).
+- **Safe:** nothing is typed while that agent is working or waiting for you (a question, a permission or a folder-trust prompt). The asking agent is told to wait or to ask you.
+- `terminal_wait` now waits for the turn the message started, not for a state change the typing itself caused.

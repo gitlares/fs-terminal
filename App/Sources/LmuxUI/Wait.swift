@@ -45,12 +45,13 @@ extension LmuxController {
 
     private func endWait(_ id: Int) {
         waits[id] = nil
-        if waits.isEmpty { model.onAgentStateChange = nil }
+        if waits.isEmpty && askWatchers.isEmpty { model.onAgentStateChange = nil }
     }
 
     /// Every state change, as it happens: an `any` wait on this pane (or its workspace) notes a
     /// change now, the rest is looked at once per runloop turn.
     func agentStateChanged(_ p: Pane) {
+        for watch in askWatchers.values { watch(p) }
         for (id, w) in waits where w.until == .any && !w.changed && (w.target == p.id || w.target == p.workspace?.id) {
             if waitState(w.target)?.state != w.initial { waits[id]?.changed = true }
         }

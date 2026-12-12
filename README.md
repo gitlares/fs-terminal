@@ -157,20 +157,21 @@ Isolation:
 ### Agents working together
 
 With **Settings → Agents can talk to each other** on (off by default), an agent can hand work to
-an agent in another terminal and read its answer, through the same MCP server as the browser
-tools or the CLI:
+an agent in another terminal and get its answer back, through the same MCP server as the browser
+tools:
 
-| MCP tool | CLI | What it does |
-|---|---|---|
-| `terminals_list` | `fsterm list` | Terminals with their project, agent, state and folder |
-| `terminal_send` | `fsterm send --pane ID TEXT` | Types a message there and presses Enter |
-| `terminal_wait` | `fsterm wait ID` | Waits until that agent is done or needs you, and returns its reply |
-| `terminal_read` | `fsterm read ID` | What that terminal shows (its recent output), to check what it did |
+| MCP tool | What it does |
+|---|---|
+| `terminal_ask` | Sends a request to another agent (by id or by name: `codex`, `claude`) and returns its answer, in one call |
+| `terminals_list` | Terminals with their project, agent, state and folder |
+| `terminal_send` + `terminal_wait` | The same in two steps, to hand work to several agents in parallel |
+| `terminal_read` | What another terminal shows, to check what it did |
 
-What an agent sends runs in the other terminal as if you typed it, so keep it off unless you
-want agents to coordinate. Listing and waiting work either way; sending to and reading another
-terminal need the switch. Messages go straight into the other agent's terminal as a prompt (no
-queue to poll), so it answers at once and `terminal_wait` brings its reply back.
+The message goes in as one prompt, even with several lines, and the answer is that agent's real
+reply: from Claude Code's hooks, or from Codex's own session file, without depending on its
+hooks. A message is never typed while that agent is working, or while it waits for you (a
+question, a permission or a folder-trust prompt): the asking agent is told to wait or to ask
+you. Listing works either way; the rest needs the switch.
 
 ### Updates
 
