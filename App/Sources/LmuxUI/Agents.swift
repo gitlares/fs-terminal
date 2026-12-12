@@ -49,6 +49,9 @@ struct AgentCLI {
 /// An entry of a project's menu: an action, or a submenu of actions.
 struct ProjectMenuItem {
     let title: String
+    /// An agent CLI whose logo leads the entry, or an SF Symbol name for other actions.
+    var cli: String? = nil
+    var symbol: String? = nil
     var run: (() -> Void)? = nil
     var children: [ProjectMenuItem] = []
 }
@@ -105,7 +108,7 @@ extension LmuxController {
         guard let found = model.installedCommands else {
             // Not checked yet: the classic three plus any custom ones.
             return (["claude", "codex", "gemini"] + custom).map { cmd in
-                ProjectMenuItem(title: "New \(AgentCLI.named(cmd)?.name ?? cmd)",
+                ProjectMenuItem(title: "New \(AgentCLI.named(cmd)?.name ?? cmd)", cli: cmd,
                                 run: { [weak self] in self?.newTerminal(in: project, command: cmd) })
             }
         }
@@ -113,17 +116,17 @@ extension LmuxController {
         var missing: [ProjectMenuItem] = []
         for agent in AgentCLI.catalog {
             if let bin = agent.binaries.first(where: found.contains) {
-                items.append(ProjectMenuItem(title: "New \(agent.name)",
+                items.append(ProjectMenuItem(title: "New \(agent.name)", cli: bin,
                                              run: { [weak self] in self?.newTerminal(in: project, command: bin) }))
             } else {
-                missing.append(ProjectMenuItem(title: "\(agent.name)…",
+                missing.append(ProjectMenuItem(title: "\(agent.name)…", cli: agent.command,
                                                run: { [weak self] in self?.confirmInstall(agent, in: project) }))
             }
         }
         for cmd in custom {
-            items.append(ProjectMenuItem(title: "New \(cmd)", run: { [weak self] in self?.newTerminal(in: project, command: cmd) }))
+            items.append(ProjectMenuItem(title: "New \(cmd)", cli: cmd, run: { [weak self] in self?.newTerminal(in: project, command: cmd) }))
         }
-        if !missing.isEmpty { items.append(ProjectMenuItem(title: "Install Agent", children: missing)) }
+        if !missing.isEmpty { items.append(ProjectMenuItem(title: "Install Agent", symbol: "arrow.down.circle", children: missing)) }
         return items
     }
 

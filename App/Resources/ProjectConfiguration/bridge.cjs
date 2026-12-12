@@ -36,7 +36,7 @@ const catalog = {
 const targets = Object.keys(catalog)
 const serverMap = obj => obj.mcpServers ?? obj.mcp_servers ?? obj.mcp?.servers ?? {}
 const reserved = name => ['fsterm','fs-terminal'].includes(name.toLowerCase())
-const excluded = {'antigravity-cli':['permissions'],'kimi-code':['hooks']}
+const excluded = {'antigravity-cli':['permissions'],copilotcli:['permissions'],'kimi-code':['hooks']}
 // Native observer events only. Do not install a second copy of Claude/Codex onboarding hooks.
 const reporters = {
   geminicli:'gemini','antigravity-cli':'agy',copilotcli:'copilot',cursor:'cursor-agent',opencode:'opencode',qwencode:'qwen'
@@ -464,7 +464,7 @@ function run(q) {
         const mcpServers={}
         let roots=0
         for(const i of active) {
-          if(excluded[t]?.includes(i.kind)) {warnings.push(t+' • '+i.kind+' requires global settings. Not applied.');continue}
+          if(excluded[t]?.includes(i.kind)) {warnings.push(t+' • '+i.kind+' cannot be enforced from project files for this agent. Not applied.');continue}
           kinds.add(i.kind)
           if(i.kind==='mcp') {
             const server={...servers[i.name]}

@@ -194,9 +194,37 @@ final class ProjectConfigurationModel {
     var observers: [String] = []
     var sessionHooks: [String:String] = [:]
     var afterSync: [@MainActor (Bool) -> Void] = []
+    /// An agent's request to sync, answered once the user approves or rejects the review.
+    var request: (summary: String, reply: ([String:Any]) -> Void)?
+    var notifyAgents = true
+    weak var requester: Pane?
     var enabled: [String] { targets.filter { RulesyncAdapter.targets.contains($0) } }
     var running: Bool { controller.model.workspaces.contains { $0.projectID == project.id && $0.panes.contains { $0.agentName != nil } } }
     var visible: [ConfigurationItem] { items.filter { section == "rules" ? ["rules","hooks","permissions"].contains($0.kind) : $0.kind == section } }
+
+    enum Protection { case enforced, pending, instructionOnly }
+
+    /// Whether a selected agent really blocks what the project's permissions deny, or only
+    /// receives the instructions. nil for agents that are not selected.
+    func protection(_ id: String) -> (state: Protection, reason: String)? {
+        guard enabled.contains(id) else { return nil }
+        if snapshot.agents?.first(where: { $0.id == id })?.missing.contains("permissions") == true {
+            return (.instructionOnly, "This agent cannot enforce project permissions. Rules only ask it; nothing blocks it.")
+        }
+        guard items.contains(where: { $0.kind == "permissions" && $0.targets.contains(id) }) else {
+            return (.instructionOnly, "No Permissions item is assigned to this agent. Rules only ask it; nothing blocks it.")
+        }
+        if dirty || snapshot.changed == true || snapshot.agents?.first(where: { $0.id == id })?.drift.isEmpty == false {
+            return (.pending, "Permissions are not synced to this agent yet. Preview & Sync to apply them.")
+        }
+        return (.enforced, "Native permissions are generated for this agent.")
+    }
+
+    /// Selected agents that are not blocked by native permissions, and whether anything is unsynced.
+    var unprotected: [String] { enabled.filter { protection($0)?.state == .instructionOnly } }
+    var unsynced: Bool {
+        dirty || snapshot.changed == true || snapshot.agents?.contains(where: { !$0.drift.isEmpty }) == true
+    }
 
     init(_ controller: LmuxController, _ project: Project) {
         self.controller = controller
@@ -257,7 +285,11 @@ final class ProjectConfigurationModel {
     }
 
     func preview(restore: Bool = false, global: (String,Bool)? = nil) {
-        perform {
+        perform { try await self.makePreview(restore:restore,global:global) }
+    }
+
+    func makePreview(restore: Bool = false, global: (String,Bool)? = nil) async throws {
+        do {
             var requests: [ConfigurationRequest] = []
             if let (name,on) = global {
                 for p in self.controller.model.projects where RulesyncAdapter.active(p.path) {
@@ -284,6 +316,36 @@ final class ProjectConfigurationModel {
             self.plans = previews
             self.reviewing = !previews.isEmpty
             if previews.isEmpty { self.message = "No managed projects have this skill." }
+            if request != nil, !previews.contains(where: { $0.result.token != nil }) {
+                reviewing = false
+                plans = []
+                answer("Nothing to sync: the native files already match .rulesync/.")
+            }
+        } catch {
+            answer(error.localizedDescription, ok:false)
+            throw error
+        }
+    }
+
+    /// Reply to the agent that asked, once.
+    func answer(_ text: String, ok: Bool = true) {
+        guard let pending = request else { return }
+        request = nil
+        pending.reply(ok ? ["ok":true,"detail":text] : ["ok":false,"error":text])
+    }
+
+    /// Tell the project's other idle agents to re-read what was just synced.
+    func notifyOpenAgents(except requester: Pane?) {
+        let note = "[FS Terminal] The project's shared rules were just synced from .rulesync/ into the native files. "
+            + "Re-read your project instructions (AGENTS.md, CLAUDE.md or GEMINI.md) and follow them from now on. "
+            + "Answer in one short line."
+        for entry in openAgents where entry.pane !== requester {
+            let pane = entry.pane
+            guard pane.display.stateName != "running", pane.display.stateName != "needs input", !pane.surface.inputHeld else { continue }
+            pane.surface.pasteText(note)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak pane] in
+                MainActor.assumeIsolated { pane?.surface.sendText("\r") }
+            }
         }
     }
 
@@ -297,7 +359,7 @@ final class ProjectConfigurationModel {
                 var req = plan.request
                 req.confirm = plan.result.token
                 do { _ = try await self.adapter.run(req) }
-                catch { throw ConfigurationFailure("Stopped at \(req.project). Completed \(completed.count) projects. " + error.localizedDescription) }
+                catch { self.answer(error.localizedDescription,ok:false); throw ConfigurationFailure("Stopped at \(req.project). Completed \(completed.count) projects. " + error.localizedDescription) }
                 completed.append(req.project)
             }
             try await self.reload()
@@ -307,7 +369,58 @@ final class ProjectConfigurationModel {
                 for launch in launches { launch(true) }
             }
             self.message = "Updated \(completed.count) project(s). Restart open agent sessions to reload native settings."
+            if batch.first?.request.action != "restore" {
+                if self.notifyAgents { self.notifyOpenAgents(except:self.requester) }
+                self.answer("Approved and synced \(completed.count) project(s). Other open agents were \(self.notifyAgents ? "told":"not told") to reload. Restart your own session to load native settings.")
+            }
         }
+    }
+
+    /// Agents that take an initial prompt as an argument: command and how the prompt is passed.
+    static let drafters: [(cli: String, flag: String)] = [("claude",""),("codex",""),("gemini","-i ")]
+    static let draftPrompt = """
+        Help me write project rules for FS Terminal. Edit ONLY files under .rulesync/ \
+        (rules/*.md with front matter, skills/<name>/SKILL.md, mcp.jsonc, hooks.jsonc, permissions.jsonc). \
+        Never edit native files such as CLAUDE.md, AGENTS.md, GEMINI.md or .claude/settings.json, and do not \
+        run any sync. Never remove or relax an existing deny rule or hook; only add. Markdown rules are \
+        instructions, not enforcement: use permissions.jsonc or hooks.jsonc when something must be blocked. \
+        Ask me what I want to create first, then show me the diff and tell me to press Preview & Sync in the app.
+        """
+
+    /// Agents already running in this project's terminals.
+    var openAgents: [(pane: Pane, title: String)] {
+        controller.model.workspaces.filter { $0.projectID == project.id }.flatMap { ws in
+            ws.panes.compactMap { pane in
+                controller.agentCLI(pane).map { (pane, (AgentCLI.named($0)?.name ?? $0) + " · " + ws.title) }
+            }
+        }
+    }
+
+    /// Sends the instructions to an agent that is already open (it keeps its conversation and
+    /// context of the project). Busy agents are skipped rather than interrupted.
+    func draft(in pane: Pane) {
+        guard pane.display.stateName != "running" else {
+            message = "That agent is working on something else. Wait for it to finish, or pick another."
+            return
+        }
+        pane.surface.pasteText(Self.draftPrompt)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak pane] in
+            MainActor.assumeIsolated { pane?.surface.sendText("\r") }
+        }
+        message = "Instructions sent to the agent. Come back here to review and sync what it writes."
+    }
+
+    func copyDraftPrompt() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(Self.draftPrompt,forType:.string)
+        message = "Instructions copied. Paste them into any agent of this project."
+    }
+
+    func draft(with cli: String) {
+        guard let entry = Self.drafters.first(where: { $0.cli == cli }) else { return }
+        let quoted = "'" + Self.draftPrompt.replacingOccurrences(of:"'",with:"'\\''") + "'"
+        controller.newTerminal(in:project,command:"\(cli) \(entry.flag)\(quoted)")
+        message = "Agent started in a new terminal. Come back here to review and sync what it writes."
     }
 
     func create(_ kind: String) {
@@ -375,6 +488,18 @@ struct ProjectConfigurationView: View {
                         }
                     }.buttonStyle(.borderedProminent)
                 }
+            }
+            if model.snapshot.configured == true && model.unsynced {
+                banner("Unsynced changes. Agents are still using the last generated files, including their old permissions.",
+                       symbol:"exclamationmark.arrow.triangle.2.circlepath",tint:.orange,
+                       action:("Preview & Sync…",{ model.preview() }))
+            }
+            if model.snapshot.configured == true && !model.unprotected.isEmpty {
+                banner("Instruction only: " + model.unprotected.compactMap { id in
+                    AgentCLI.catalog.first { RulesyncAdapter.names[$0.command] == id }?.name }.joined(separator:", ")
+                       + ". Nothing blocks these agents from running what you deny.",symbol:"shield.slash",tint:.red,
+                       action:model.items.contains { $0.kind == "permissions" } ? nil
+                           : ("Add Permissions",{ model.section = "rules"; model.create("permissions") }))
             }
             DisclosureGroup(isExpanded:$model.inventoryOpen) {
                 ScrollView {
@@ -455,6 +580,21 @@ struct ProjectConfigurationView: View {
                         Button(info.id) { model.load(from:[info.id]) }.disabled(info.files.isEmpty)
                     }
                 }.fixedSize().disabled(model.dirty)
+                Menu("Draft with Agent") {
+                    let open = model.openAgents
+                    ForEach(open.indices,id:\.self) { i in
+                        Button(open[i].title) { model.draft(in:open[i].pane) }
+                    }
+                    if open.isEmpty { Text("No agent open in this project").foregroundStyle(.secondary) }
+                    Divider()
+                    Menu("Start New") {
+                        ForEach(ProjectConfigurationModel.drafters,id:\.cli) { entry in
+                            let installed = AgentCLI.named(entry.cli).map { $0.binaries.contains { model.controller.model.installedCommands?.contains($0) == true } } ?? false
+                            Button(AgentCLI.named(entry.cli)?.name ?? entry.cli) { model.draft(with:entry.cli) }.disabled(!installed)
+                        }
+                    }
+                    Button("Copy Instructions") { model.copyDraftPrompt() }
+                }.fixedSize().help("Ask an agent to write rules into .rulesync/. You still review and sync here.")
                 Button("Restore…") { model.preview(restore:true) }.disabled(model.snapshot.backup != true || model.dirty)
                 Spacer()
                 if !model.afterSync.isEmpty { Text("Launch after sync").foregroundStyle(.secondary) }
@@ -468,6 +608,9 @@ struct ProjectConfigurationView: View {
         .background(Color(nsColor:.windowBackgroundColor))
         .disabled(model.busy)
         .onAppear { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for:NSWindow.didBecomeKeyNotification)) { note in
+            if !model.dirty && !model.busy && model.ready && (note.object as? NSWindow)?.title == "Project Configuration" { refresh() }
+        }
         .alert("Discard unsaved changes?",isPresented:$confirmReload) {
             Button("Discard",role:.destructive) { refresh() }
             Button("Cancel",role:.cancel) {}
@@ -483,9 +626,22 @@ struct ProjectConfigurationView: View {
         .sheet(isPresented:$model.reviewing,onDismiss: { acknowledged = false }) { review }
     }
 
+    private func banner(_ text: String, symbol: String, tint: Color, action: (String,() -> Void)? = nil) -> some View {
+        HStack {
+            Label { Text(text).fixedSize(horizontal:false,vertical:true) } icon: { Image(systemName:symbol) }
+                .foregroundStyle(tint)
+            Spacer()
+            if let (title,run) = action { Button(title,action:run).disabled(model.snapshot.revision == nil) }
+        }.padding(8).frame(maxWidth:.infinity,alignment:.leading)
+            .background(tint.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
+    }
+
     private func refresh() {
         model.controller.refreshInstalledAgents(force:true)
-        model.perform { try await model.reload() }
+        model.perform {
+            try await model.reload()
+            if model.request != nil { try await model.makePreview() }
+        }
     }
 
     private func agentRow(_ cli: AgentCLI) -> some View {
@@ -523,6 +679,16 @@ struct ProjectConfigurationView: View {
                 }
                 if !id.isEmpty {
                     Spacer()
+                    if let p = model.protection(id), model.snapshot.configured == true {
+                        let (text,symbol,tint): (String,String,Color) = switch p.state {
+                        case .enforced: ("Restriction enforced","checkmark.shield.fill",.green)
+                        case .pending: ("Restriction pending sync","exclamationmark.shield.fill",.orange)
+                        case .instructionOnly: ("Instruction only","shield.slash.fill",.red)
+                        }
+                        Label(text,systemImage:symbol).font(.caption.bold()).foregroundStyle(tint)
+                            .padding(.horizontal,6).padding(.vertical,2)
+                            .background(tint.opacity(0.14),in:Capsule()).help(p.reason)
+                    }
                     Text(state).foregroundStyle(drift.isEmpty && issues.isEmpty ? Color.secondary:Color.orange)
                     Button("\(files.count) files") { showFiles = showFiles == id ? nil:id }.disabled(files.isEmpty && drift.isEmpty && issues.isEmpty)
                 }
@@ -606,10 +772,14 @@ struct ProjectConfigurationView: View {
             if row.kind == "mcp" {
                 MCPFields(text:content).id(row.id)
             } else {
-                Text(row.kind == "rules" ? "Markdown instructions guide the model. They do not enforce permissions."
-                     : row.kind == "skills" ? "SKILL.md · Loaded on demand. Import a folder to include scripts and references."
-                     : "Native guardrail · Review the generated policy. Hook commands run with your account.")
-                    .font(.callout).foregroundStyle(.secondary)
+                if row.kind == "rules" {
+                    Label("Instruction only. The model is asked to follow this; nothing blocks it. Use Permissions or Hooks to enforce.",
+                          systemImage:"exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                } else {
+                    Text(row.kind == "skills" ? "SKILL.md · Loaded on demand. Import a folder to include scripts and references."
+                         : "Native guardrail · Review the generated policy. Hook commands run with your account.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 if row.kind == "skills" || row.kind == "rules" {
                     InstructionFields(text:content,skill:row.kind == "skills")
                 } else {
@@ -647,10 +817,19 @@ struct ProjectConfigurationView: View {
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }
             if caution { Toggle("I reviewed the conflicts and compatibility warnings.",isOn:$acknowledged) }
+            if let request = model.request {
+                Label("An agent asks to sync: " + (request.summary.isEmpty ? "no summary given" : request.summary),systemImage:"person.badge.key")
+                    .foregroundStyle(.orange)
+            }
+            Toggle("Tell the other open agents to re-read the rules",isOn:$model.notifyAgents)
             if model.running { Text("Restart running agents after syncing to pick up changes.").foregroundStyle(.secondary) }
             HStack {
                 Spacer()
-                Button("Cancel") { model.reviewing = false; model.plans = [] }.keyboardShortcut(.cancelAction)
+                Button("Cancel") {
+                    model.reviewing = false
+                    model.plans = []
+                    model.answer("The user rejected the sync. Nothing was applied. Ask them what to change.",ok:false)
+                }.keyboardShortcut(.cancelAction)
                 Button(model.plans.first?.request.action == "restore" ? "Restore backup":"Save & Sync") { model.apply() }
                     .disabled((caution && !acknowledged) || !model.plans.contains { $0.result.token != nil }).buttonStyle(.borderedProminent)
             }
@@ -709,6 +888,12 @@ private final class ProjectConfigurationWindow: NSWindowController, NSWindowDele
     private static var windows: [String:ProjectConfigurationWindow] = [:]
     let settings: ProjectConfigurationModel
 
+    static func window(_ controller: LmuxController, _ project: Project) -> ProjectConfigurationWindow {
+        let w = windows[project.id] ?? ProjectConfigurationWindow(controller,project)
+        windows[project.id] = w
+        return w
+    }
+
     static func present(_ controller: LmuxController, _ project: Project, then: (@MainActor (Bool) -> Void)? = nil) {
         let w = windows[project.id] ?? ProjectConfigurationWindow(controller,project)
         if let then { w.settings.afterSync.append(then) }
@@ -740,6 +925,7 @@ private final class ProjectConfigurationWindow: NSWindowController, NSWindowDele
         return alert.runModal() == .alertSecondButtonReturn
     }
     func windowWillClose(_ notification:Notification) {
+        settings.answer("The user closed the review. Nothing was applied.",ok:false)
         for callback in settings.afterSync { callback(false) }
         settings.afterSync.removeAll()
         Self.windows[settings.project.id] = nil
@@ -749,6 +935,29 @@ private final class ProjectConfigurationWindow: NSWindowController, NSWindowDele
 extension LmuxController {
     func configureProject(_ project:Project) {
         ProjectConfigurationWindow.present(self,project)
+    }
+
+    /// `project_sync` from an agent: open the review for its project and answer on the user's decision.
+    func startProjectSync(_ req:[String:Any], reply:@escaping ([String:Any]) -> Void) -> () -> Void {
+        func fail(_ why:String) -> () -> Void { reply(["ok":false,"error":why]); return {} }
+        guard !headless else { return fail("No window to ask the user in.") }
+        guard let caller = callerPane(token:req["token"] as? String,peerPID:req["_peerpid"] as? Int),
+              let id = caller.workspace?.projectID, let project = model.project(id) else {
+            return fail("Run this from an agent inside a project in FS Terminal.")
+        }
+        guard RulesyncAdapter.active(project.path), RulesyncAdapter(state:paths.stateDir).installed else {
+            return fail("This project is not managed. Ask the user to enable it in Project Configuration first.")
+        }
+        let summary = String((req["summary"] as? String ?? "").prefix(300))
+        let w = ProjectConfigurationWindow.window(self,project)
+        guard w.settings.request == nil else { return fail("Another sync request is waiting for the user.") }
+        guard !w.settings.dirty else { return fail("The user has unsaved edits in the configuration window. Try again later.") }
+        w.settings.request = (summary,reply)
+        w.settings.requester = caller
+        NSApp.activate(ignoringOtherApps:true)
+        w.showWindow(nil)
+        w.window?.makeKeyAndOrderFront(nil)
+        return { [weak w] in MainActor.assumeIsolated { w?.settings.request = nil } }
     }
 
     func prepareProject(_ project:Project, launch:@escaping @MainActor (Bool) -> Void) {
@@ -771,7 +980,7 @@ extension LmuxController {
                     finish(true)
                     return
                 }
-                note = "The shared configuration or native agent files changed. Review and sync before opening a new session."
+                note = "The shared configuration or native agent files changed. The agent would start with the last generated files, which may still have old permissions. Review and sync before opening a new session."
             } catch { note = error.localizedDescription }
             guard !headless else { finish(false); return }
             let alert = NSAlert()

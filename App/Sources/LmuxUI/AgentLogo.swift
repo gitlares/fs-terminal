@@ -21,6 +21,13 @@ struct AgentLogo: View {
         return image
     }
 
+    /// A copy sized for menu rows, where SwiftUI ignores `.resizable()` on images.
+    static func menuImage(for cli: String) -> NSImage? {
+        guard let copy = image(for: cli)?.copy() as? NSImage else { return nil }
+        copy.size = NSSize(width: size + 1, height: size + 1)
+        return copy
+    }
+
     var body: some View {
         Group {
             if let image = Self.image(for: cli) {

@@ -96,6 +96,16 @@ separates project instructions from native permissions and hooks. **Skills** kee
 and references with each skill. **MCP** manages stdio and HTTP servers. Expand **Agents**
 to inspect files and changes per CLI. Restore the last sync from the same window.
 
+Every selected agent is marked **Restriction enforced**, **Pending sync** or **Instruction only**,
+so you can see at a glance which agents are really blocked and which only receive instructions
+(Antigravity and GitHub Copilot cannot enforce project permissions). A banner offers
+**Preview & Sync…** whenever the shared source and the native files drift apart.
+
+**Draft with Agent** asks an agent that is already open in the project to write rules into
+`.rulesync/`. It can then request a sync with the `project_rules_sync` MCP tool: you review the
+exact changes and approve before anything is written, and the other open agents can be told to
+re-read the rules.
+
 The optional Rulesync adapter requires Node.js 22.22+ and npm for setup. Its private
 installation uses about 93 MiB on disk. No extra service runs in the background.
 [Check compatibility, shared paths and native approvals](docs/project-configuration.md).
@@ -103,7 +113,9 @@ installation uses about 93 MiB on disk. No extra service runs in the background.
 <details>
 <summary>See how to choose which agents can discover a skill</summary>
 
-![Project Configuration showing the review-notes skill and three enabled agents](docs/project-skills.png)
+![Project Configuration showing the review-notes skill, three enabled agents and their enforcement marks](docs/project-skills.png)
+
+![Rules & Guardrails warning that a Markdown instruction does not block anything](docs/project-rules.png)
 
 </details>
 
@@ -249,7 +261,7 @@ MCP (stdio) works with any agent that speaks MCP. **Settings → General → Bro
 turn the switch off. Other agents can add `fsterm mcp` themselves or use the CLI above. Its tools are `browser_open`, `browser_navigate`,
 `browser_snapshot`, `browser_screenshot` (returned as an image), `browser_click`,
 `browser_type`, `browser_scroll`, `browser_evaluate`, `browser_console`, `browser_close` and
-`browser_list`.
+`browser_list`, plus `project_rules_sync` (an agent asks you to approve syncing `.rulesync/`).
 
 Isolation:
 

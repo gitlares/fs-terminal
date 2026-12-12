@@ -159,6 +159,11 @@ let mcpTools: [[String: Any]] = [
                  ["pane": ["type": "string", "description": "Terminal name, ID or agent name in this project."],
                   "timeout": ["type": "number", "description": "Seconds (default 900)."]],
                  required: ["pane"]),
+    terminalTool("project_rules_sync", "After you edited files under .rulesync/ in this project (rules, skills, mcp, hooks or "
+                 + "permissions), ask the user to review and sync them into every agent's native files. FS Terminal shows the user "
+                 + "the exact changes and waits: this returns once they approve (synced) or reject. You cannot sync without their "
+                 + "explicit approval. Never use it to weaken an existing deny rule or hook.",
+                 ["summary": ["type": "string", "description": "One or two sentences on what you changed and why."]]),
     terminalTool("terminal_read", "Read what another terminal shows: its recent output as text. Use it to check what another agent "
                  + "did; for file changes, prefer git diff in its folder. Needs Settings → Agents can talk to each other.",
                  ["pane": ["type": "string", "description": "Terminal name, ID or agent name in this project."],
@@ -179,6 +184,10 @@ private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: A
         return r
     }
     switch name {
+    case "project_rules_sync":
+        let r = browserRequest(["cmd": "project_sync", "summary": args["summary"] as? String ?? ""], timeout: 900)
+        guard r["ok"] as? Bool == true else { return text(r["error"] as? String ?? "failed", error: true) }
+        return text(clean(r["detail"], keepNewlines: true))
     case "terminals_list":
         let r = browserRequest(["cmd": "agent_list", "name": args["name"] as? String ?? ""], timeout: 5)
         guard r["ok"] as? Bool == true, let wss = r["workspaces"] as? [[String: Any]] else { return text(r["error"] as? String ?? "failed", error: true) }
@@ -238,7 +247,7 @@ private func writeMessage(_ obj: [String: Any]) {
 }
 
 private func toolResult(_ name: String, _ args: [String: Any]) -> [String: Any] {
-    if name.hasPrefix("terminal") { return terminalResult(name, args) }
+    if name.hasPrefix("terminal") || name == "project_rules_sync" { return terminalResult(name, args) }
     var req = args
     req["cmd"] = name
     if let r = req["ref"] as? Int { req["ref"] = String(r) }

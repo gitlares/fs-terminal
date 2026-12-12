@@ -7,6 +7,16 @@ Right-click the project header and choose **Project Configuration…**. A local 
 3. Select an item and choose its recipients. **All agents** follows the project's enabled agents. **Off** keeps the source for later use.
 4. Choose **Preview & Enable…** or **Preview & Sync…**. Check the file list, proposed content and warnings. Confirm to write. Restart running agent sessions after changes. Use **Restore…** to preview undoing the latest sync.
 
+## Which agents are actually restricted
+
+Each selected agent in **Agents** carries a mark:
+
+- **Restriction enforced** (green): the project's Permissions are generated as that agent's native policy and synced.
+- **Restriction pending sync** (orange): Permissions exist for the agent but the native files do not match yet.
+- **Instruction only** (red): nothing blocks this agent. It either cannot enforce project permissions (Antigravity, GitHub Copilot) or no Permissions item is assigned to it. Rules only ask it.
+
+A banner above the list repeats this. When the source or a native file changed, an orange banner explains that agents still use the last generated files and offers **Preview & Sync…**. When an agent is instruction-only and the project has no Permissions item, the red banner offers **Add Permissions**. Starting an agent through the app in a managed project with unsynced changes asks you to review first.
+
 ## Rules & Guardrails
 
 Markdown gives the model instructions. It cannot enforce restrictions. Permissions and event hooks use the agent's own implementation, trust and approval flow. Inspect generated policies before relying on them. A successful conversion only confirms file generation. Never approve commands from an untrusted project without reviewing them.
@@ -22,6 +32,12 @@ Expand **Agents** and select **Activity hooks** beside a project CLI. Preview th
 - **MiniMax plugin…** and **Kimi hooks…** preview copyable templates for [MiniMax Code](https://github.com/MiniMax-AI/MiniMax-Code-Plugins/blob/main/docs/plugin-compatibility.md) and [Kimi Code](https://moonshotai.github.io/kimi-cli/en/customization/hooks.html). Their profile-level setup remains manual. The app never installs a plugin or edits a profile on your behalf.
 
 The new handlers invoke the existing helper only inside an FS Terminal environment. The helper drains tool input and reports a status and CLI name through the authenticated pane socket. It does not forward prompts, approve tools or turn a terminal into a Claude session. Session history and automatic resume still require their own CLI integrations.
+
+## Let an agent write the rules
+
+The source of truth is plain files under `.rulesync/`, so any agent can create or edit them. Under **Draft with Agent** choose an agent that is already open in the project (it keeps its context), start a new Claude Code, Codex or Gemini, or copy the instructions for any other agent. The prompt limits the agent to `.rulesync/` and tells it never to remove or relax an existing deny rule or hook. That is an instruction, not a technical barrier: the review before syncing is what protects you.
+
+An agent syncs with your approval through the `project_rules_sync` tool of the `fsterm` MCP server. It opens the same review with the agent's summary and waits. Nothing is written until you approve. Approving can also tell the project's other idle agents to re-read the rules; agents that are busy are skipped. Closing the window or cancelling answers the agent with a rejection. The tool works only from an agent inside a managed project, and only for that project.
 
 ## Skills
 
@@ -42,8 +58,8 @@ Routing follows the CLI that reads the files. Two models in the same CLI share i
 | Claude Code | CLAUDE.md, .claude/skills, settings.json and .mcp.json. Project MCP servers require approval. |
 | Codex | AGENTS.md, .agents/skills, .codex/config.toml, hooks and prefix rules. Review prefix rules after import. TOML comments and formatting may change. |
 | Gemini CLI | GEMINI.md, .gemini/skills, settings and policies via the legacy adapter. Also discovers .agents/skills. |
-| Antigravity CLI | Shares AGENTS.md and .agents/skills. Global-only permissions skipped. |
-| GitHub Copilot CLI | .github instructions, skills, MCP and hooks. The test deny policy produced no permission file. |
+| Antigravity CLI | Shares AGENTS.md and .agents/skills. Global-only permissions skipped: **Instruction only**. |
+| GitHub Copilot CLI | .github instructions, skills, MCP and hooks. No project permission file exists: **Instruction only**. |
 | Cursor Agent | .cursor rules, skills, hooks, cli.json and MCP. |
 | OpenCode | Shares AGENTS.md. Generates a hook plugin. Rulesync cannot import that plugin. |
 | Qwen Code | QWEN.md, .qwen skills and settings. |

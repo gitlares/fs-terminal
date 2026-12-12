@@ -498,7 +498,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = "Quit FS Terminal?"
         alert.informativeText = busy.count == 1
-            ? "A process is still running in “\(busy[0].workspace?.title ?? "a pane")”. Quitting will terminate it."
+            ? "A process is still running in “\(busy[0].workspace?.title ?? "a terminal")”. Quitting will terminate it."
             : "Processes are still running in \(busy.count) panes. Quitting will terminate them."
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")

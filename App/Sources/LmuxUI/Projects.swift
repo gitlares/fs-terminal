@@ -147,28 +147,33 @@ extension LmuxController {
         scheduleSave()
     }
 
-    /// The project header's menu (also its + button).
+    /// The project header's menu (also its + button). The + button only creates things; the
+    /// context menu adds usage, configuration and a submenu with the organizing actions.
     func projectMenu(_ project: Project, full: Bool) -> [ProjectMenuItem?] {
         var items: [ProjectMenuItem?] = [
-            ProjectMenuItem(title: "New Terminal", run: { [weak self] in self?.newTerminal(in: project) }),
+            ProjectMenuItem(title: "New Terminal", symbol: "terminal", run: { [weak self] in self?.newTerminal(in: project) }),
+            ProjectMenuItem(title: "New Browser", symbol: "globe", run: { [weak self] in self?.newBrowserWorkspace(nil, project: project) }),
+            nil,
         ]
         items += agentMenuItems(in: project).map { Optional($0) }
-        items.append(ProjectMenuItem(title: "Run Command…", run: { [weak self] in self?.promptAgentCommand(in: project) }))
-        items.append(ProjectMenuItem(title: "Project Usage", run: { [weak self] in
+        items.append(nil)
+        items.append(ProjectMenuItem(title: "Run Command…", symbol: "play.rectangle", run: { [weak self] in self?.promptAgentCommand(in: project) }))
+        guard full else { return items }
+        items.append(nil)
+        items.append(ProjectMenuItem(title: "Project Usage", symbol: "chart.bar", run: { [weak self] in
             guard let self else { return }
             let ws = self.model.workspaces.first { $0.projectID == project.id } ?? self.newWorkspace(project: project)
             self.openUsage(in: ws)
         }))
-        items.append(ProjectMenuItem(title: "New Browser", run: { [weak self] in self?.newBrowserWorkspace(nil, project: project) }))
-        guard full else { return items }
+        items.append(ProjectMenuItem(title: "Project Configuration…", symbol: "slider.horizontal.3", run: { [weak self] in self?.configureProject(project) }))
+        items.append(ProjectMenuItem(title: "Organize", symbol: "folder", children: [
+            ProjectMenuItem(title: "Rename Project…", symbol: "pencil", run: { [weak self] in self?.promptRenameProject(project) }),
+            ProjectMenuItem(title: "Reveal in Finder", symbol: "magnifyingglass", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }),
+            ProjectMenuItem(title: "Move Up", symbol: "arrow.up", run: { [weak self] in self?.moveProject(project, by: -1) }),
+            ProjectMenuItem(title: "Move Down", symbol: "arrow.down", run: { [weak self] in self?.moveProject(project, by: 1) }),
+        ]))
         items.append(nil)
-        items.append(ProjectMenuItem(title: "Project Configuration…", run: { [weak self] in self?.configureProject(project) }))
-        items.append(ProjectMenuItem(title: "Rename Project…", run: { [weak self] in self?.promptRenameProject(project) }))
-        items.append(ProjectMenuItem(title: "Reveal in Finder", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }))
-        items.append(ProjectMenuItem(title: "Move Up", run: { [weak self] in self?.moveProject(project, by: -1) }))
-        items.append(ProjectMenuItem(title: "Move Down", run: { [weak self] in self?.moveProject(project, by: 1) }))
-        items.append(nil)
-        items.append(ProjectMenuItem(title: "Remove Project…", run: { [weak self] in self?.requestRemoveProject(project) }))
+        items.append(ProjectMenuItem(title: "Remove Project…", symbol: "trash", run: { [weak self] in self?.requestRemoveProject(project) }))
         return items
     }
 }
@@ -224,7 +229,7 @@ struct ProjectHeaderRow: View {
     }
 }
 
-/// A project menu's entries; an entry with children is a submenu (Install Agent).
+/// A project menu's entries; an entry with children is a submenu (Install Agent, Organize).
 struct ProjectMenuContent: View {
     let items: [ProjectMenuItem?]
 
@@ -232,17 +237,30 @@ struct ProjectMenuContent: View {
         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
             if let item {
                 if item.children.isEmpty {
-                    Button(item.title) { item.run?() }
+                    Button { item.run?() } label: { MenuLabel(item: item) }
                 } else {
-                    Menu(item.title) {
-                        ForEach(Array(item.children.enumerated()), id: \.offset) { _, child in
-                            Button(child.title) { child.run?() }
-                        }
-                    }
+                    Menu { ProjectMenuContent(items: item.children) } label: { MenuLabel(item: item) }
                 }
             } else {
                 Divider()
             }
+        }
+    }
+}
+
+/// Every row carries an icon (agent logo or symbol) so titles stay aligned in the menu.
+private struct MenuLabel: View {
+    let item: ProjectMenuItem
+
+    var body: some View {
+        if let cli = item.cli {
+            Label { Text(item.title) } icon: {
+                if let image = AgentLogo.menuImage(for: cli) { Image(nsImage: image) } else { Image(systemName: "cpu") }
+            }
+        } else if let symbol = item.symbol {
+            Label(item.title, systemImage: symbol)
+        } else {
+            Text(item.title)
         }
     }
 }

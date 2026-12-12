@@ -285,8 +285,8 @@ default:
 if let t = [env["LMUX_PANE_NONCE"], env["LMUX_PANE_TOKEN"]].compactMap({ $0 }).first(where: { !$0.isEmpty }) { req["token"] = t }
 let r = request(req)
 guard r["ok"] as? Bool == true else { fail(r["error"] as? String ?? "failed") }
-// Keep legacy labels in piped output for existing scripts.
-let terminalLabel = isatty(STDOUT_FILENO) != 0 || cmd == "new-terminal" ? "terminal" : "workspace"
+// Always "terminal": agents read piped output, and they should not learn a second name for it.
+let terminalLabel = "terminal"
 if cmd == "list" {
     let wss = r["workspaces"] as? [[String: Any]] ?? []
     if args.contains("--json") {
