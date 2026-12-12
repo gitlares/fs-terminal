@@ -237,6 +237,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         SplitNode.stripWithOneTab = settings.tabBarWithOneTab
         model.mosaic = defaults.object(forKey: "mosaicView") as? Bool ?? true
         model.onPaneAgentChange = { [weak self] p in self?.mosaicAgentChanged(p) }
+        loadMosaicSizes()
         // FS Terminal: artifact links (⌘-click) and ⌥⌘-clicked web links open in the workspace's browser.
         GhosttyRuntime.openWebInApp = { [weak self] url in self?.openTerminalLinkInApp(url) ?? false }
         buildWindow(frame: windowFrame)
@@ -1029,9 +1030,17 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         var v: NSView
         let dock: Workspace?
         if let tiles {
-            let m = MosaicView(frame: root.content.bounds)
+            let m = MosaicView(frame: root.content.bounds,
+                               terminal: ws.primary?.surface.terminalBackground ?? T.Colors.windowBackground.nsColor)
             for t in tiles {
                 m.add(MosaicTileView(tile: t, body: workspaceBody(t.shown), selected: t.shown === ws, controller: self))
+            }
+            let sizeKey = (ws.projectID ?? "-") + "/\(tiles.count)"
+            m.sizes = model.mosaicSizes[sizeKey] ?? MosaicSizes()
+            m.onResize = { [weak self] s in
+                guard let self else { return }
+                self.model.mosaicSizes[sizeKey] = s
+                self.saveMosaicSizes()
             }
             mosaicView = m
             v = m

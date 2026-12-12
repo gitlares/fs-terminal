@@ -43,9 +43,10 @@ extension LmuxController {
     /// land below, `translation` how far the pointer has moved since the press (the lifted rows
     /// follow it). Only a new slot touches `sidebarDrag` (the other rows slide, animated); a move
     /// within the slot updates `sidebarDragPointer` alone.
-    /// FS Terminal: the rows a drag carries: the selection's rows in the grabbed row's project.
+    /// FS Terminal: the rows a drag carries: the selection's rows in the grabbed row's group
+    /// (its project, and in it its CLI).
     func dragTargets(for ws: Workspace) -> [Workspace] {
-        closeTargets(for: ws).filter { $0.projectID == ws.projectID }
+        closeTargets(for: ws).filter { $0.sameSidebarGroup(as: ws) }
     }
 
     public func sidebarDragUpdate(_ ws: Workspace, dropIndex index: Int, pointerY: CGFloat, translation: CGFloat = 0) {

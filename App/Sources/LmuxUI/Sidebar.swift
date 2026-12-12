@@ -50,14 +50,34 @@ struct SidebarView: View {
                         VStack(spacing: T.Layout.rowGap) {
                             // FS Terminal: ungrouped rows first, then each project's under its header.
                             let loose = model.workspaces.filter { $0.projectID == nil }
-                            ForEach(loose, id: \.id) { ws in row(ws, names: names, drag: drag, shifts: shifts) }
+                            ForEach(loose, id: \.id) { ws in row(ws, nestedAt: nil, names: names, drag: drag, shifts: shifts) }
                             ForEach(model.projects) { project in
                                 let members = model.workspaces.filter { $0.projectID == project.id }
                                 ProjectHeaderRow(project: project, count: members.count, controller: controller)
                                     .padding(.top, 4)
                                 if project.expanded {
-                                    ForEach(members, id: \.id) { ws in
-                                        row(ws, names: names, drag: drag, shifts: shifts).padding(.leading, 10)
+                                    // FS Terminal: one row per CLI; several of the same CLI nest under it.
+                                    ForEach(model.cliGroups(members)) { g in
+                                        if g.members.count == 1 {
+                                            row(g.members[0], nestedAt: nil, names: names, drag: drag, shifts: shifts)
+                                                .padding(.leading, 10)
+                                        } else {
+                                            let key = project.id + "/" + g.cli
+                                            let folded = model.collapsedCLIGroups.contains(key)
+                                            CLIGroupRow(group: g, folded: folded, selectedID: model.selectedID,
+                                                        model: model) {
+                                                withAnimation(T.Motion.reduceMotion ? nil : .easeOut(duration: T.Motion.selection)) {
+                                                    if folded { model.collapsedCLIGroups.remove(key) } else { model.collapsedCLIGroups.insert(key) }
+                                                }
+                                            }
+                                            .padding(.leading, 10)
+                                            if !folded {
+                                                ForEach(Array(g.members.enumerated()), id: \.element.id) { i, ws in
+                                                    row(ws, nestedAt: i, names: names, drag: drag, shifts: shifts)
+                                                        .padding(.leading, 22)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -82,10 +102,15 @@ struct SidebarView: View {
         // `SidebarBackdrop` behind this view, full height, titlebar included.
     }
 
-    private func row(_ ws: Workspace, names: [String: String], drag: AppModel.SidebarDrag?, shifts: [String: CGFloat]) -> some View {
-        SidebarRowMotion(model: model, id: ws.id, shift: shifts[ws.id] ?? 0,
+    /// `nestedAt`: the row's place under its CLI's group row (nil: a row of its own, or no project).
+    private func row(_ ws: Workspace, nestedAt: Int?, names: [String: String], drag: AppModel.SidebarDrag?, shifts: [String: CGFloat]) -> some View {
+        let inProject = ws.projectID != nil
+        return SidebarRowMotion(model: model, id: ws.id, shift: shifts[ws.id] ?? 0,
                          lifted: drag?.ids.contains(ws.id) ?? false) {
-            WorkspaceRow(ws: ws, disambiguator: names[ws.id], selected: ws.id == model.selectedID,
+            WorkspaceRow(ws: ws, title: inProject ? ws.sidebarTitle(nestedAt: nestedAt) : ws.title,
+                         // In a project the title already tells rows apart: line 2 is the session's title.
+                         disambiguator: inProject ? (nestedAt == nil ? ws.sidebarSessionLine : nil) : names[ws.id],
+                         selected: ws.id == model.selectedID,
                          inSelection: model.isInSelection(ws),
                          hover: drag == nil && model.hoveredRowID == ws.id,
                          controller: controller, rowFrames: rowFrames)
@@ -171,6 +196,8 @@ struct AccentChip: View {
 /// slot is a × that closes the row (or the multi-selection it is part of).
 struct WorkspaceRow: View {
     let ws: Workspace
+    /// FS Terminal: what the row is called (`Workspace.sidebarTitle`).
+    var title: String? = nil
     /// Line 2 for an idle row that shares its title (computed once for the whole list).
     let disambiguator: String?
     /// The active workspace (on screen).
@@ -185,7 +212,7 @@ struct WorkspaceRow: View {
     var body: some View {
         let detail = ws.rowDetail(now: controller.model.clock, disambiguator: disambiguator)
         let targets = hover ? controller.closeTargets(for: ws).count : 1
-        WorkspaceRowContent(title: ws.title, accent: ws.accent, state: ws.rowState,
+        WorkspaceRowContent(title: title ?? ws.title, accent: ws.accent, state: ws.rowState,
                             detail: detail, unread: ws.unread,
                             selected: selected, inSelection: inSelection, hover: hover,
                             unattended: ws.unattendedSince != nil, pulse: controller.model.pulseMotion,
@@ -251,6 +278,66 @@ struct WorkspaceRow: View {
         let h = twoLines ? T.Layout.workspaceRowHeightDouble : T.Layout.workspaceRowHeightSingle
         let content = T.Typography.rowTitle.lineHeight + (twoLines ? T.Layout.rowLineGap + T.Typography.rowSubtitle.lineHeight : 0)
         return (h - content) / 2 + T.Typography.rowTitle.lineHeight / 2 - T.Layout.rowCloseButtonSize / 2
+    }
+}
+
+/// FS Terminal: the row over a project's terminals of one CLI ("Codex  2"): folds them. Folded,
+/// it shows their most urgent state, and the selection pill when the active terminal is inside.
+struct CLIGroupRow: View {
+    let group: CLIGroup
+    let folded: Bool
+    let selectedID: String?
+    let model: AppModel
+    let toggle: () -> Void
+    @State private var hover = false
+    @Environment(\.controlActiveState) private var activeState
+
+    var body: some View {
+        let urgent = group.members.max { $0.rowState.priority < $1.rowState.priority }
+        let holdsSelection = folded && group.members.contains { $0.id == selectedID }
+        HStack(spacing: 0) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(T.Colors.textTertiary.color)
+                .rotationEffect(.degrees(folded ? 0 : 90))
+                .frame(width: T.Layout.accentChipSize)
+                .padding(.trailing, T.Layout.accentChipGap)
+            Image(systemName: group.cli == "shell" ? "terminal" : "sparkle")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(T.Colors.textSecondary.color)
+                .padding(.trailing, 5)
+            Text(group.name)
+                .font(T.Typography.rowTitle.font)
+                .foregroundStyle(T.Colors.textPrimary.color)
+                .lineLimit(1)
+            Text("\(group.members.count)")
+                .font(T.Typography.rowMeta.font.monospacedDigit())
+                .foregroundStyle(T.Colors.textTertiary.color)
+                .padding(.leading, 6)
+            Spacer(minLength: 6)
+            if folded, let u = urgent {
+                StateIndicator(display: u.rowState, unread: group.members.reduce(0) { $0 + $1.unread },
+                               unattended: u.unattendedSince != nil, pulse: model.pulseMotion,
+                               reduceMotion: model.reduceMotion, waiting: u.waitsForUsageLimit)
+            }
+        }
+        .padding(.horizontal, T.Layout.rowPaddingX)
+        .frame(maxWidth: .infinity, minHeight: T.Layout.workspaceRowHeightSingle,
+               maxHeight: T.Layout.workspaceRowHeightSingle, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: T.Radius.row, style: .continuous).fill(pill(holdsSelection)))
+        .padding(.horizontal, T.Layout.rowInsetX)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: toggle)
+        .onHover { hover = $0 }
+        .help(folded ? "Show the \(group.members.count) \(group.name) terminals" : "Fold the \(group.name) terminals")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(folded ? "folded" : "expanded")
+    }
+
+    private func pill(_ holdsSelection: Bool) -> Color {
+        if holdsSelection { return (activeState == .inactive ? T.Colors.rowSelectedInactive : T.Colors.rowSelected).color }
+        return hover ? T.Colors.rowHover.color : .clear
     }
 }
 

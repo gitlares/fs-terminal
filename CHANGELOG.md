@@ -3,6 +3,16 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.12 — 2026-12-12
+
+- **The sidebar groups a project's terminals by agent**, like the mosaic: a row says which agent
+  it is ("Claude Code", with its session's title under it), and several of the same agent nest
+  under one row ("Codex  2") that folds them.
+- **Resize the mosaic's tiles:** drag the gap between two tiles (or two rows); a double-click
+  evens them out. Each project keeps its sizes, across relaunches too.
+- The mosaic's gutters take the terminal's color, a shade darker, instead of the window's gray,
+  and every tile has a hairline edge.
+
 ## 0.1.0-beta.11 — 2026-12-12
 
 - **Mosaic view.** All the terminals of a project on screen at once, as tiles that arrange

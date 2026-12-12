@@ -456,6 +456,15 @@ public final class SplitNode {
     }
 }
 
+/// FS Terminal: the terminals of one CLI within a project (a sidebar group, a mosaic tile).
+@MainActor
+struct CLIGroup: Identifiable {
+    let cli: String
+    let members: [Workspace]
+    nonisolated var id: String { cli }
+    var name: String { members.first?.cliName ?? cli }
+}
+
 /// A workspace (a sidebar row): a split tree of panes.
 @MainActor @Observable
 public final class Workspace: Identifiable {
@@ -545,6 +554,50 @@ public final class Workspace: Identifiable {
 
     /// Pane whose cwd/branch the row shows: the focused one.
     var primary: Pane? { focusedPane ?? panes.first }
+
+    /// FS Terminal: an agent CLI seen as this terminal's foreground process (Mosaic.swift's
+    /// `tileCLI`), for one that doesn't report itself through hooks.
+    public var detectedCLI: String?
+
+    /// FS Terminal: the CLI this terminal is grouped by, in the sidebar and the mosaic: the agent a
+    /// pane reports, else the one it was opened with (the project's + menu), else one seen
+    /// running, else "shell".
+    public var cliKey: String {
+        for p in panes {
+            if let a = p.agentName { return AgentCLI.named(a)?.command ?? a }
+        }
+        for p in panes {
+            if let first = p.launchCommand?.split(separator: " ").first,
+               let cli = AgentCLI.named((String(first) as NSString).lastPathComponent) { return cli.command }
+        }
+        return detectedCLI ?? "shell"
+    }
+
+    /// "Claude Code", "Codex", "Terminal".
+    public var cliName: String { cliKey == "shell" ? "Terminal" : AgentCLI.named(cliKey)?.name ?? cliKey.capitalized }
+
+    /// Rows a drag moves among: the same project, and in a project the same CLI group.
+    func sameSidebarGroup(as other: Workspace) -> Bool {
+        projectID == other.projectID && (projectID == nil || cliKey == other.cliKey)
+    }
+
+    /// FS Terminal: the sidebar row's title. A name the user gave wins; an agent's terminal alone
+    /// in its group is named by its agent (its session title goes on line 2); nested under its
+    /// CLI, by what it's on, else "Session N".
+    func sidebarTitle(nestedAt index: Int?) -> String {
+        if let t = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return Pane.displayTitle(t) }
+        if let index {
+            return titleIsFolder && cliKey != "shell" ? "Session \(index + 1)" : baseTitle
+        }
+        return cliKey == "shell" ? baseTitle : cliName
+    }
+
+    /// Line 2 of an idle agent row named by its agent: its session title (not the folder).
+    var sidebarSessionLine: String? {
+        guard (customTitle ?? "").isEmpty, cliKey != "shell", !titleIsFolder else { return nil }
+        let t = baseTitle
+        return t == cliName || t == "Terminal" ? nil : t
+    }
 
     /// Set by `AppModel` (title disambiguation looks at the other workspaces).
     @ObservationIgnored weak var model: AppModel?
@@ -748,6 +801,10 @@ public final class AppModel {
     @ObservationIgnored public var mosaicShown: [String] = []
     @ObservationIgnored var tileShown: [String: String] = [:]
     @ObservationIgnored var tileKeys: [String: String] = [:]
+    /// FS Terminal: mosaic sizes the user dragged, by project id + "/" + tile count.
+    @ObservationIgnored var mosaicSizes: [String: MosaicSizes] = [:]
+    /// FS Terminal: the sidebar's CLI groups the user folded (project id + "/" + CLI).
+    public var collapsedCLIGroups: Set<String> = []
 
     /// Sidebar multi-selection (⌘-click / ⇧-click, Finder conventions): the selected rows' IDs, the
     /// active workspace (`selectedID`, the one on screen) among them. Empty = just the active one.
@@ -830,9 +887,23 @@ public final class AppModel {
         }.map(\.element)
         if sorted.map(\.id) != workspaces.map(\.id) { workspaces = sorted }
     }
-    /// The ids of the workspaces in `ws`'s group (same project), in order.
+    /// The ids of the workspaces in `ws`'s group (same project; in a project, same CLI too: the
+    /// sidebar nests them that way), in order.
     func groupOrder(of ws: Workspace) -> [String] {
-        workspaces.filter { $0.projectID == ws.projectID }.map(\.id)
+        workspaces.filter { $0.sameSidebarGroup(as: ws) }.map(\.id)
+    }
+
+    /// FS Terminal: a project's terminals as the sidebar and the mosaic group them: one group per
+    /// CLI, in the order each first appears.
+    func cliGroups(_ members: [Workspace]) -> [CLIGroup] {
+        var order: [String] = []
+        var groups: [String: [Workspace]] = [:]
+        for w in members {
+            let k = w.cliKey
+            if groups[k] == nil { order.append(k) }
+            groups[k, default: []].append(w)
+        }
+        return order.map { CLIGroup(cli: $0, members: groups[$0] ?? []) }
     }
     public var isMultiSelection: Bool { selection.count > 1 }
     /// The row draws a selection pill: the active row, or any row of a multi-selection.

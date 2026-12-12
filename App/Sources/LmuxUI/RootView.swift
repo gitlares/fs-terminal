@@ -224,6 +224,12 @@ final class RootView: FlippedView {
         updateClusterAppearance()
         var (branch, path) = ws.headerMeta
         var title = ws.title
+        // FS Terminal: in a project, what its sidebar row says ("Codex · Session 1" when nested).
+        if ws.projectID != nil, ws.customTitle?.isEmpty ?? true,
+           let g = model.cliGroups(model.workspaces.filter { $0.projectID == ws.projectID }).first(where: { $0.cli == ws.cliKey }) {
+            let i = g.members.count > 1 ? g.members.firstIndex { $0 === ws } : nil
+            title = i.map { "\(g.name) · \(ws.sidebarTitle(nestedAt: $0))" } ?? ws.sidebarTitle(nestedAt: nil)
+        }
         if !model.mosaicShown.isEmpty {
             let n = model.workspaces.filter { $0.projectID == ws.projectID }.count
             title = model.project(ws.projectID)?.name ?? "Terminals"
