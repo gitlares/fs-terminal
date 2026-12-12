@@ -26,7 +26,7 @@ Opening the panel may contact the providers for open agents in the current scope
 | Antigravity | [Version-specific JSON usage command](https://github.com/zzunkie/yardlet/blob/main/Sources/NativeHarnessClient/Account/AntigravityUsage.swift). Verify that querying usage consumes no model turn. | Reference reviewed |
 | Gemini CLI | Registry and chat logs. Google Code Assist OAuth via loadCodeAssist and retrieveUserQuota. Lowest remaining fraction per model. | Local JSONL verified with 0.71.1. Quota fixtures only. API keys and Vertex AI unsupported. |
 | OpenCode | Identify the connected provider and account before considering provider-specific allowances. | Pending |
-| MiniMax Code | Global MiniMax token plan and coding plan endpoints. Interval and weekly balances. | Quota fixtures only. Requires MINIMAX_CODING_API_KEY in the FS Terminal process environment. No local session total. |
+| MiniMax Code | Global MiniMax token plan and coding plan endpoints. Interval and weekly balances. | Quota fixtures only. Account limits are not shown: the quota endpoint needs a Coding Plan API key, and FS Terminal does not ask for keys. No local session total. |
 | Copilot CLI | Distinguish included requests from any extra paid usage. | Pending |
 | Cursor Agent | Distinguish authentication status from plan allowance. | Pending |
 | Qwen Code | Check subscription and API-key modes separately. | Pending |

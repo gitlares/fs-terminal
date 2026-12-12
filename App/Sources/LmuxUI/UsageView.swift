@@ -22,8 +22,10 @@ struct UsageSession: Sendable, Identifiable, Equatable {
 
     var cacheKey: String { id + ":" + cli + ":" + (path ?? "") }
 
+    /// Account limits shown: only where the CLI's own sign-in is enough. MiniMax reports quota only
+    /// against a Coding Plan API key, which FS Terminal does not ask for.
     static func providers(_ rows: [Self]) -> [UsageProbe] {
-        UsageProbe.allCases.filter { probe in rows.contains { $0.cli == probe.rawValue } }
+        UsageProbe.allCases.filter { probe in probe != .mcode && rows.contains { $0.cli == probe.rawValue } }
     }
 
     static func load(_ sessions: [Self], home: URL) async -> [Self] {
@@ -277,7 +279,7 @@ struct UsageView: View {
                         if let account = accounts[provider] {
                             windows(account, cli: provider.rawValue)
                             if account.limits.isEmpty {
-                                Text(provider == .mcode ? "Requires MINIMAX_CODING_API_KEY in the app environment." : "Check your default CLI login and plan, then retry.")
+                                Text("Check your default CLI login and plan, then retry.")
                                     .font(.caption).foregroundStyle(.secondary)
                                 if let log = ProjectUsageLog(rawValue: provider.rawValue) {
                                     Button("Copy " + log.command) {

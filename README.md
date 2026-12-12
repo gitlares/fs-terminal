@@ -139,7 +139,7 @@ marks incomplete coverage. Codex can also report its last context size and an ac
 
 Opening the tab refreshes shared account limits and time until reset in the background. Claude Code and Codex
 use their own CLIs. Gemini CLI and Kimi Code require a current default OAuth login. MiniMax
-requires a Coding Plan key in the app environment. Short windows, model quotas and overall weekly or monthly limits show separate countdowns when the provider reports them. No extra app or daemon is required.
+does not report account limits: its quota needs an API key, which FS Terminal does not ask for. Short windows, model quotas and overall weekly or monthly limits show separate countdowns when the provider reports them. No extra app or daemon is required.
 
 Gemini and Kimi show the latest saved session for this folder separately from the total.
 Other CLIs show **Unavailable**. The tab shows the last project reading from memory while it refreshes.
