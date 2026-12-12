@@ -75,11 +75,24 @@ Marketing
 - Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
   stored, and there is no sync with ChatGPT or Claude Projects.
 
+### Mosaic view
+
+A project's terminals on screen together, as tiles that arrange themselves: 2 side by side,
+2×2, 3×2 and so on. No splitting by hand.
+
+- **One tile per CLI.** A second Codex joins the Codex tile as a tab ("Codex · 2"); shells share
+  a Terminal tile. Each tile's header shows the agent's state (Working, Needs you, Done).
+- **Click a tile to work in it.** Its expand button, or `⇧⌘↩`, shows that terminal alone; the
+  same keys bring the mosaic back. The titlebar's Mosaic / Single buttons do the same, and the
+  choice is remembered.
+- **New terminals come from the project's + menu** (an agent, or a shell) and land in their tile.
+- A browser opened with the globe sits right of the whole mosaic.
+
 ### Built-in browser (WKWebView)
 
 macOS's own WebKit. No Chromium, no Electron.
 
-- `⇧⌘B`, or the globe in a pane's header, docks a browser beside the workspace's panes, sharing
+- `⇧⌘B`, or the globe at the right of the titlebar, docks a browser beside the workspace's panes, sharing
   the same draggable divider as splits. The expand button makes it fill the workspace. `⌘L` jumps
   to the address bar. A new browser starts blank with the address bar ready (nothing loads until
   you type).

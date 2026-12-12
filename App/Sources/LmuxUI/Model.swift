@@ -265,6 +265,7 @@ public final class Pane: Identifiable {
     private func agentStateChanged() {
         stateChangedAt = Date()
         workspace?.model?.onAgentStateChange?(self)
+        workspace?.model?.onPaneAgentChange?(self)
     }
 
     /// Which agent runs here, as `lmux list` names it: claude, codex, or the `app=` of a program
@@ -738,6 +739,15 @@ public final class AppModel {
     public var clock = Date()
     /// A pane's agent state changed (`lmux wait` looks then; nil while nothing waits).
     @ObservationIgnored var onAgentStateChange: ((Pane) -> Void)?
+    /// FS Terminal: told of every agent state change (the mosaic regroups a terminal whose CLI changed).
+    @ObservationIgnored var onPaneAgentChange: ((Pane) -> Void)?
+    /// FS Terminal: the mosaic (Mosaic.swift): on (the user's choice, saved), the ids of the
+    /// workspaces its tiles show (empty in the single view), each tile's shown member by its key,
+    /// and the CLI each workspace was grouped by.
+    public var mosaic = true
+    @ObservationIgnored public var mosaicShown: [String] = []
+    @ObservationIgnored var tileShown: [String: String] = [:]
+    @ObservationIgnored var tileKeys: [String: String] = [:]
 
     /// Sidebar multi-selection (⌘-click / ⇧-click, Finder conventions): the selected rows' IDs, the
     /// active workspace (`selectedID`, the one on screen) among them. Empty = just the active one.

@@ -61,6 +61,7 @@ extension LmuxController {
     /// ⇧⌘B: open the selected workspace's browser, or close it when it's open.
     public func toggleBrowser() {
         guard let ws = model.selected else { return }
+        if ws.browser == nil, let dock = mosaicBrowserOwner() { closeBrowser(dock); return }
         if ws.browser != nil { closeBrowser(ws) } else { openInBrowser(nil, in: ws) }
     }
 
@@ -69,7 +70,7 @@ extension LmuxController {
         let onlyBrowser = b.maximized
         ws.browser = nil
         b.tearDown()
-        if ws === model.selected { rebuildContent(); focusCurrent() }
+        if onScreen(ws) { rebuildContent(); focusCurrent() }
         // A browser-only workspace is done when its browser is.
         if onlyBrowser, ws.panes.allSatisfy({ !$0.runsClaude }) { closeWorkspace(ws) }
         scheduleSave()
@@ -78,7 +79,7 @@ extension LmuxController {
     public func toggleBrowserMaximized(_ ws: Workspace) {
         guard let b = ws.browser else { return }
         b.maximized.toggle()
-        if ws === model.selected { rebuildContent(); focusCurrent() }
+        if onScreen(ws) { rebuildContent(); focusCurrent() }
         scheduleSave()
     }
 
@@ -197,7 +198,7 @@ extension LmuxController {
             let b: BrowserPanel
             if let ws = caller?.workspace, ws.browser == nil, req["project"] == nil {
                 b = attachBrowser(to: ws, profile: .agent, url: nil)
-                if ws === model.selected { rebuildContent(); focusCurrent() }
+                if onScreen(ws) { rebuildContent(); focusCurrent() }
             } else {
                 b = newBrowserWorkspace(nil, project: project, profile: .agent, select: false)
             }

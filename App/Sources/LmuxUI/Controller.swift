@@ -112,6 +112,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var waitsScheduled = false
     /// FS Terminal: agents' questions to another terminal waiting for its turn (AgentTalk.swift).
     var askWatchers: [Int: (Pane) -> Void] = [:]
+    /// FS Terminal: the mosaic on screen (nil in the single view).
+    var mosaicView: MosaicView?
     var nextAskID = 0
     /// Per pane: the tag of the last agent message typed there (its answer is found by it).
     var sentMessageTag: [String: String] = [:]
@@ -233,6 +235,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             return
         }
         SplitNode.stripWithOneTab = settings.tabBarWithOneTab
+        model.mosaic = defaults.object(forKey: "mosaicView") as? Bool ?? true
+        model.onPaneAgentChange = { [weak self] p in self?.mosaicAgentChanged(p) }
         // FS Terminal: artifact links (⌘-click) and ⌥⌘-clicked web links open in the workspace's browser.
         GhosttyRuntime.openWebInApp = { [weak self] url in self?.openTerminalLinkInApp(url) ?? false }
         buildWindow(frame: windowFrame)
@@ -421,7 +425,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         for ws in model.workspaces {
             // Zoomed: the other panes are out of the window and stay occluded. So do tabs behind
             // another. The panes in the window keep their last frame while it can't be seen.
-            let onScreen = ws === model.selected ? ws.visiblePanes : []
+            let onScreen = self.onScreen(ws) && ws.browser?.maximized != true ? ws.visiblePanes : []
             for p in ws.panes {
                 let inWindow = onScreen.contains { $0 === p } && (ws.zoomedPane == nil || p === ws.zoomedPane)
                 p.surface.setOcclusion(visible: shown && inWindow, inWindow: inWindow && keeps)
@@ -553,7 +557,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             // Titles change after each command: a cheap moment to notice `git checkout`.
             if let c = pane.cwd { let b = GitBranch.read(cwd: c); if b != pane.branch { pane.branch = b } }
             // A hidden workspace's pane headers are refreshed when it is shown (rebuildContent).
-            if pane.workspace === self.model.selected, let ws = pane.workspace {
+            if self.onScreen(pane.workspace), let ws = pane.workspace {
                 self.refreshHeaders(ws)
                 self.root.updateHeader()
             }
@@ -720,13 +724,32 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             model.workspaces.append(ws)
         }
         model.normalizeWorkspaceOrder()
-        if select || model.selected == nil { self.select(ws) } else { pane.surface.setOcclusion(visible: false) }
+        if select || model.selected == nil {
+            self.select(ws)
+        } else if model.mosaic, ws.projectID == model.selected?.projectID {
+            rebuildContent()  // FS Terminal: it joins the mosaic on screen
+            focusCurrent()
+        } else {
+            pane.surface.setOcclusion(visible: false)
+        }
         scheduleSave()
         return ws
     }
 
     public func select(_ ws: Workspace, focusing pane: Pane? = nil) {
         if let pane, ws.panes.contains(where: { $0 === pane }) { ws.focusedPane = pane }
+        // FS Terminal: another tile of the mosaic on screen: only the focus (and the ring) moves.
+        if let cur = model.selected, cur !== ws, model.mosaicShown.contains(ws.id), model.mosaicShown.contains(cur.id) {
+            for p in cur.panes { p.surface.focusDidChange(false) }
+            model.selection = []
+            model.selectionAnchorID = ws.id
+            let dock = mosaicBrowserOwner()
+            model.selectedID = ws.id
+            if mosaicBrowserOwner() !== dock { rebuildContent() } else { refreshMosaicChrome(); root.updateHeader() }
+            focusCurrent()
+            scheduleSave()
+            return
+        }
         if let cur = model.selected, cur !== ws {
             for p in cur.panes {
                 p.surface.focusDidChange(false)
@@ -762,6 +785,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func closeWorkspace(_ ws: Workspace) {
         guard let i = model.workspaces.firstIndex(where: { $0 === ws }) else { return }
         let wasSelected = ws.id == model.selectedID
+        let wasTile = model.mosaicShown.contains(ws.id)
         ws.browser?.tearDown()
         ws.browser = nil
         for p in ws.panes { discard(p) }
@@ -773,7 +797,14 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             model.selectedID = nil
             newWorkspace()  // lmux always has one workspace
         } else if wasSelected {
-            select(model.workspaces[min(i, model.workspaces.count - 1)])
+            // FS Terminal: the next terminal of the same project, so the mosaic stays on it.
+            let all = model.workspaces
+            let next = all[min(i, all.count)...].first { $0.projectID == ws.projectID }
+                ?? all[..<min(i, all.count)].last { $0.projectID == ws.projectID }
+            select(next ?? all[min(i, all.count - 1)])
+        } else if wasTile || (model.mosaic && ws.projectID == model.selected?.projectID) {
+            rebuildContent()
+            focusCurrent()
         }
         scheduleSave()
     }
@@ -835,7 +866,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         node.ratio = 0.5
         ws.focusedPane = newPane
         ws.structureChanged()
-        if ws === model.selected {
+        if onScreen(ws) {
             rebuildContent()
             focusCurrent()
         } else {
@@ -854,7 +885,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         }
         discard(pane)
         ws.structureChanged()
-        if ws === model.selected {
+        if onScreen(ws) {
             rebuildContent()
             focusCurrent()
         }
@@ -932,9 +963,14 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// ⇧⌘↩ (Ghostty's `toggle_split_zoom`): maximize the focused pane within its workspace, the
     /// rest hidden until toggled back. A no-op without a split (nothing to zoom into).
     public func toggleSplitZoom(_ ws: Workspace? = nil) {
-        guard let ws = ws ?? model.selected, ws.isZoomed || ws.isSplit else { return }
+        guard let ws = ws ?? model.selected else { return }
+        // FS Terminal: a terminal without a split goes between the mosaic and the single view.
+        guard ws.isZoomed || ws.isSplit else {
+            if model.mosaic ? !model.mosaicShown.isEmpty : true { setMosaic(!model.mosaic) }
+            return
+        }
         ws.zoomedPane = ws.zoomedPane == nil ? ws.focusedPane : nil
-        if ws === model.selected {
+        if onScreen(ws) {
             rebuildContent()
             focusCurrent()
         }
@@ -950,7 +986,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             }
         }
         walk(ws.root)
-        if ws === model.selected { rebuildContent(); focusCurrent() }
+        if onScreen(ws) { rebuildContent(); focusCurrent() }
         scheduleSave()
     }
 
@@ -978,43 +1014,71 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     func rebuildContent() {
         root.content.subviews.forEach { $0.removeFromSuperview() }
-        guard let ws = model.selected else { return }
-        // Zoomed: only the zoomed pane's own view is in the tree, filling the content area; the
+        let before = model.mosaicShown
+        guard let ws = model.selected else {
+            model.mosaicShown = []
+            mosaicView = nil
+            return
+        }
+        // FS Terminal: the mosaic shows the project's terminals together (Mosaic.swift); else the
+        // selected workspace alone. Zoomed: only the zoomed pane's own view is in the tree; the
         // rest stay out of the hierarchy (and occluded, below) exactly like a hidden workspace.
-        let zoomed = ws.zoomedPane
-        var v: NSView = zoomed?.view ?? buildView(ws.root)
-        // FS Terminal: the workspace's browser fills it, or sits right of its panes.
-        let browserOnly = ws.browser?.maximized == true
-        if let b = ws.browser {
-            let bv = b.view
-            bv.onClose = { [weak self, weak ws] in if let self, let ws { self.closeBrowser(ws) } }
-            bv.onToggleMaximize = { [weak self, weak ws] in if let self, let ws { self.toggleBrowserMaximized(ws) } }
-            bv.refresh()
-            if browserOnly {
-                v = bv
-            } else {
-                let split = SplitContainerView(node: b, axis: .horizontal, first: v, second: bv)
-                split.onRatioChange = { [weak self] in self?.scheduleSave() }
-                v = split
+        let tiles = mosaicTiles(for: ws)
+        let shownWS = tiles?.map(\.shown) ?? [ws]
+        model.mosaicShown = tiles == nil ? [] : shownWS.map(\.id)
+        var v: NSView
+        let dock: Workspace?
+        if let tiles {
+            let m = MosaicView(frame: root.content.bounds)
+            for t in tiles {
+                m.add(MosaicTileView(tile: t, body: workspaceBody(t.shown), selected: t.shown === ws, controller: self))
             }
+            mosaicView = m
+            v = m
+            dock = mosaicBrowserOwner()
+        } else {
+            mosaicView = nil
+            v = workspaceBody(ws)
+            dock = ws.browser?.maximized == false ? ws : nil
+        }
+        // FS Terminal: a browser sits right of the panes (one that fills its workspace is its body).
+        if let dock, let b = dock.browser {
+            let split = SplitContainerView(node: b, axis: .horizontal, first: v, second: wiredBrowserView(dock, b))
+            split.onRatioChange = { [weak self] in self?.scheduleSave() }
+            v = split
         }
         v.frame = root.content.bounds
         v.autoresizingMask = [.width, .height]
         root.content.addSubview(v)
-        refreshHeaders(ws)
+        for w in shownWS {
+            refreshHeaders(w)
+            showPanes(of: w, inMosaic: tiles != nil)
+        }
+        // Tiles that left the screen (another project, the single view, another member shown).
+        for id in before where !shownWS.contains(where: { $0.id == id }) {
+            model.workspaces.first { $0.id == id }?.panes.forEach { $0.surface.setOcclusion(visible: false) }
+        }
+        root.updateHeader()
+        root.needsLayout = true
+        root.layoutSubtreeIfNeeded()
+    }
+
+    /// A workspace on screen: its shown panes render, the rest (tabs behind, hidden by a zoom or a
+    /// browser filling it) are occluded. In the mosaic the tile's header says what a strip with one
+    /// tab would, so only a strip of several tabs shows.
+    func showPanes(of ws: Workspace, inMosaic: Bool) {
+        let zoomed = ws.zoomedPane
+        let browserOnly = ws.browser?.maximized == true
         let shown = ws.visiblePanes
         for p in ws.panes {
             let leaf = ws.root.find(p)
             let isShown = shown.contains { $0 === p }
             let visible = isShown && (zoomed == nil || p === zoomed) && !browserOnly
             p.view.showsHeader = ws.isSplit && zoomed == nil
-            if let leaf, leaf.hasStrip, isShown { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
+            if let leaf, leaf.hasStrip, isShown, !inMosaic || leaf.hasTabs { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
             p.surface.setOcclusion(visible: windowShown && visible, inWindow: visible && windowKeepsFrames)
             if visible { scheduleOverlayRefresh(p); showPendingRewindNote(p) }
         }
-        root.updateHeader()
-        root.needsLayout = true
-        root.layoutSubtreeIfNeeded()
     }
 
     /// Give keyboard focus to the selected workspace's focused pane.
@@ -1064,7 +1128,12 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     /// A surface became first responder (click, makeFirstResponder, ...).
     func surfaceDidFocus(_ pane: Pane) {
-        guard let ws = pane.workspace, ws === model.selected else { return }
+        guard let ws = pane.workspace else { return }
+        // FS Terminal: a click in another tile of the mosaic selects its terminal.
+        guard ws === model.selected else {
+            if model.mosaicShown.contains(ws.id) { select(ws, focusing: pane) }
+            return
+        }
         if ws.focusedPane !== pane {
             ws.focusedPane = pane
             scheduleSave()

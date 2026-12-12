@@ -27,6 +27,8 @@ final class RootView: FlippedView {
     let sidebarEdge = ColorView(T.Colors.separator.nsColor)
     let resizeHandle = SidebarResizeHandle()
     let cluster: SidebarHostingView<TitlebarCluster>
+    /// FS Terminal: the titlebar's right end, Mosaic / Single and the browser (Mosaic.swift).
+    let viewCluster: SidebarHostingView<ViewCluster>
     let header = ContentHeaderView(frame: .zero)
     /// Holds the selected workspace's split tree.
     let content = FlippedView()
@@ -37,16 +39,19 @@ final class RootView: FlippedView {
         self.titlebarHeight = titlebarHeight
         sidebarHost = SidebarHostingView(rootView: SidebarView(model: model, controller: controller))
         cluster = SidebarHostingView(rootView: TitlebarCluster(model: model, controller: controller))
+        viewCluster = SidebarHostingView(rootView: ViewCluster(model: model, controller: controller))
         super.init(frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
         // SwiftUI hosting views size themselves to content by default; lmux lays them out.
         sidebarHost.sizingOptions = []
         cluster.sizingOptions = []
+        viewCluster.sizingOptions = []
+        viewCluster.safeAreaRegions = []
         // With a full-size content view the titlebar is an unsafe area: SwiftUI would push the
         // buttons' content down out of their frame (drawn one row low, clicks landing nowhere).
         // lmux places these views itself, so no safe-area insets.
         sidebarHost.safeAreaRegions = []
         cluster.safeAreaRegions = []
-        for v in [content, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, cluster] as [NSView] {
+        for v in [content, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, cluster, viewCluster] as [NSView] {
             addSubview(v)
         }
         resizeHandle.onDrag = { [weak self] x in
@@ -83,6 +88,8 @@ final class RootView: FlippedView {
         titlebarHost = host
         cluster.removeFromSuperview()
         host.addSubview(cluster)
+        viewCluster.removeFromSuperview()
+        host.addSubview(viewCluster)
         host.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: host, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.needsLayout = true }
@@ -181,6 +188,14 @@ final class RootView: FlippedView {
         }
 
         let contentX = visible ? sw : clusterX + cw + 8
+        // FS Terminal: Mosaic / Single and the browser at the titlebar's right end.
+        let vw = ViewCluster.width, rightPad: CGFloat = 10
+        if let host = titlebarHost, let lights {
+            let mid = host.convert(NSPoint(x: 0, y: lights.midY), from: nil)
+            viewCluster.frame = NSRect(x: host.bounds.maxX - vw - rightPad, y: mid.y - bs / 2, width: vw, height: bs)
+        } else {
+            viewCluster.frame = NSRect(x: W - vw - rightPad, y: (tb - bs) / 2, width: vw, height: bs)
+        }
         header.frame = NSRect(x: contentX, y: 0, width: W - contentX, height: tb)
         content.frame = NSRect(x: sw, y: tb, width: W - sw, height: H - tb)
     }
@@ -189,6 +204,7 @@ final class RootView: FlippedView {
     /// like what's under them (the terminal's color: header, a sidebar that matches it).
     func updateClusterAppearance() {
         cluster.adoptAppearance(on: model.sidebarVisible ? sidebarBackdrop.matchColor : model.selected?.focusedPane?.surface.terminalBackground)
+        viewCluster.adoptAppearance(on: model.selected?.focusedPane?.surface.terminalBackground)
     }
 
     /// Content header (POLISH.md 5): chip · title · `⎇ branch · ~/path`, without repeats.
@@ -206,10 +222,17 @@ final class RootView: FlippedView {
         // On the terminal's background: its text takes the appearance that reads there.
         header.adoptAppearance(on: bg)
         updateClusterAppearance()
-        let (branch, path) = ws.headerMeta
+        var (branch, path) = ws.headerMeta
+        var title = ws.title
+        if !model.mosaicShown.isEmpty {
+            let n = model.workspaces.filter { $0.projectID == ws.projectID }.count
+            title = model.project(ws.projectID)?.name ?? "Terminals"
+            branch = nil
+            path = "\(n) terminals"
+        }
         // Same texts (most calls: a hook event, a focus refresh): no layout or redraw.
         var changed = false
-        for (field, text) in [(header.title, ws.title), (header.branch, branch ?? ""), (header.subtitle, path ?? "")]
+        for (field, text) in [(header.title, title), (header.branch, branch ?? ""), (header.subtitle, path ?? "")]
             where field.stringValue != text {
             field.stringValue = text
             changed = true

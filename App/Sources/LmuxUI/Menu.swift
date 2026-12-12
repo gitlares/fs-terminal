@@ -113,6 +113,7 @@ extension LmuxController {
         view.addItem(.separator())
         splitZoomMenuItem = add(view, "Zoom Split", #selector(menuToggleSplitZoom(_:)), ghostty: "toggle_split_zoom",
                                 fallback: ("\r", [.command, .shift]), id: "toggleSplitZoom")
+        _ = add(view, "Mosaic View", #selector(menuToggleMosaic(_:)))
         view.addItem(.separator())
         // Ghostty's own bindings (they act on the focused pane; the keys come from its config).
         for (title, action) in [("Increase Font Size", "increase_font_size:1"), ("Decrease Font Size", "decrease_font_size:1"),
@@ -295,6 +296,7 @@ extension LmuxController {
     @objc func menuRename(_ s: Any?) { if let w = model.selected { promptRename(w) } }
     @objc func menuToggleSidebar(_ s: Any?) { toggleSidebar() }
     @objc func menuToggleSplitZoom(_ s: Any?) { toggleSplitZoom() }
+    @objc func menuToggleMosaic(_ s: Any?) { setMosaic(!model.mosaic) }
     @objc func menuSearchHistory(_ s: Any?) { searchHistory() }
 
     /// ⇧⌘H: the History field takes the keyboard (the sidebar comes back if hidden).

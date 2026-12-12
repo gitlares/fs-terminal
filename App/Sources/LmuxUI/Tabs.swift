@@ -65,7 +65,7 @@ extension LmuxController {
             showTab(tab, in: leaf, ws)
             ws.focusedPane = tab
         }
-        if ws === model.selected {
+        if onScreen(ws) {
             rebuildContent()
             focusCurrent()
         }
@@ -77,7 +77,7 @@ extension LmuxController {
         guard let ws = tab.workspace, let leaf = ws.root.find(tab) else { return }
         let changed = showTab(tab, in: leaf, ws)
         ws.focusedPane = tab
-        if ws === model.selected {
+        if onScreen(ws) {
             if changed { rebuildContent() }
             focusCurrent()
         }
@@ -128,7 +128,7 @@ extension LmuxController {
         if !leaf.hasStrip { leaf.strip.removeFromSuperview() }
         discard(tab)
         ws.structureChanged()
-        if ws === model.selected {
+        if onScreen(ws) {
             rebuildContent()
             focusCurrent()
         }
@@ -190,7 +190,7 @@ extension LmuxController {
         tab.pinned.toggle()
         leaf.tabs = leaf.tabs.filter(\.pinned) + leaf.tabs.filter { !$0.pinned }
         ws.structureChanged()
-        if ws === model.selected { refreshTabStrips(ws) }
+        if onScreen(ws) { refreshTabStrips(ws) }
         scheduleSave()
     }
 
@@ -482,7 +482,9 @@ public final class TabStripView: NSView {
     // The buttons lane: Bonsplit's split buttons (12 pt symbols, 4 pt apart, 6 / 8 pt padding).
     private static let buttonWidth: CGFloat = 18
     private static let buttonGap: CGFloat = 4
-    static var laneWidth: CGFloat { 6 + 4 * buttonWidth + 3 * buttonGap + 8 }
+    /// FS Terminal: the strip has no buttons (new tab, split right / down, browser): the titlebar's
+    /// Mosaic / Single and browser buttons replaced them. Only the end padding is left.
+    static var laneWidth: CGFloat { 8 }
 
     weak var node: SplitNode?
     weak var controller: LmuxController?
@@ -602,7 +604,7 @@ public final class TabStripView: NSView {
         return items.indices.first { tabRect($0).minX <= p.x && p.x < tabRect($0).maxX }
     }
 
-    func button(at p: NSPoint) -> Int? { (0..<4).first { buttonRect($0).contains(p) } }
+    func button(at p: NSPoint) -> Int? { nil }
 
     /// Where a tab dropped at `x` goes: before the tab whose middle is right of `x`.
     func insertionIndex(at x: CGFloat) -> Int {
@@ -712,9 +714,6 @@ public final class TabStripView: NSView {
         if let b = modeBadge {
             let sz = ModeBadge.size(b)
             ModeBadge.draw(b, in: NSRect(x: tabsWidth + 4, y: (bounds.height - sz.height) / 2, width: sz.width, height: sz.height))
-        }
-        for (b, name) in ["terminal", "square.split.2x1", "square.split.1x2", "globe"].enumerated() {
-            symbol(name, 12, b == hoveredButton ? active : inactive, in: buttonRect(b), weight: .regular)
         }
     }
 

@@ -179,7 +179,13 @@ extension LmuxController: NSMenuItemValidation {
         if item.action == #selector(menuClosePane(_:)) {
             item.title = n > 1 ? closeTitle(count: n) : focusedLeafHasTabs ? "Close Tab" : "Close Pane"
         }
-        if item.action == #selector(menuToggleSplitZoom(_:)) { item.title = model.selected?.isZoomed == true ? "Unzoom Split" : "Zoom Split" }
+        if item.action == #selector(menuToggleSplitZoom(_:)) {
+            // FS Terminal: without a split ⇧⌘↩ goes between the mosaic and the single view.
+            let ws = model.selected
+            item.title = ws?.isZoomed == true ? "Unzoom Split" : ws?.isSplit == true ? "Zoom Split"
+                : model.mosaic && !model.mosaicShown.isEmpty ? "Show Only This Terminal" : model.mosaic ? "Zoom Split" : "Show Mosaic"
+        }
+        if item.action == #selector(menuToggleMosaic(_:)) { item.state = model.mosaic ? .on : .off }
         if item.action == #selector(menuForkSession(_:)) { return model.selected?.focusedPane.flatMap(Self.forkCommand) != nil }
         return true
     }

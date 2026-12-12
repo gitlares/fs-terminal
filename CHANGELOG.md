@@ -3,6 +3,18 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.11 — 2026-12-12
+
+- **Mosaic view.** All the terminals of a project on screen at once, as tiles that arrange
+  themselves. Terminals of the same CLI share a tile, with tabs ("Codex · 2"), and each tile
+  shows its agent's state.
+- **Mosaic / Single** at the right of the titlebar, with the browser button. `⇧⌘↩` (or a tile's
+  expand button) shows one terminal alone and brings the mosaic back. Also in View → Mosaic View.
+- The tab strip lost its four buttons (new tab, split right, split down, browser): new terminals
+  come from the project's + menu, the browser from the titlebar or `⇧⌘B`. `⌘D` and `⇧⌘D` still
+  split, from the keyboard or the File menu.
+- Closing a terminal moves to the next one of the same project.
+
 ## 0.1.0-beta.10 — 2026-12-11
 
 - **Help → FS Terminal Website** and **Help → What's New** (this changelog).
