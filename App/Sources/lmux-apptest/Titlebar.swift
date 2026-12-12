@@ -29,7 +29,7 @@ func runTitlebar() async -> Int32 {
     r.check("pane ready", await sinks.waitReady(p1.id))
 
     let bs = LmuxTokens.Layout.titlebarButtonSize
-    /// Button i (0 toggle, 1 bell, 2 +), in the cluster's coordinates.
+    /// Button i (0 toggle, 1 bell, 2 artifacts, 3 project, 4 +), in the cluster's coordinates.
     func point(_ i: Int) -> NSPoint {
         NSPoint(x: bs / 2 + CGFloat(i) * (bs + 2), y: root.cluster.bounds.midY)
     }
@@ -37,7 +37,7 @@ func runTitlebar() async -> Int32 {
     // What a real click at each button's center would hit: the window's frame view hit-tests in
     // window coordinates, through the titlebar container above the content view.
     let frameView = w.contentView!.superview!
-    for (i, name) in ["sidebar toggle", "bell", "+"].enumerated() {
+    for (i, name) in ["sidebar toggle", "bell", "artifacts", "new project", "+"].enumerated() {
         let hit = frameView.hitTest(windowPoint(i))
         r.check("a click on \(name) hits the button (nothing above it takes it)",
                 hit.map { $0.isDescendant(of: root.cluster) } ?? false, String(describing: hit))
@@ -50,7 +50,7 @@ func runTitlebar() async -> Int32 {
 
     // + (mouse)
     let n0 = c.model.workspaces.count
-    await click(root.cluster, at: point(2))
+    await click(root.cluster, at: point(4))
     _ = await waitFor(2) { c.model.workspaces.count == n0 + 1 }
     r.check("+ (clicked) adds a workspace and selects it",
             c.model.workspaces.count == n0 + 1 && c.model.selected === c.model.workspaces.last, "\(c.model.workspaces.count)")

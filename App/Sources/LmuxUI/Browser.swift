@@ -8,32 +8,29 @@ import WebKit
 extension LmuxController {
     // MARK: - User actions
 
-    /// Show `url` in a workspace's browser: `ws`'s own when it has a personal one (or none yet,
-    /// docked beside its panes), else a new browser workspace in the same project.
     @discardableResult
     public func openInBrowser(_ url: URL?, in ws: Workspace? = nil, select: Bool = true) -> BrowserPanel? {
         guard let ws = ws ?? model.selected else { return nil }
-        if let b = ws.browser {
-            if b.profile == .personal {
-                if let url { b.open(url) }
-                if select { showBrowser(ws) }
-                return b
-            }
-            return newBrowserWorkspace(url, project: model.project(ws.projectID), select: select)
+        if let url, url.isMarkdownFile { return openMarkdown(url, in: ws) }
+        if let url, let tab = ws.dock.tabs.first(where: { $0.profile == .personal && $0.url == url }) {
+            activateTab(tab, in: ws)
+            if select { showBrowser(ws) }
+            return tab
         }
         let b = attachBrowser(to: ws, profile: .personal, url: url)
-        if select { showBrowser(ws) } else { scheduleSave() }
+        if select { showBrowser(ws) }
         return b
     }
 
-    /// A workspace whose browser fills it (a terminal in the project's folder behind it).
     @discardableResult
     public func newBrowserWorkspace(_ url: URL?, project: Project?, profile: BrowserProfile = .personal,
                                     select: Bool = true) -> BrowserPanel {
-        let ws = newWorkspace(cwd: project?.path, select: false, project: project)
+        let existing = project.flatMap { p in
+            model.selected?.projectID == p.id ? model.selected : model.workspaces.first { $0.projectID == p.id }
+        }
+        let ws = existing ?? newWorkspace(cwd: project?.path, select: false, project: project)
         let b = attachBrowser(to: ws, profile: profile, url: url)
-        b.maximized = true
-        if select { self.select(ws) } else { scheduleSave() }
+        if select { showBrowser(ws) }
         return b
     }
 
@@ -41,19 +38,21 @@ extension LmuxController {
     func attachBrowser(to ws: Workspace, profile: BrowserProfile, url: URL?) -> BrowserPanel {
         let b = BrowserPanel(profile: profile, url: url)
         wire(b, in: ws)
-        ws.browser = b
+        activateTab(b, in: ws)
         return b
     }
 
-    func wire(_ b: BrowserPanel, in ws: Workspace) {
-        b.workspace = ws
+    func wire(_ b: BrowserPanel, in ws: Workspace?, project: Project? = nil) {
+        b.project = project ?? model.project(ws?.projectID)
+        if b.project == nil { b.looseWorkspace = ws }
+        b.controller = self
         b.onChange = { [weak self] in self?.scheduleSave() }
         b.onPage = { [weak self] url, title in self?.noteArtifact(url, title: title) }
         b.confirmFile = { [weak self] url in self?.confirmLocalFile(url) ?? false }
     }
 
     func showBrowser(_ ws: Workspace) {
-        if model.selected !== ws { select(ws) } else { rebuildContent() }
+        if model.selected?.dock !== ws.dock { select(ws) }
         if let b = ws.browser, b.url == nil { b.view.focusAddress() } else { focusCurrent() }
         scheduleSave()
     }
@@ -66,27 +65,28 @@ extension LmuxController {
     }
 
     public func closeBrowser(_ ws: Workspace) {
-        guard let b = ws.browser else { return }
-        let onlyBrowser = b.maximized
-        ws.browser = nil
-        b.tearDown()
-        if onScreen(ws) { rebuildContent(); focusCurrent() }
-        // A browser-only workspace is done when its browser is.
-        if onlyBrowser, ws.panes.allSatisfy({ !$0.runsClaude }) { closeWorkspace(ws) }
+        if let tab = ws.browser { closeTab(tab) }
+    }
+
+    func closeTab(_ tab: BrowserPanel) {
+        guard let dock = tab.project?.dock ?? tab.workspace?.dock, tab.markdown?.mayClose() ?? true else { return }
+        dock.remove(tab)
+        scheduleHibernation(dock.active)
+        if model.selected?.dock === dock { rebuildContent(); focusCurrent() }
         scheduleSave()
     }
 
     public func toggleBrowserMaximized(_ ws: Workspace) {
         guard let b = ws.browser else { return }
         b.maximized.toggle()
-        if onScreen(ws) { rebuildContent(); focusCurrent() }
+        if model.selected?.dock === ws.dock { rebuildContent(); focusCurrent() }
         scheduleSave()
     }
 
     /// ⌘L: the browser's address bar (opening one if needed).
     public func focusBrowserAddress() {
         guard let ws = model.selected else { return }
-        if ws.browser == nil { openInBrowser(nil, in: ws) }
+        if ws.browser == nil || ws.browser?.markdown != nil { openInBrowser(nil, in: ws) }
         ws.browser?.view.focusAddress()
     }
 
@@ -105,6 +105,10 @@ extension LmuxController {
     /// ⌘-click on a terminal link: web links open in the side browser (Settings: "Open links in
     /// FS Terminal", default on); ⌥ picks the other place (the default browser, or the side one).
     func openTerminalLinkInApp(_ url: URL) -> Bool {
+        if url.isMarkdownFile, !NSEvent.modifierFlags.contains(.option), let ws = model.selected {
+            openMarkdown(url, in: ws)
+            return true
+        }
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         let option = NSEvent.modifierFlags.contains(.option)
         guard settings.linksInApp != option else { return false }
@@ -135,7 +139,7 @@ extension LmuxController {
               settings.linksInApp, !Self.looksLikeSignIn(url) else { return ["ok": true, "external": true] }
         let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
         guard let ws = caller?.workspace ?? model.selected else { return ["ok": true, "external": true] }
-        let visible = ws === model.selected
+        let visible = ws.dock === model.selected?.dock
         let b = openInBrowser(url, in: ws, select: visible)
         if visible { NSApp.activate() }
         return ["ok": true, "external": false, "browser": b?.id ?? "", "workspace": ws.id]
@@ -153,26 +157,31 @@ extension LmuxController {
             return "browser \(b.id) is the user's personal browser; agents can't use it unless the user "
                 + "shares it (the key button in its toolbar). Use browser_open for a browser of your own."
         }
+        if b.markdown != nil, b.allowsDraftChanges, op == "browser_type" { return nil }
         if op == "browser_close" { return "only the user can close their personal browser" }
         return Self.readOnlyOps.contains(op) ? nil : "the user shared browser \(b.id) read-only (snapshot, screenshot, scroll)"
     }
 
-    var allBrowsers: [BrowserPanel] { model.workspaces.compactMap(\.browser) }
+    var allBrowsers: [BrowserPanel] {
+        model.projects.flatMap { $0.dock.tabs } + model.workspaces.flatMap { $0.localDock.tabs }
+    }
 
     func browserInfo(_ b: BrowserPanel) -> [String: Any] {
         let ws = b.workspace
-        return ["id": b.id, "workspace": ws?.id ?? "", "project": model.project(ws?.projectID)?.name ?? "",
+        return ["id": b.id, "workspace": ws?.id ?? "", "project": b.project?.name ?? "",
                 "url": b.url?.absoluteString ?? "", "title": b.title, "profile": b.profile.rawValue,
-                "shared": b.sharedWithAgents, "agentAccess": b.profile == .agent ? "full" : (b.sharedWithAgents ? "read-only" : "none")]
+                "shared": b.sharedWithAgents, "agentAccess": b.profile == .agent ? "full" : (b.sharedWithAgents ? (b.allowsDraftChanges ? "edit-draft" : "read-only") : "none")]
     }
 
     /// The browser a request names (`browser`), else the calling pane's workspace's, else the
     /// selected workspace's agent browser.
-    func targetBrowser(_ req: [String: Any]) -> BrowserPanel? {
-        if let id = req["browser"] as? String, !id.isEmpty { return allBrowsers.first { $0.id == id } }
-        if let p = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int), let b = p.workspace?.browser { return b }
-        if let b = model.selected?.browser, b.profile == .agent { return b }
-        return allBrowsers.first { $0.profile == .agent }
+    func targetBrowser(_ req: [String: Any], caller: Workspace?) -> BrowserPanel? {
+        let available = caller?.dock.tabs ?? allBrowsers
+        if let id = req["browser"] as? String, !id.isEmpty { return available.first { $0.id == id } }
+        if let active = (caller ?? model.selected)?.browser, active.profile == .agent || active.sharedWithAgents {
+            return active
+        }
+        return available.last { $0.profile == .agent }
     }
 
     /// The browser_* commands. Answered through `reply` (page work is asynchronous); the returned
@@ -180,25 +189,35 @@ extension LmuxController {
     func handleBrowser(_ req: [String: Any], reply: @escaping ([String: Any]) -> Void) -> () -> Void {
         let op = req["cmd"] as? String ?? ""
         func fail(_ e: String) { reply(["ok": false, "error": e]) }
+        let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)?.workspace
+        if req["token"] != nil && caller == nil { fail("unknown terminal"); return {} }
         switch op {
         case "browser_list":
-            reply(["ok": true, "browsers": allBrowsers.map(browserInfo)])
+            reply(["ok": true, "browsers": (caller?.dock.tabs ?? allBrowsers).map(browserInfo)])
             return {}
         case "browser_open":
             guard let raw = req["url"] as? String, let url = BrowserPanel.url(from: raw) else { fail("browser_open needs url"); return {} }
-            let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
-            var project = model.project(caller?.workspace?.projectID)
+            var project = model.project(caller?.projectID)
             if let name = req["project"] as? String, !name.isEmpty {
-                guard let p = model.projects.first(where: { $0.name == name || $0.id == name }) else { fail("no such project: \(name)"); return {} }
+                guard let p = model.projects.first(where: { $0.name == name || $0.id == name }),
+                      caller == nil || caller?.projectID == p.id else { fail("project unavailable"); return {} }
                 project = p
             }
-            if url.isFileURL, project == nil, caller == nil { fail("local files open only in a project's browser"); return {} }
-            // The caller's workspace gets a docked agent browser; otherwise (or when it already has
-            // a personal one) a background browser workspace in the project.
+            if url.isFileURL, project == nil, caller == nil { fail("local files need a project"); return {} }
+            if url.isMarkdownFile, let caller {
+                let file = url.standardizedFileURL.resolvingSymlinksInPath()
+                let check = BrowserPanel(profile: .personal)
+                wire(check, in: caller)
+                guard check.isAuthorizedFile(file), let tab = openMarkdown(file, in: caller) else {
+                    fail("cannot open Markdown outside the project or unreadable file"); return {}
+                }
+                reply(["ok": true, "browser": tab.id, "url": file.absoluteString, "title": tab.title,
+                       "workspace": caller.id, "agentAccess": browserInfo(tab)["agentAccess"] ?? "none"])
+                return {}
+            }
             let b: BrowserPanel
-            if let ws = caller?.workspace, ws.browser == nil, req["project"] == nil {
-                b = attachBrowser(to: ws, profile: .agent, url: nil)
-                if onScreen(ws) { rebuildContent(); focusCurrent() }
+            if let caller {
+                b = attachBrowser(to: caller, profile: .agent, url: nil)
             } else {
                 b = newBrowserWorkspace(nil, project: project, profile: .agent, select: false)
             }
@@ -206,11 +225,24 @@ extension LmuxController {
         default:
             break
         }
-        guard let b = targetBrowser(req) else {
+        guard let b = targetBrowser(req, caller: caller) else {
             fail((req["browser"] as? String).map { "no such browser: \($0)" } ?? "no agent browser open; call browser_open first")
             return {}
         }
+        if b.markdown != nil && caller == nil { fail("Markdown needs a project terminal"); return {} }
         if let denial = browserDenial(b, op: op) { fail(denial); return {} }
+        if let doc = b.markdown {
+            if op == "browser_type", b.allowsDraftChanges, let text = req["text"] as? String {
+                guard caller != nil, text.utf8.count <= 2 * 1024 * 1024 else { fail("invalid project draft"); return {} }
+                doc.update(text)
+                if b.hasView { b.view.displayDraft() }
+                reply(["ok": true, "browser": b.id, "saved": false])
+                return {}
+            }
+            guard op == "browser_snapshot" else { fail("Markdown supports snapshot or explicitly allowed draft edits"); return {} }
+            reply(["ok": true, "browser": b.id, "title": b.title, "url": doc.url.absoluteString, "snapshot": doc.source])
+            return {}
+        }
         // A hidden or hibernated browser still has to exist to be driven: make its view (WebKit)
         // now; a hibernated one reloads its page first.
         let woke = !b.hasView
@@ -240,10 +272,10 @@ extension LmuxController {
         guard let b else { return }
         b.hibernateWork?.cancel()
         b.hibernateWork = nil
-        guard b.hasView, settings.hibernateBrowsers, b.workspace !== model.selected else { return }
+        guard b.hasView, settings.hibernateBrowsers, b !== model.selected?.browser else { return }
         let work = DispatchWorkItem { [weak self, weak b] in
             MainActor.assumeIsolated {
-                guard let self, let b, b.hasView, b.workspace !== self.model.selected else { return }
+                guard let self, let b, b.hasView, b !== self.model.selected?.browser else { return }
                 if !b.loadWaiters.isEmpty || b.hasPopups { return self.scheduleHibernation(b) }
                 b.tearDown()
             }
@@ -305,7 +337,7 @@ extension LmuxController {
             if req["clear"] as? Bool == true { b.console = [] }
             reply(["ok": true, "browser": b.id, "lines": lines])
         case "browser_close":
-            if let ws = b.workspace { closeBrowser(ws) }
+            closeTab(b)
             reply(["ok": true])
         default:
             fail("unknown command")

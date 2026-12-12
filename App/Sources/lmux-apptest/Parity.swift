@@ -14,6 +14,15 @@ func runParity() async -> Int32 {
     var opened: [URL] = []
     GhosttyRuntime.openURL = { opened.append($0) }
     let c = makeController()
+    // Intercept both destinations, so tests never load the example page or resize the pane.
+    let inApp = GhosttyRuntime.openWebInApp
+    var internalLinks: [URL] = []
+    GhosttyRuntime.openWebInApp = { url in
+        guard ["http", "https"].contains(url.scheme) else { return false }
+        internalLinks.append(url)
+        return true
+    }
+    defer { GhosttyRuntime.openWebInApp = inApp }
     let w = c.window!
 
     // ------------------------------------------------------------- scrollbar
@@ -134,8 +143,8 @@ func runParity() async -> Int32 {
         w.sendEvent(e)
         await sleepMs(40)
     }
-    _ = await waitFor(2) { !opened.isEmpty }
-    r.check("⌘-click opens the URL", opened == [URL(string: url)!], "\(opened)")
+    _ = await waitFor(2) { !internalLinks.isEmpty }
+    r.check("⌘-click routes the URL to the side browser", internalLinks == [URL(string: url)!] && opened.isEmpty, "\(internalLinks)")
 
     await move(offText, .command)
     _ = await waitFor(2) { qs.hoverURL == nil }
@@ -186,6 +195,8 @@ func runParity() async -> Int32 {
     r.check("other schemes ask first", decide("lmux-test-scheme://open?x=1") == .confirm(URL(string: "lmux-test-scheme://open?x=1")!))
     r.check("no scheme is never opened as is", decide("notes.txt") == .deny(.malformedURL))
 
+    // Test the external route as well, without handing a URL to Launch Services.
+    GhosttyRuntime.openWebInApp = { _ in false }
     // Through OPEN_URL, as libghostty sends them.
     opened.removeAll()
     GhosttyRuntime.openTerminalURL("https://example.com/osc8", kind: GHOSTTY_ACTION_OPEN_URL_KIND_OSC8, window: w)

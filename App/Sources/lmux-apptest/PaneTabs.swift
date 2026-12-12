@@ -181,7 +181,8 @@ func runPaneTabs() async -> Int32 {
     r.check("a tab opened behind: placed right after the shown one, not shown, not rendering",
             leaf?.tabs.map(\.id) == [t1.id, t3.id, t2.id] && leaf?.shownTab === t1 && isHidden(t3) && s.items.count == 3)
     await press("]", [.command, .shift, .option], window: w)
-    r.check("⌥⇧⌘]: the focused tab moves one place right", leaf?.tabs.map(\.id) == [t3.id, t1.id, t2.id] && leaf?.shownTab === t1)
+    r.check("⌥⇧⌘]: the focused tab moves one place right", leaf?.tabs.map(\.id) == [t3.id, t1.id, t2.id] && leaf?.shownTab === t1,
+            "order \(leaf?.tabs.map { $0 === t1 ? 1 : $0 === t2 ? 2 : 3 } ?? []) focus \(ws.focusedPane === t1) responder \(w.firstResponder === t1.surface)")
     await press("[", [.command, .shift, .option], window: w)
     r.check("⌥⇧⌘[: and back left", leaf?.tabs.map(\.id) == [t1.id, t3.id, t2.id])
 
@@ -220,29 +221,25 @@ func runPaneTabs() async -> Int32 {
     let sw = c.model.selected!
     let a = sw.panes[0]
     _ = await sinks.waitReady(a.id)
-    var sa = a.view.tabStrip!
-    sa.layoutSubtreeIfNeeded()
-    let mid = { (b: Int) in NSPoint(x: sa.buttonRect(b).midX, y: sa.bounds.midY) }
-    await click(sa, at: mid(0))
+    // FS Terminal moved these controls to the Workspace menu. Exercise their key equivalents.
+    await cmd("t", window: w)
     let plus = sw.panes.last!
-    r.check("the strip's first button (New Terminal): a tab in this pane", sw.panes.count == 2 && sw.root.find(a)?.tabs.count == 2
+    r.check("⌘T opens a tab in this pane", sw.panes.count == 2 && sw.root.find(a)?.tabs.count == 2
             && sw.focusedPane === plus && plus !== a)
     _ = await sinks.waitReady(plus.id)
     c.closePane(plus)
-    await click(sa, at: mid(1))
+    await cmd("d", window: w)
     r.check("…Split Right", sw.isSplit && sw.visiblePanes.count == 2 && sw.visiblePanes.first === a)
     guard sw.visiblePanes.count == 2 else { return finish(r, c) }
     let r1 = sw.visiblePanes[1]
     _ = await sinks.waitReady(r1.id)
-    let sr = r1.view.tabStrip!
-    sr.layoutSubtreeIfNeeded()
-    await click(sr, at: NSPoint(x: sr.buttonRect(2).midX, y: sr.bounds.midY))
-    r.check("…Split Down (on the right pane's strip)", sw.visiblePanes.count == 3 && sw.focusedPane !== r1)
+    await cmd("d", shift: true, window: w)
+    r.check("⇧⌘D splits the right pane down", sw.visiblePanes.count == 3 && sw.focusedPane !== r1)
     guard sw.visiblePanes.count == 3 else { return finish(r, c) }
     let r2 = sw.visiblePanes[2]
     _ = await sinks.waitReady(r2.id)
     r.check("…every pane of the split has its own strip", sw.visiblePanes.allSatisfy { $0.view.tabStrip != nil && $0.view.header.isHidden })
-    sa = a.view.tabStrip!  // a split makes new leaves (and strips)
+    guard let sa = a.view.tabStrip else { return finish(r, c) }
 
     // Double-clicks: on the empty part a new tab, on a tab a zoom.
     sa.layoutSubtreeIfNeeded()
@@ -465,7 +462,8 @@ func runPaneTabs() async -> Int32 {
     let next = c.newWorkspace(cwd: "/tmp")
     _ = await sinks.waitReady(next.panes[0].id)
     await press("[", [.command, .control], window: w)
-    r.check("⌃⌘[ (cmux): the previous workspace", c.model.selected === sw)
+    r.check("⌃⌘[ (cmux): the previous workspace", c.model.selected === sw,
+            "count \(c.model.workspaces.count), indices \(c.model.workspaces.map { $0 === sw ? 1 : $0 === next ? 2 : 0 }), selected next \(c.model.selected === next)")
     await press("]", [.command, .control], window: w)
     r.check("⌃⌘] : the next one", c.model.selected === next)
     c.closeWorkspace(next)

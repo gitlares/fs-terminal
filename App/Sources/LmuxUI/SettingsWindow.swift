@@ -216,7 +216,7 @@ public final class SettingsModel {
     func setHibernateBrowsers(_ on: Bool) {
         hibernateBrowsers = on
         controller?.settings.hibernateBrowsers = on
-        controller?.model.workspaces.forEach { controller?.scheduleHibernation($0.browser) }
+        controller?.allBrowsers.forEach { controller?.scheduleHibernation($0) }
     }
     func setAgentBrowserMCP(_ on: Bool) {
         agentBrowserMCP = on

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import LmuxTokens
 import Observation
 import WebKit
@@ -29,13 +30,23 @@ public final class BrowserPanel: SplitRatio {
     public var maximized = false
     /// A personal browser the user opened to agents (read-only), until it closes. Never saved.
     public var sharedWithAgents = false
+    var allowsDraftChanges = false
     public internal(set) var url: URL?
     public internal(set) var title = ""
     public internal(set) var canGoBack = false
     public internal(set) var canGoForward = false
     public internal(set) var isLoading = false
 
-    @ObservationIgnored weak var workspace: Workspace?
+    var markdown: MarkdownDocument?
+    @ObservationIgnored weak var controller: LmuxController?
+    @ObservationIgnored weak var project: Project?
+    @ObservationIgnored weak var looseWorkspace: Workspace?
+    var workspace: Workspace? {
+        guard let project else { return looseWorkspace }
+        guard let model = controller?.model else { return nil }
+        if let selected = model.selected, selected.projectID == project.id { return selected }
+        return model.workspaces.first { $0.projectID == project.id }
+    }
     @ObservationIgnored public private(set) var webView: WKWebView?
     @ObservationIgnored private var delegate: BrowserDelegate?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -113,6 +124,7 @@ public final class BrowserPanel: SplitRatio {
         if let v = _view { return v }
         let v = BrowserView(panel: self)
         _view = v
+        if markdown != nil { return v }
         let wv = makeWebView()
         v.attach(wv)
         if let url { open(url, typed: false) }
@@ -231,7 +243,7 @@ public final class BrowserPanel: SplitRatio {
     /// Folders a local page may come from: the project's, and those of the workspace's panes.
     func isAuthorizedFile(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path
-        var roots: [String] = []
+        var roots = project.map { [$0.path] } ?? []
         if let ws = workspace {
             if let p = ws.model?.project(ws.projectID) { roots.append(p.path) }
             roots += ws.panes.compactMap(\.cwd)
@@ -426,6 +438,18 @@ final class BrowserDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKScr
 final class BrowserView: FlippedView, NSTextFieldDelegate {
     weak var panel: BrowserPanel?
     let bar = FlippedView()
+    private var strip: NSHostingView<DockTabs>?
+    private var document: MarkdownView?
+    private var editing = false
+    private lazy var mode = button("pencil", "Edit / Preview") { [weak self] in
+        guard let self else { return }
+        editing.toggle()
+        document?.show(edit: editing)
+        refresh()
+    }
+    private lazy var save = button("square.and.arrow.down", "Save Markdown (⌘S)") { [weak self] in
+        self?.document?.doc.save()
+    }
     let address = NSTextField()
     private var webView: WKWebView?
     private lazy var back = button("chevron.left", "Back") { [weak self] in self?.webView?.goBack() }
@@ -444,6 +468,17 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     }
     private lazy var share = button("person.badge.key", "Let agents read this page (snapshot, screenshot)") { [weak self] in
         guard let p = self?.panel else { return }
+        if !p.sharedWithAgents, p.markdown != nil {
+            let alert = NSAlert()
+            alert.messageText = "Share this Markdown tab with project agents?"
+            alert.informativeText = "Agents can see unsaved text. With editing enabled, they can replace the draft. Only you can save it here."
+            alert.addButton(withTitle: "Read Only")
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Edit Draft")
+            let choice = alert.runModal()
+            guard choice != .alertSecondButtonReturn else { return }
+            p.allowsDraftChanges = choice == .alertThirdButtonReturn
+        } else { p.allowsDraftChanges = false }
         p.sharedWithAgents.toggle()
         self?.refresh()
     }
@@ -461,6 +496,18 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(bar)
+        let tabs = NSHostingView(rootView: DockTabs(controller: panel.controller, dock: panel.workspace?.dock))
+        tabs.sizingOptions = []
+        strip = tabs
+        addSubview(tabs)
+        if let doc = panel.markdown {
+            let view = MarkdownView(doc)
+            document = view
+            addSubview(view)
+            for v: NSView in [back, forward, reload, address, gallery, shot] { v.isHidden = true }
+            bar.addSubview(mode)
+            bar.addSubview(save)
+        }
         address.delegate = self
         address.placeholderString = "Address, localhost:3000 or search"
         address.font = .systemFont(ofSize: 12)
@@ -496,8 +543,14 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         return b
     }
 
+    func displayDraft() { document?.show(edit: editing) }
+
     func refresh() {
         guard let p = panel else { return }
+        if document != nil {
+            mode.image = NSImage(systemSymbolName: editing ? "eye" : "pencil", accessibilityDescription: editing ? "Preview" : "Edit")
+            mode.toolTip = editing ? "Preview Markdown" : "Edit Markdown"
+        }
         back.isEnabled = p.canGoBack
         forward.isEnabled = p.canGoForward
         reload.image = NSImage(systemSymbolName: p.isLoading ? "xmark" : "arrow.clockwise", accessibilityDescription: "Reload")
@@ -507,6 +560,12 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         share.contentTintColor = p.sharedWithAgents ? T.Colors.stateNeedsInput.nsColor : T.Colors.titlebarIcon.nsColor
         share.toolTip = p.sharedWithAgents ? "Shared with agents (read-only). Click to stop sharing."
             : "Let agents read this page (snapshot, screenshot)"
+        if document != nil {
+            share.toolTip = p.sharedWithAgents
+                ? (p.allowsDraftChanges ? "Agents can edit draft. Stop sharing" : "Read-only. Stop sharing")
+                : "Share Markdown with project agents"
+            share.setAccessibilityLabel(share.toolTip)
+        }
         maximize.image = NSImage(systemSymbolName: p.maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                  accessibilityDescription: "Maximize")
     }
@@ -514,8 +573,16 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let h = Self.barHeight
-        bar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: h)
-        webView?.frame = NSRect(x: 0, y: h, width: bounds.width, height: max(0, bounds.height - h))
+        let top: CGFloat = 30
+        strip?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
+        bar.frame = NSRect(x: 0, y: top, width: bounds.width, height: h)
+        let content = NSRect(x: 0, y: top + h, width: bounds.width, height: max(0, bounds.height - h - top))
+        webView?.frame = content
+        document?.frame = content
+        if document != nil {
+            mode.frame = NSRect(x: 6, y: 4, width: 24, height: 24)
+            save.frame = NSRect(x: 34, y: 4, width: 24, height: 24)
+        }
         let s: CGFloat = 24, y = (h - s) / 2
         var x: CGFloat = 6
         for b in [back, forward, reload] { b.frame = NSRect(x: x, y: y, width: s, height: s); x += s + 2 }
@@ -538,12 +605,16 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         T.Colors.windowBackground.nsColor.setFill()
         bounds.intersection(dirtyRect).fill()
         T.Colors.separator.nsColor.setFill()
-        NSRect(x: 0, y: Self.barHeight - 1, width: bounds.width, height: 1).intersection(dirtyRect).fill()
+        NSRect(x: 0, y: Self.barHeight + 29, width: bounds.width, height: 1).intersection(dirtyRect).fill()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         if selector == #selector(NSResponder.insertNewline(_:)) {
             if let p = panel, let u = BrowserPanel.url(from: address.stringValue) {
+                if u.isMarkdownFile, p.profile == .personal, let ws = p.workspace {
+                    p.controller?.openMarkdown(u, in: ws)
+                    return true
+                }
                 if let err = p.open(u) { NSSound.beep(); NSLog("fsterminal: %@", err) }
                 window?.makeFirstResponder(webView)
             }

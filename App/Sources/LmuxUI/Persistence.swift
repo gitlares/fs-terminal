@@ -21,6 +21,8 @@ public struct LayoutFile: Codable, Equatable {
         public var name: String
         public var path: String
         public var expanded: Bool?
+        public var tabs: [BrowserState]?
+        public var selectedTab: String?
     }
 
     /// FS Terminal: a workspace's browser: what it showed, never its cookies or page state.
@@ -30,6 +32,7 @@ public struct LayoutFile: Codable, Equatable {
         public var profile: String?
         public var ratio: Double?
         public var maximized: Bool?
+        public var otherTabs: [BrowserState]?
     }
 
     // Every key but `workspaces` may be missing (an older or newer lmux wrote the file): its
@@ -173,16 +176,23 @@ extension LmuxController {
                   pinned: p.pinned ? true : nil, launch: p.launchCommand ?? agentToRelaunch(p))
         }
         var f = LayoutFile()
-        f.workspaces = model.workspaces.map {
-            .init(id: $0.id, customTitle: $0.customTitle, accent: $0.accent,
-                  focusedPane: $0.focusedPane?.id, zoomedPane: $0.zoomedPane?.id, root: node($0.root),
-                  projectID: $0.projectID,
-                  browser: $0.browser.map { b in
-                      .init(id: b.id, url: b.url?.absoluteString, profile: b.profile.rawValue, ratio: Double(b.ratio),
-                            maximized: b.maximized ? true : nil)
-                  })
+        func state(_ b: BrowserPanel) -> LayoutFile.BrowserState {
+            .init(id: b.id, url: b.url?.absoluteString, profile: b.profile.rawValue,
+                  ratio: Double(b.ratio), maximized: b.maximized ? true : nil)
         }
-        f.projects = model.projects.map { .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false) }
+        f.workspaces = model.workspaces.map { ws in
+            var loose = ws.localDock.active.map(state)
+            if ws.localDock.tabs.count > 1 {
+                loose?.otherTabs = ws.localDock.tabs.filter { $0 !== ws.localDock.active }.map(state)
+            }
+            return .init(id: ws.id, customTitle: ws.customTitle, accent: ws.accent,
+                         focusedPane: ws.focusedPane?.id, zoomedPane: ws.zoomedPane?.id, root: node(ws.root),
+                         projectID: ws.projectID, browser: loose)
+        }
+        f.projects = model.projects.map {
+            .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false,
+                  tabs: $0.dock.tabs.isEmpty ? nil : $0.dock.tabs.map(state), selectedTab: $0.dock.active?.id)
+        }
         f.selected = model.selectedID
         f.sidebarVisible = model.sidebarVisible
         f.sidebarWidth = Double(model.sidebarWidth)
@@ -285,15 +295,6 @@ extension LmuxController {
             let ws = Workspace(id: w.id, accent: w.accent, root: root)
             ws.customTitle = w.customTitle
             if let pid = w.projectID, model.project(pid) != nil { ws.projectID = pid }
-            // A browser comes back as its URL only: WebKit starts when the workspace is shown.
-            if let b = w.browser {
-                let panel = BrowserPanel(id: b.id, profile: BrowserProfile(rawValue: b.profile ?? "") ?? .personal,
-                                         url: b.url.flatMap(URL.init(string:)))
-                panel.ratio = CGFloat(min(max(b.ratio ?? 0.5, 0.1), 0.9))
-                panel.maximized = b.maximized == true
-                wire(panel, in: ws)
-                ws.browser = panel
-            }
             if let f = w.focusedPane, let p = ws.panes.first(where: { $0.id == f }) { ws.focusedPane = p }
             // Zoomed as the user left it, on the zoomed pane (focused, as zooming it needed); a pane
             // that is gone, or a split that no longer is one, restores unzoomed.
@@ -305,6 +306,39 @@ extension LmuxController {
         }
         guard !model.workspaces.isEmpty else { return false }
         model.normalizeWorkspaceOrder()
+        func restore(_ states: [LayoutFile.BrowserState], _ selected: String?, in ws: Workspace?, project: Project? = nil) {
+            guard let dock = project?.dock ?? ws?.dock else { return }
+            for b in states {
+                let panel = BrowserPanel(id: b.id, profile: BrowserProfile(rawValue: b.profile ?? "") ?? .personal,
+                                         url: b.url.flatMap(URL.init(string:)))
+                wire(panel, in: ws, project: project)
+                if let url = panel.url, url.isMarkdownFile, panel.profile == .personal {
+                    guard panel.isAuthorizedFile(url), let doc = try? MarkdownDocument(url) else { continue }
+                    panel.markdown = doc
+                    panel.title = url.lastPathComponent
+                }
+                dock.activate(panel)
+                panel.ratio = CGFloat(min(max(b.ratio ?? 0.5, 0.1), 0.9))
+                panel.maximized = b.maximized == true
+            }
+            if let tab = dock.tabs.first(where: { $0.id == selected }) {
+                dock.activate(tab)
+                if let state = states.first(where: { $0.id == selected }) {
+                    tab.ratio = CGFloat(min(max(state.ratio ?? 0.5, 0.1), 0.9))
+                    tab.maximized = state.maximized == true
+                }
+            }
+        }
+        for project in file.projects {
+            if let tabs = project.tabs, let owner = model.project(project.id) {
+                restore(tabs, project.selectedTab, in: nil, project: owner)
+            }
+        }
+        for w in file.workspaces {
+            if let b = w.browser, let ws = model.workspaces.first(where: { $0.id == w.id }) {
+                restore([b] + (b.otherTabs ?? []), b.id, in: ws)
+            }
+        }
         select(model.workspaces.first { $0.id == file.selected } ?? model.workspaces[0])
         // Restored unattended rows breathe right away when overdue.
         updatePulseMotion()

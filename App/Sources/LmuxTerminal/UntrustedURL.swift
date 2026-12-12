@@ -360,6 +360,7 @@ public enum UntrustedURLAlert {
                 }
                 return
             }
+            if url.isFileURL, GhosttyRuntime.openWebInApp?(url) == true { return }
             GhosttyRuntime.openURL(url)
         case .confirm(let url):
             let handler = NSWorkspace.shared.urlForApplication(toOpen: url)

@@ -100,6 +100,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 code = await runE2ERunning()
             } else if args.contains("--e2e") {
                 code = await runE2E()
+            } else if args.contains("--project-tabs") {
+                let c = makeController(), r = Report()
+                await checkSideDock(c, r, c.model.workspaces[0])
+                code = finish(r, c)
             } else if args.contains("--rewind") {
                 code = await runRewind()
             } else if args.contains("--newuser") {

@@ -486,9 +486,9 @@ public final class Workspace: Identifiable {
     public var zoomedPane: Pane?
     /// FS Terminal: the project (a local folder) this workspace belongs to; nil = ungrouped.
     public var projectID: String?
-    /// FS Terminal: the browser docked beside this workspace's panes, if one was opened. Its
-    /// WKWebView exists only while this does (closing the browser frees WebKit).
-    public var browser: BrowserPanel?
+    let localDock = SideDock()
+    var dock: SideDock { model?.project(projectID)?.dock ?? localDock }
+    public var browser: BrowserPanel? { dock.active }
 
     init(id: String, accent: Int, root: SplitNode) {
         self.id = id
@@ -611,7 +611,7 @@ public final class Workspace: Identifiable {
     }
 
     var baseTitle: String {
-        if let b = browser, b.maximized { return b.title.isEmpty ? "Browser" : b.title }
+        if projectID == nil, let b = browser, b.maximized { return b.title.isEmpty ? "Browser" : b.title }
         if let t = primary?.headerTitle, !t.isEmpty { return t }
         return "Terminal"
     }
@@ -965,6 +965,7 @@ public final class AppModel {
 /// whether its rows are shown. No Git, no provider, no conversations are stored.
 @MainActor @Observable
 public final class Project: Identifiable {
+    let dock = SideDock()
     public let id: String
     public var name: String
     public var path: String

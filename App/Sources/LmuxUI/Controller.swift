@@ -143,6 +143,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var closePaneMenuItem: NSMenuItem?
     /// View > Zoom Split: its title tracks "Zoom Split" / "Unzoom Split".
     var splitZoomMenuItem: NSMenuItem?
+    weak var recentPane: Pane?
+    weak var previousPane: Pane?
     /// A ⌘/⇧-click in the sidebar made the list the thing the user is working with: the next Esc
     /// clears the multi-selection instead of reaching the terminal (any click in a pane or other key disarms it).
     var sidebarEscapeArmed = false
@@ -492,6 +494,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     /// ⌘Q: like Ghostty, ask before killing running processes.
     public func shouldTerminate() -> NSApplication.TerminateReply {
+        guard allBrowsers.allSatisfy({ $0.markdown?.mayClose() ?? true }) else { return .terminateCancel }
         guard settings.warnBeforeQuit else { return .terminateNow }
         let busy = panesNeedingQuitConfirmation
         guard !headless, !busy.isEmpty else { return .terminateNow }
@@ -740,7 +743,10 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func select(_ ws: Workspace, focusing pane: Pane? = nil) {
         if let pane, ws.panes.contains(where: { $0 === pane }) { ws.focusedPane = pane }
         // FS Terminal: another tile of the mosaic on screen: only the focus (and the ring) moves.
-        if let cur = model.selected, cur !== ws, model.mosaicShown.contains(ws.id), model.mosaicShown.contains(cur.id) {
+        // A revealed tab or a formerly zoomed-out sibling may belong to an on-screen
+        // tile while its surface is still detached. Rebuild before assigning focus.
+        if let cur = model.selected, cur !== ws, model.mosaicShown.contains(ws.id),
+           model.mosaicShown.contains(cur.id), ws.focusedPane?.surface.window === window {
             for p in cur.panes { p.surface.focusDidChange(false) }
             model.selection = []
             model.selectionAnchorID = ws.id
@@ -787,8 +793,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         guard let i = model.workspaces.firstIndex(where: { $0 === ws }) else { return }
         let wasSelected = ws.id == model.selectedID
         let wasTile = model.mosaicShown.contains(ws.id)
-        ws.browser?.tearDown()
-        ws.browser = nil
+        guard detachDock(from: ws) else { return }
         for p in ws.panes { discard(p) }
         model.workspaces.remove(at: i)
         model.selection.remove(ws.id)
@@ -1024,7 +1029,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         // FS Terminal: the mosaic shows the project's terminals together (Mosaic.swift); else the
         // selected workspace alone. Zoomed: only the zoomed pane's own view is in the tree; the
         // rest stay out of the hierarchy (and occluded, below) exactly like a hidden workspace.
-        let tiles = mosaicTiles(for: ws)
+        let tiles = ws.browser?.maximized == true ? nil : mosaicTiles(for: ws)
         let shownWS = tiles?.map(\.shown) ?? [ws]
         model.mosaicShown = tiles == nil ? [] : shownWS.map(\.id)
         var v: NSView
@@ -1073,8 +1078,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     /// A workspace on screen: its shown panes render, the rest (tabs behind, hidden by a zoom or a
-    /// browser filling it) are occluded. In the mosaic the tile's header says what a strip with one
-    /// tab would, so only a strip of several tabs shows.
+    /// browser filling it) are occluded. A tile header replaces a single tab only for an
+    /// unsplit workspace. Split panes still need their own titles and focus targets.
     func showPanes(of ws: Workspace, inMosaic: Bool) {
         let zoomed = ws.zoomedPane
         let browserOnly = ws.browser?.maximized == true
@@ -1084,7 +1089,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             let isShown = shown.contains { $0 === p }
             let visible = isShown && (zoomed == nil || p === zoomed) && !browserOnly
             p.view.showsHeader = ws.isSplit && zoomed == nil
-            if let leaf, leaf.hasStrip, isShown, !inMosaic || leaf.hasTabs { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
+            if let leaf, leaf.hasStrip, isShown, !inMosaic || ws.isSplit || leaf.hasTabs { p.view.tabStrip = leaf.strip } else { p.view.tabStrip = nil }
             p.surface.setOcclusion(visible: windowShown && visible, inWindow: visible && windowKeepsFrames)
             if visible { scheduleOverlayRefresh(p); showPendingRewindNote(p) }
         }
@@ -1093,11 +1098,13 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// Give keyboard focus to the selected workspace's focused pane.
     public func focusCurrent() {
         // FS Terminal: a workspace showing only its browser keeps the keyboard there.
+        if let b = model.selected?.browser, b.maximized, b.markdown != nil { return }
         if let b = model.selected?.browser, b.maximized, let wv = b.webView {
             if window.firstResponder !== wv { window.makeFirstResponder(wv) }
             return
         }
         guard let pane = model.selected?.focusedPane else { return }
+        rememberTerminal(pane)
         // A surface removed from the window while first responder never gets
         // resignFirstResponder; clear stale focus so only one surface claims
         // key equivalents (performKeyEquivalent walks every visible surface).
@@ -1143,6 +1150,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             if model.mosaicShown.contains(ws.id) { select(ws, focusing: pane) }
             return
         }
+        rememberTerminal(pane)
         if ws.focusedPane !== pane {
             ws.focusedPane = pane
             scheduleSave()
@@ -1547,6 +1555,7 @@ public final class LmuxWindow: NSWindow {
     /// (libghostty would close just the focused pane).
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if controller?.handleCloseSelectionKey(event) == true { return true }
+        if controller?.handleBracketShortcut(event) == true { return true }
         if super.performKeyEquivalent(with: event) { return true }
         // A non-Latin input source (Korean 2-Set: ⌃⌘S is "ㄴ" ignoring modifiers): menus match ⌃/⌥ shortcuts
         // on that character and miss. Try the same key as the ASCII-capable layout types it.

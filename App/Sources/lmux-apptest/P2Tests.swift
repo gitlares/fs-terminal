@@ -896,7 +896,7 @@ func runP2(_ r: Report, _ c: LmuxController, _ w: NSWindow) async {
     r.check("Open config file resolves lmux's config (LMUX_CONFIG_FILE in tests)", c.lastOpenedConfig == LmuxConfig.configFile,
             c.lastOpenedConfig?.path ?? "nil")
     let menuTitles = (NSApp.mainMenu?.items ?? []).flatMap { $0.submenu?.items.map(\.title) ?? [] }
-    for t in ["Settings…", "Hide lmux", "Hide Others", "Quit lmux", "Copy", "Paste", "Select All", "Find…", "Increase Font Size",
+    for t in ["Settings…", "Hide FS Terminal", "Hide Others", "Quit FS Terminal", "Copy", "Paste", "Select All", "Find…", "Increase Font Size",
               "Decrease Font Size", "Reset Font Size", "Clear Screen", "Enter Full Screen", "Minimize", "Zoom", "Bring All to Front"] {
         r.check("menu has \(t)", menuTitles.contains(t))
     }

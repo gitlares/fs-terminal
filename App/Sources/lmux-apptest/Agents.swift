@@ -405,7 +405,7 @@ func runAgents() async -> Int32 {
     let keys: Set<String> = ["id", "title", "cwd", "state", "focused", "claude", "agent", "session", "workspaceTitle"]
     r.check("every pane: id, title, cwd, state, focused, claude (as before) + agent, session, workspaceTitle",
             !panes.isEmpty && panes.allSatisfy { Set($0.keys) == keys }, "\(panes.first?.keys.sorted() ?? [])")
-    r.check("…workspaces keep id, title, selected, panes", wss.allSatisfy { Set($0.keys) == ["id", "title", "selected", "panes"] })
+    r.check("…workspaces include project and browser", !wss.isEmpty && wss.allSatisfy { Set($0.keys) == ["id", "title", "selected", "panes", "project", "browser"] })
     func entry(_ p: Pane) -> [String: Any]? { panes.first { $0["id"] as? String == p.id } }
     r.check("…Claude's pane: agent claude, its session", entry(hp)?["agent"] as? String == "claude"
             && entry(hp)?["session"] as? String == "agents-1" && entry(hp)?["state"] as? String == "done", "\(entry(hp) ?? [:])")

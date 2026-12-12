@@ -48,6 +48,7 @@ ln -s lmux "$OUT/Contents/Resources/bin/fsterm"
 # $BROWSER in its panes: pages agents open go to the side browser (or `open`).
 ln -s lmux "$OUT/Contents/Resources/bin/fsterm-open"
 cp "$HOOK" "$OUT/Contents/Resources/bin/lmux-hook"
+cp -R "$APP_DIR/Resources/AgentLogos" "$OUT/Contents/Resources/"
 cp "$APP_DIR/../assets/AppIcon.icns" "$OUT/Contents/Resources/AppIcon.icns"
 # FS Terminal: Sparkle (updates) ships next to the binary, found through an rpath.
 mkdir -p "$OUT/Contents/Frameworks"

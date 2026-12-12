@@ -218,7 +218,7 @@ struct NotificationRow: View {
             Circle()
                 .fill(entry.read ? Color.clear : T.Colors.accent.color)
                 .frame(width: 6, height: 6)
-            AccentChip(accent: workspace?.accent ?? 0)
+            AgentLogo(cli: workspace?.cliKey ?? "shell")
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(workspace?.title ?? entry.title)

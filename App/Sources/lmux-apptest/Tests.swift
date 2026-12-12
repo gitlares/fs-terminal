@@ -85,6 +85,7 @@ func runMain() async -> Int32 {
     await type("abc", window: w)
     r.check("typing reaches the pane's pty", await sinks.wait(p1.id, contains: "abc"), sinks.text(p1.id))
 
+    await checkSideDock(c, r, ws1)
     // ------------------------------------------------------------ workspaces
     r.section = "workspaces"
     await cmd("n", window: w)  // Ghostty new_window binding -> new workspace
@@ -141,7 +142,10 @@ func runMain() async -> Int32 {
     r.check("…and its pty receives the keys", await sinks.wait(p2.id, contains: "xyzk") &&
             !sinks.text(p3.id).contains("k") && !sinks.text(p4.id).contains("k"),
             "p2=\(sinks.text(p2.id)) p3=\(sinks.text(p3.id)) p4=\(sinks.text(p4.id))")
-    let hdr = p4.view.tabStrip!
+    guard let hdr = p4.view.tabStrip else {
+        r.check("split pane has a clickable tab strip", false)
+        return finish(r, c)
+    }
     await click(hdr, at: NSPoint(x: hdr.tabRect(0).midX, y: hdr.bounds.midY))
     r.check("click on a pane's tab bar focuses that pane", firstResponderPane(c) === p4,
             "fr=\(firstResponderPane(c)?.id.prefix(4) ?? "nil")")
@@ -506,7 +510,7 @@ func runMain() async -> Int32 {
             oldName.status == 0 && oldArrived, oldName.err)
     let cross = await runProcess(cli, ["send", "--pane", p2.id, "evil"], env: cliEnv.merging(["LMUX_PANE_NONCE": tok1]) { $1 })
     await sleepMs(150)
-    r.check("lmux send from pane 1 into pane 2 is refused by default", cross.status != 0 && cross.err.contains("allowCrossPaneSend")
+    r.check("lmux send from pane 1 into pane 2 is refused by default", cross.status != 0 && cross.err.contains("Settings → Agents can talk to each other")
             && !sinks.text(p2.id).contains("evil"), cross.err)
     // The setting is read at each send: `defaults write` on a running lmux applies at once
     // (a temp defaults suite stands in for dev.lmux.app; removed again below).
@@ -747,10 +751,8 @@ func runMain() async -> Int32 {
             && PasteContents.dropString(from: dropPB) == nil)
     // The promised file itself is only written inside a real drag session (window server):
     // the manual checklist covers dragging the screenshot thumbnail.
-    var promised: [URL]?
-    PasteContents.receive(receivers) { promised = $0 }
-    _ = await waitFor(2) { promised != nil }
-    print("INFO  [drop-paste] file promise outside a drag session: \(promised.map { "\($0.count) file(s)" } ?? "not delivered (expected)")")
+    // An NSFilePromiseReceiver created outside a drag has no sending session.
+    // Asking it for bytes can block in AppKit before a timeout can be scheduled.
     // Dropping on a pane that isn't focused: it goes there, and that pane gets the keyboard.
     let pD2 = c.split(pD, .right)!
     _ = await sinks.waitReady(pD2.id)

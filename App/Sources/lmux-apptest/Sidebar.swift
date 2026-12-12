@@ -254,7 +254,7 @@ func runSidebar() async -> Int32 {
     r.section = "row menu"
     let single = c.rowMenu(for: ws[1]).map { $0?.title ?? "—" }
     r.check("row menu: Close, Rename, Clear Status (no Move to Top / Bottom: drag reorders)",
-            single == ["Close Workspace", "Rename Workspace…", "—", "Clear Status"], "\(single)")
+            single == ["Close Workspace", "Rename Workspace…", "—", "Clear Status", "—", "Open Browser"], "\(single)")
     await click(host, at: rowPoint(c, 0), modifiers: .command)  // D + A
     // (A synthesized Control-click would open the real menu: the click handler is checked directly.)
     c.clickRow(ws[2], modifiers: .control)

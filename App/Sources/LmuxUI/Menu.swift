@@ -79,6 +79,7 @@ extension LmuxController {
         // FS Terminal: the built-in browser (WKWebView, started only when one opens).
         let browserItem = NSMenuItem()
         let browser = NSMenu(title: "Browser")
+        add(browser, "Open Markdown…", #selector(menuOpenMarkdown(_:)), id: "openMarkdown")
         add(browser, "Toggle Browser", #selector(menuToggleBrowser(_:)), fallback: ("b", [.command, .shift]), id: "toggleBrowser")
         add(browser, "Open Location…", #selector(menuOpenLocation(_:)), fallback: ("l", .command), id: "openLocation")
         add(browser, "Fill Workspace with Browser", #selector(menuMaximizeBrowser(_:)), id: "maximizeBrowser")
@@ -136,6 +137,7 @@ extension LmuxController {
         win.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         win.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         win.addItem(.separator())
+        add(win, "Switch Terminal…", #selector(menuSwitchTerminal(_:)), fallback: ("p", .command), id: "switchTerminal")
         add(win, "Next Pane", #selector(menuNextPane(_:)), ghostty: "goto_split:next", fallback: ("]", .command))
         add(win, "Previous Pane", #selector(menuPreviousPane(_:)), ghostty: "goto_split:previous", fallback: ("[", .command))
         add(win, "Next Tab", #selector(menuNextTab(_:)), ghostty: "next_tab", fallback: ("]", [.command, .shift]))
@@ -254,6 +256,7 @@ extension LmuxController {
     }
 
     @objc func menuNewProject(_ s: Any?) { newProjectFromPanel() }
+    @objc func menuOpenMarkdown(_ s: Any?) { if let ws = model.selected { pickMarkdown(in: ws) } }
     @objc func menuToggleBrowser(_ s: Any?) { toggleBrowser() }
     @objc func menuOpenLocation(_ s: Any?) { focusBrowserAddress() }
     @objc func menuMaximizeBrowser(_ s: Any?) {
@@ -276,6 +279,32 @@ extension LmuxController {
     @objc func menuNewTab(_ s: Any?) { if let p = focusedPane { newTab(p) } }
     @objc func menuNextTab(_ s: Any?) { selectTabRelative(1) }
     @objc func menuPreviousTab(_ s: Any?) { selectTabRelative(-1) }
+    /// AppKit normalizes shifted brackets to braces in the menu. Match the defaults
+    /// before Ghostty handles them, leaving custom bindings to the normal menu path.
+    func handleBracketShortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.modifierFlags.contains(.command) else { return false }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let moving = mods == [.command, .shift, .option]
+        guard moving || mods == [.command, .control],
+              let pane = focusedPane, window.firstResponder === pane.surface else { return false }
+        let delta: Int
+        switch event.charactersIgnoringModifiers {
+        case "[", "{": delta = -1
+        case "]", "}": delta = 1
+        default: return false
+        }
+        let action = moving ? (delta < 0 ? "moveTabLeft" : "moveTabRight")
+                            : (delta < 0 ? "previousWorkspace" : "nextWorkspace")
+        guard settings.shortcuts[action] == nil else { return false }
+        if moving {
+            guard focusedLeafHasTabs else { return false }
+            moveFocusedTab(delta)
+        } else {
+            selectRelative(delta)
+        }
+        return true
+    }
+
     @objc func menuMoveTabRight(_ s: Any?) { moveFocusedTab(1) }
     @objc func menuMoveTabLeft(_ s: Any?) { moveFocusedTab(-1) }
     @objc func menuSelectTab(_ s: Any?) { if let tag = (s as? NSMenuItem)?.tag { selectTab(number: tag) } }

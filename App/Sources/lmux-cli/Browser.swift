@@ -119,17 +119,17 @@ private func tool(_ name: String, _ description: String, _ props: [String: Any] 
 }
 
 let mcpTools: [[String: Any]] = [
-    tool("browser_list", "List FS Terminal browsers: id, project, URL and what agents may do with each."),
+    tool("browser_list", "List tabs for this project. Reuse the existing browser ID across agents: id, project, URL and what agents may do with each."),
     tool("browser_open", "Open a URL (http://localhost:3000, https://…, or a file in the project) in an agent browser of this project. "
          + "Agent browsers have their own cookies, never the user's. Waits for the page to load.",
          ["url": ["type": "string"], "project": ["type": "string", "description": "Project name (default: the caller's)."]],
          required: ["url"]),
     tool("browser_navigate", "Load a URL in the browser and wait for it.", ["url": ["type": "string"]], required: ["url"]),
-    tool("browser_snapshot", "Text outline of the page: headings, text and numbered interactive elements [n] for click/type/scroll."),
+    tool("browser_snapshot", "Shared Markdown draft source, or text outline of the page: headings, text and numbered interactive elements [n] for click/type/scroll."),
     tool("browser_screenshot", "PNG of the visible page.", ["path": ["type": "string", "description": "Where to save it (optional)."]]),
     tool("browser_click", "Click an element by snapshot ref or CSS selector.",
          ["ref": ["type": "integer"], "selector": ["type": "string"]]),
-    tool("browser_type", "Set the text of an input, textarea or editable element (ref or selector; default: the focused one).",
+    tool("browser_type", "For Markdown with edit-draft access, replace the unsaved draft with text. Otherwise set the text of an input, textarea or editable element (ref or selector; default: the focused one).",
          ["text": ["type": "string"], "ref": ["type": "integer"], "selector": ["type": "string"],
           "submit": ["type": "boolean", "description": "Press Enter / submit the form after typing."]], required: ["text"]),
     tool("browser_scroll", "Scroll the page by dy/dx pixels, or bring a ref into view.",

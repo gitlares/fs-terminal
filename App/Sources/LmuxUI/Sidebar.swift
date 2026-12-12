@@ -212,7 +212,7 @@ struct WorkspaceRow: View {
     var body: some View {
         let detail = ws.rowDetail(now: controller.model.clock, disambiguator: disambiguator)
         let targets = hover ? controller.closeTargets(for: ws).count : 1
-        WorkspaceRowContent(title: title ?? ws.title, accent: ws.accent, state: ws.rowState,
+        WorkspaceRowContent(title: title ?? ws.title, accent: ws.accent, cli: ws.cliKey, state: ws.rowState,
                             detail: detail, unread: ws.unread,
                             selected: selected, inSelection: inSelection, hover: hover,
                             unattended: ws.unattendedSince != nil, pulse: controller.model.pulseMotion,
@@ -302,9 +302,7 @@ struct CLIGroupRow: View {
                 .rotationEffect(.degrees(folded ? 0 : 90))
                 .frame(width: T.Layout.accentChipSize)
                 .padding(.trailing, T.Layout.accentChipGap)
-            Image(systemName: group.cli == "shell" ? "terminal" : "sparkle")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(T.Colors.textSecondary.color)
+            AgentLogo(cli: group.cli)
                 .padding(.trailing, 5)
             Text(group.name)
                 .font(T.Typography.rowTitle.font)
@@ -368,6 +366,7 @@ struct RowCloseButton: View {
 struct WorkspaceRowContent: View {
     let title: String
     let accent: Int
+    var cli: String? = nil
     let state: AgentDisplay
     let detail: Workspace.RowDetail?
     let unread: Int
@@ -386,8 +385,9 @@ struct WorkspaceRowContent: View {
         let height = detail == nil ? T.Layout.workspaceRowHeightSingle : T.Layout.workspaceRowHeightDouble
         VStack(alignment: .leading, spacing: T.Layout.rowLineGap) {
             HStack(spacing: 0) {
-                AccentChip(accent: accent)
-                    .padding(.trailing, T.Layout.accentChipGap)
+                Group {
+                    if let cli { AgentLogo(cli: cli) } else { AccentChip(accent: accent) }
+                }.padding(.trailing, T.Layout.accentChipGap)
                 Text(title)
                     .font(T.Typography.rowTitle.font)
                     .foregroundStyle(T.Colors.textPrimary.color)
@@ -420,7 +420,7 @@ struct WorkspaceRowContent: View {
                 }
                 .font(d.tone == .tertiary ? T.Typography.rowMeta.font : T.Typography.rowSubtitle.font)
                 .foregroundStyle(color(d.tone))
-                .padding(.leading, T.Layout.accentChipSize + T.Layout.accentChipGap)
+                .padding(.leading, (cli == nil ? T.Layout.accentChipSize : AgentLogo.size) + T.Layout.accentChipGap)
                 .frame(height: T.Typography.rowSubtitle.lineHeight)
             }
         }

@@ -103,8 +103,8 @@ extension LmuxController {
 
     func wiredBrowserView(_ ws: Workspace, _ b: BrowserPanel) -> BrowserView {
         let bv = b.view
-        bv.onClose = { [weak self, weak ws] in if let self, let ws { self.closeBrowser(ws) } }
-        bv.onToggleMaximize = { [weak self, weak ws] in if let self, let ws { self.toggleBrowserMaximized(ws) } }
+        bv.onClose = { [weak self, weak b] in if let b { self?.closeTab(b) } }
+        bv.onToggleMaximize = { [weak self, weak b] in if let ws = b?.workspace { self?.toggleBrowserMaximized(ws) } }
         bv.refresh()
         return bv
     }
@@ -354,9 +354,7 @@ struct MosaicTileHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: tile.isAgent ? "sparkle" : "terminal")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
+            AgentLogo(cli: tile.cli)
             Text(tile.members.count > 1 ? "\(tile.name) · \(tile.members.count)" : tile.name)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(selected ? .primary : .secondary)

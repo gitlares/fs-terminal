@@ -15,7 +15,7 @@ private typealias T = LmuxTokens
 //   ⌘R / ⌥⌘T                 rename the tab / close the other tabs
 //   in the strip: click selects, double-click zooms, middle-click / × closes, drag reorders (onto
 //   another pane: into its strip, or its edge splits it), right-click for the rest; on the empty
-//   part a double-click opens a tab; the buttons on the right: new tab, split right, split down.
+//   part a double-click opens a tab.
 
 extension LmuxController {
     /// ⌘T / `lmux new-tab` / the strip's + / New Terminal Tab to Right: a new terminal tab in `pane`'s
@@ -466,7 +466,7 @@ final class ClosureMenuItem: NSMenuItem {
 /// (48–220 pt) with a terminal icon, the shown one on a lighter fill with a 1.5 pt accent line on top
 /// (gray when the pane isn't focused) and no bottom rule, × on the shown / hovered tab, a dot in the
 /// ×'s place on a tab that needs you, a pin on a pinned one. New tab / split right / split down
-/// buttons at the end; too many tabs scroll sideways. Drawn in `draw(_:)` (no subviews, no
+/// overflowing tabs scroll sideways. Drawn in `draw(_:)` (no subviews, no
 /// timers): it redraws only when a tab's title, state or the hover changes.
 @MainActor
 public final class TabStripView: NSView {
@@ -479,11 +479,7 @@ public final class TabStripView: NSView {
     private static let slot: CGFloat = 16
     private static let indicator: CGFloat = 1.5
     static let font = NSFont.systemFont(ofSize: 11)
-    // The buttons lane: Bonsplit's split buttons (12 pt symbols, 4 pt apart, 6 / 8 pt padding).
-    private static let buttonWidth: CGFloat = 18
-    private static let buttonGap: CGFloat = 4
-    /// FS Terminal: the strip has no buttons (new tab, split right / down, browser): the titlebar's
-    /// Mosaic / Single and browser buttons replaced them. Only the end padding is left.
+    // End padding after the last tab.
     static var laneWidth: CGFloat { 8 }
 
     weak var node: SplitNode?
@@ -502,7 +498,6 @@ public final class TabStripView: NSView {
     private(set) var items: [Item] = []
     private(set) var selected = 0
     private var hovered: Int?
-    private var hoveredButton: Int?
     /// The pane is focused (the accent line has its color).
     private(set) var focused = false
     /// The leaf's pane is zoomed (the shown tab gets the exit-zoom button).
@@ -593,18 +588,10 @@ public final class TabStripView: NSView {
         return NSRect(x: c.minX - 2 - Self.slot, y: c.minY, width: Self.slot, height: Self.slot)
     }
 
-    /// The buttons on the right: 0 new tab, 1 split right, 2 split down, 3 side browser (FS Terminal).
-    func buttonRect(_ b: Int) -> NSRect {
-        let x = bounds.width - Self.laneWidth + 6 + CGFloat(b) * (Self.buttonWidth + Self.buttonGap)
-        return NSRect(x: x, y: 0, width: Self.buttonWidth, height: bounds.height)
-    }
-
     func index(at p: NSPoint) -> Int? {
         guard p.x >= 0, p.x < tabsWidth else { return nil }
         return items.indices.first { tabRect($0).minX <= p.x && p.x < tabRect($0).maxX }
     }
-
-    func button(at p: NSPoint) -> Int? { nil }
 
     /// Where a tab dropped at `x` goes: before the tab whose middle is right of `x`.
     func insertionIndex(at x: CGFloat) -> Int {
@@ -730,18 +717,17 @@ public final class TabStripView: NSView {
         tracking = t
     }
 
-    private func setHovered(_ i: Int?, button b: Int?) {
-        guard i != hovered || b != hoveredButton else { return }
+    private func setHovered(_ i: Int?) {
+        guard i != hovered else { return }
         hovered = i
-        hoveredButton = b
         needsDisplay = true
     }
 
     public override func mouseMoved(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        setHovered(index(at: p), button: button(at: p))
+        setHovered(index(at: p))
     }
-    public override func mouseExited(with event: NSEvent) { setHovered(nil, button: nil) }
+    public override func mouseExited(with event: NSEvent) { setHovered(nil) }
     public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private func tab(_ i: Int) -> Pane? { node.flatMap { $0.tabs.indices.contains(i) ? $0.tabs[i] : nil } }
@@ -756,7 +742,6 @@ public final class TabStripView: NSView {
 
     public override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        if let b = button(at: p) { pressButton(b); return }
         guard let i = index(at: p) else {
             // The empty part: a click focuses the pane, a double-click opens a tab.
             guard let shown = node?.shownTab else { return }
@@ -770,16 +755,6 @@ public final class TabStripView: NSView {
         // and take this strip out of the window in the middle of the press (a drag would be lost).
         press = (i, p.x, onClose, false)
         pressed = tab(i)
-    }
-
-    func pressButton(_ b: Int) {
-        guard let shown = node?.shownTab, let c = controller else { return }
-        switch b {
-        case 0: c.newTab(shown)
-        case 1: c.split(shown, .right)
-        case 2: c.split(shown, .down)
-        default: c.selectTab(shown); c.toggleBrowser()
-        }
     }
 
     public override func mouseDragged(with event: NSEvent) {

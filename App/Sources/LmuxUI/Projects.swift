@@ -124,19 +124,24 @@ extension LmuxController {
                 close = r == .alertFirstButtonReturn
             }
         }
+        guard project.dock.mayClose else { return }
+        project.dock.clear()
         model.projects.removeAll { $0 === project }
         for ws in members { ws.projectID = nil }
+        rebuildContent()
         if close { for ws in members { closeWorkspace(ws) } }
         model.normalizeWorkspaceOrder()
         scheduleSave()
     }
 
     public func moveWorkspace(_ ws: Workspace, to project: Project?) {
+        guard ws.projectID != project?.id, detachDock(from: ws) else { return }
         ws.projectID = project?.id
         // Appended at the end of its new group.
         model.workspaces.removeAll { $0 === ws }
         model.workspaces.append(ws)
         model.normalizeWorkspaceOrder()
+        rebuildContent()
         project?.expanded = true
         scheduleSave()
     }

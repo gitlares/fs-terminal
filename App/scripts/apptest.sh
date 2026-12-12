@@ -109,6 +109,10 @@ if [ "${1:-}" = "--real-window" ]; then
   LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --real-window 2>/dev/null | filter || phase_failed $?
   exit $status
 fi
+if [ "${1:-}" = "--project-tabs" ]; then
+  LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --project-tabs | filter || phase_failed $?
+  exit $status
+fi
 if [ "${1:-}" = "--rewind" ]; then
   LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --rewind 2>/dev/null | filter || phase_failed $?
   exit $status

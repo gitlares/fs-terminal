@@ -6,7 +6,7 @@
 
 <p align="center">
   A fast, simple, native macOS terminal for agent CLIs, organized by project,<br>
-  with a built-in WebKit browser your agents can drive.
+  with shared browser tabs, Markdown editing and a keyboard shortcut to any terminal.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ FS Terminal is a fork of **[lmux](https://github.com/sooftware/lmux)** by **[Soo
 Everything that makes this terminal fast and light is his work: plain Swift on
 [libghostty](https://github.com/ghostty-org/ghostty), agent awareness through hooks that only
 listen, session History, rewind, restore after relaunch, and a relentless focus on memory and
-idle CPU. FS Terminal adds two features on top and tries hard not to undo any of that.
+idle CPU. FS Terminal builds on this foundation while keeping the same focus on low resource use.
 
 If you want the original, go use lmux. It is excellent. Its README is kept here as
 [README.lmux.md](README.lmux.md), and the MIT license and copyright notice are unchanged in
@@ -75,6 +75,15 @@ Marketing
 - Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
   stored, and there is no sync with ChatGPT or Claude Projects.
 
+### Switch terminals with ⌘P
+
+Press **⌘P** and **Return** to go back to the previous terminal. Type a project, CLI,
+session title or list number to jump directly to a match. Use ↑ and ↓ to move through
+the results and Esc to cancel. The switcher includes split panes and background tabs.
+It reveals a collapsed project and puts the keyboard in the chosen terminal.
+
+The sidebar and mosaic show the CLI logo next to its name. A shell uses a terminal symbol.
+
 ### Mosaic view
 
 A project's terminals on screen together, as tiles that arrange themselves: 2 side by side,
@@ -88,11 +97,29 @@ A project's terminals on screen together, as tiles that arrange themselves: 2 si
 - **New terminals come from the project's + menu** (an agent, or a shell) and land in their tile.
 - A browser opened with the globe sits right of the whole mosaic.
 
+### Project tabs and Markdown
+
+The right panel belongs to the project. Switch between Claude, Codex and other terminals
+to keep the same selected tab, page and draft. Ungrouped workspaces have separate panels.
+The plus opens a personal page. The CPU button opens an agent-controlled page.
+Ask the next agent to use `browser_list` and reuse the tab ID with `browser_snapshot`
+and `browser_click`. Opening another page creates a new tab. Agent tabs use the shared
+agent cookie store. Project filtering routes requests from recognized panes, and does
+not isolate processes running as the same macOS user.
+
+Use **Browser → Open Markdown…**, the document button, or a local Markdown link in the terminal.
+Switch between preview and plain text with the pencil and eye. Save with the toolbar or ⌘S
+in the editor. The native preview handles headings, bullets, fenced code and inline formatting.
+UTF-8 .md and .markdown files up to 2 MiB are supported. The key button grants agents
+read access to the current draft or permission to replace it with `browser_type`.
+Draft changes stay in memory until saved. Sharing permissions reset on relaunch.
+Files outside the project and terminal folders need to be reopened manually.
+
 ### Built-in browser (WKWebView)
 
 macOS's own WebKit. No Chromium, no Electron.
 
-- `⇧⌘B`, or the globe at the right of the titlebar, docks a browser beside the workspace's panes, sharing
+- `⇧⌘B`, or the globe at the right of the titlebar, docks a browser beside the project's terminals, sharing
   the same draggable divider as splits. The expand button makes it fill the workspace. `⌘L` jumps
   to the address bar. A new browser starts blank with the address bar ready (nothing loads until
   you type).
@@ -233,8 +260,6 @@ without it Hangul uses the system's font.
   Use email or Apple sign-in, or open the page in your default browser.
 - Private artifacts, Teams accounts and live updates depend on your claude.ai session in the
   browser and still need checking with a real account.
-- One browser per workspace. A second one means another workspace (an agent's `browser_open`
-  creates one in the background, listed in the sidebar).
 - 0.1 beta is signed with a Developer ID but not notarized yet: the first time, open it from
   System Settings → Privacy & Security → Open Anyway. Updates after that install normally.
 - The internal module names, environment variables (`LMUX_*`) and the bundled `lmux` CLI keep
@@ -244,4 +269,4 @@ without it Hangul uses the system's font.
 
 MIT, same as lmux. Copyright © 2026 Soohwan Kim, and FS Terminal contributors for the changes.
 See [LICENSE](LICENSE) and [App/THIRD_PARTY_NOTICES.md](App/THIRD_PARTY_NOTICES.md) (Ghostty,
-D2Coding, Sparkle).
+D2Coding, Sparkle and Lobe Icons).
