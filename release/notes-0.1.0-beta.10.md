@@ -1,0 +1,3 @@
+- **A new website:** https://gitlares.github.io/fs-terminal/
+- **Help → What's New** opens the changelog, and **Help → FS Terminal Website** the site.
+- Every release so far is in [CHANGELOG.md](https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md).

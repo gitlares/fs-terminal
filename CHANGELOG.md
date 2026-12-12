@@ -1,0 +1,73 @@
+# Changelog
+
+Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
+Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
+
+## 0.1.0-beta.10 — 2026-12-11
+
+- **Help → FS Terminal Website** and **Help → What's New** (this changelog).
+- A new [website](https://gitlares.github.io/fs-terminal/) and this changelog.
+
+## 0.1.0-beta.9 — 2026-12-11
+
+- **Agents talk to each other, end to end.** `terminal_ask` sends a request to the agent in
+  another terminal (by name: `codex`, `claude`) and returns its answer in one call. Tested with
+  Claude Code and Codex: about 2 seconds for a short question.
+- A message with several lines arrives as one prompt, and the answer is the agent's real reply
+  (Codex's from its own session file, even when its hooks aren't trusted).
+- **Safe by default:** nothing is typed while that agent is working or waiting for you (a
+  question, a permission or a folder-trust prompt); the asking agent is told to wait or ask you.
+- `terminal_wait` waits for the turn the message started, not for a state change the typing caused.
+
+## 0.1.0-beta.8 — 2026-12-11
+
+- `terminal_read` (MCP) and `fsterm read ID`: what another terminal shows, so an agent can check
+  what another one did. Needs Settings → Agents can talk to each other.
+
+## 0.1.0-beta.7 — 2026-12-11
+
+- **Settings → Agents can talk to each other** (off by default) and the MCP tools
+  `terminals_list`, `terminal_send` and `terminal_wait`.
+
+## 0.1.0-beta.6 — 2026-12-11
+
+- **Your Claude artifacts, listed natively:** the Artifacts button shows your claude.ai artifacts
+  with search, read from your own claude.ai gallery when you're signed in in the side browser.
+  No cookie or token is read.
+- **Artifacts open alone:** an artifact fills the side browser, without claude.ai's bars.
+
+## 0.1.0-beta.5 — 2026-12-11
+
+- **Agents come back even without hooks:** FS Terminal notes which agent CLI runs in each
+  terminal (also one typed by hand) and starts it again there on relaunch.
+
+## 0.1.0-beta.4 — 2026-12-11
+
+- **Agent catalog in a project's + menu:** Claude Code, Codex, Antigravity, Gemini, GitHub
+  Copilot, Cursor Agent, OpenCode, Qwen Code, Kimi Code and MiniMax Code start in the project's
+  folder. **Install Agent** runs the vendor's official install command after you confirm it.
+
+## 0.1.0-beta.3 — 2026-12-11
+
+- **Fix:** "Check for Updates…" stays in the FS Terminal menu.
+- The product site moved to `docs/`; lmux's website and translated READMEs were removed.
+
+## 0.1.0-beta.2 — 2026-12-11
+
+- **Artifacts button** in the title bar.
+- **Agents come back** when you reopen the app, in their folder; Claude Code and Codex resume
+  their conversation.
+- Everything says **FS Terminal**; terminal settings live in `~/.config/fs-terminal/config`.
+- A new browser starts blank and loads nothing until you type.
+
+## 0.1.0-beta — 2026-12-11
+
+First beta of FS Terminal, a fork of [lmux](https://github.com/sooftware/lmux) by Soohwan Kim.
+
+- **Projects:** local folders that group terminals and agents in the sidebar.
+- **Side browser (WebKit):** ⇧⌘B or the globe in a pane's header; ⌘-clicked links open there.
+- **Claude artifacts** open in the side browser, signed in as you.
+- **Browser tools for agents:** `fsterm browser …` and an MCP server for Claude Code, Codex and
+  Gemini. Agents get their own browser, never your sign-ins.
+- **Light:** a 20 MB app; hidden browsers hibernate after 5 minutes.
+- **Updates with Sparkle.**

@@ -164,6 +164,9 @@ extension LmuxController {
         let helpItem = NSMenuItem()
         let help = NSMenu(title: "Help")
         // macOS adds its own search field to this menu automatically.
+        add(help, "FS Terminal Website", #selector(menuWebsite(_:)))
+        add(help, "What's New", #selector(menuWhatsNew(_:)))
+        help.addItem(.separator())
         add(help, "Keyboard Shortcuts", #selector(menuKeyboardShortcuts(_:)))
         add(help, "Report an Issue…", #selector(menuReportIssue(_:)))
         helpItem.submenu = help
@@ -331,6 +334,14 @@ extension LmuxController {
     @objc func menuKeyboardShortcuts(_ s: Any?) {
         guard !headless else { return }
         NSWorkspace.shared.open(URL(string: "https://github.com/gitlares/fs-terminal#readme")!)
+    }
+    @objc func menuWebsite(_ s: Any?) {
+        guard !headless else { return }
+        NSWorkspace.shared.open(URL(string: "https://gitlares.github.io/fs-terminal/")!)
+    }
+    @objc func menuWhatsNew(_ s: Any?) {
+        guard !headless else { return }
+        NSWorkspace.shared.open(URL(string: "https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md")!)
     }
     @objc func menuReportIssue(_ s: Any?) {
         guard !headless else { return }

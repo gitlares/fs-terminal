@@ -18,7 +18,8 @@
 
 <p align="center">
   <a href="https://gitlares.github.io/fs-terminal/"><b>Website</b></a> ·
-  <a href="https://github.com/gitlares/fs-terminal/releases"><b>Download</b></a>
+  <a href="https://github.com/gitlares/fs-terminal/releases"><b>Download</b></a> ·
+  <a href="CHANGELOG.md"><b>What's new</b></a>
 </p>
 
 ---
@@ -180,6 +181,7 @@ Release builds check for updates with [Sparkle](https://sparkle-project.org): an
 **FS Terminal → Check for Updates…**. A build without `SPARKLE_PUBLIC_KEY` never starts the
 updater. Releases are made with `release/fsterm-release.sh VERSION BUILD --publish`, then
 `appcast.xml` is committed and pushed.
+Every release is listed in [CHANGELOG.md](CHANGELOG.md); **Help → What's New** opens it.
 
 ## Performance
 
