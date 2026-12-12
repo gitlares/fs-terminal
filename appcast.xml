@@ -4,6 +4,15 @@
     <title>FS Terminal</title>
     <link>https://github.com/gitlares/fs-terminal</link>
     <item>
+      <title>FS Terminal 0.1.0-beta.19</title>
+      <pubDate>Sat, 12 Dec 2026 23:38:52 GMT</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>0.1.0-beta.19</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/gitlares/fs-terminal/releases/tag/v0.1.0-beta.19</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.19/FS-Terminal-0.1.0-beta.19.zip" sparkle:edSignature="t87u7FY6kF5Cj7Flx5W7wNNDGH4wdVxXBGEvh+YBeZ/zwk0RiXKhjwkRwuYz9MXal82MG4iseQlQgOVpg08WDA==" length="9677738" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>FS Terminal 0.1.0-beta.18</title>
       <pubDate>Sat, 12 Dec 2026 23:00:49 GMT</pubDate>
       <sparkle:version>19</sparkle:version>
