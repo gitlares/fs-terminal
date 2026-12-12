@@ -7,6 +7,7 @@
 #   App/scripts/apptest.sh                  run the checks (panes that run a shell get an isolated zsh:
 #                                           temp ZDOTDIR / HISTFILE, see isolated-shell.sh)
 #   App/scripts/apptest.sh --quick          only the main pass (no restore / 50MB transcript / latency runs)
+#   App/scripts/apptest.sh --mosaic         tile drag, docking, resize and per-project persistence
 #   App/scripts/apptest.sh --rewind         only ✎ × ⌘Z on the fake rewind menu (part of the main pass too)
 #   App/scripts/apptest.sh --screenshots D  also write D/p1-dark.png and D/p1-light.png
 #   App/scripts/apptest.sh --real-window [SHOTS_DIR]
@@ -109,8 +110,8 @@ if [ "${1:-}" = "--real-window" ]; then
   LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --real-window 2>/dev/null | filter || phase_failed $?
   exit $status
 fi
-if [ "${1:-}" = "--project-tabs" ]; then
-  LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --project-tabs | filter || phase_failed $?
+if [ "${1:-}" = "--project-tabs" ] || [ "${1:-}" = "--mosaic" ]; then
+  LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" "$1" | filter || phase_failed $?
   exit $status
 fi
 if [ "${1:-}" = "--rewind" ]; then
@@ -124,6 +125,9 @@ LMUX_STATE_DIR="$T/titlebar" LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" 
 # Sidebar: the row × on hover, ⌘/⇧-click multi-selection, closing idle shells and busy panes.
 mkdir -p "$T/sidebar"
 LMUX_STATE_DIR="$T/sidebar" "$BIN/lmux-apptest" --sidebar 2>/dev/null | filter || phase_failed $?
+# Project mosaics, including drag cancellation and layout restore.
+mkdir -p "$T/mosaic"
+LMUX_STATE_DIR="$T/mosaic" LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --mosaic 2>/dev/null | filter || phase_failed $?
 # Split zoom, manual Clear Status, and sidebar drag-to-reorder.
 mkdir -p "$T/zoomclear"
 LMUX_STATE_DIR="$T/zoomclear" LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --zoom-clear-reorder 2>/dev/null | filter || phase_failed $?

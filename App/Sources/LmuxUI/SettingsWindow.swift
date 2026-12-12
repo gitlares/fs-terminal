@@ -211,7 +211,6 @@ public final class SettingsModel {
         claudeArtifacts = on
         controller?.settings.claudeArtifacts = on
         BrowserPanel.focusArtifacts = on
-        if on { controller?.refreshClaudeArtifacts(force: true) }
     }
     func setHibernateBrowsers(_ on: Bool) {
         hibernateBrowsers = on

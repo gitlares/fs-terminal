@@ -11,19 +11,39 @@ import LmuxHooks
 //
 // Hook mode never writes to stdout and always exits 0.
 
-func runHookMode(agent: AgentKind? = nil) -> Never {
+func runHookMode(agent: AgentKind? = nil, report: (String,String)? = nil) -> Never {
     let startNanos = clock_gettime_nsec_np(CLOCK_REALTIME)
     signal(SIGPIPE, SIG_IGN)
     guard let paneC = getenv("LMUX_PANE_ID"), paneC.pointee != 0 else { exit(0) }
-    guard isatty(STDIN_FILENO) == 0 else { exit(0) }
+    guard report != nil || isatty(STDIN_FILENO) == 0 else { exit(0) }
 
     var input: [UInt8] = []
     var buf = [UInt8](repeating: 0, count: 64 * 1024)
-    while true {
+    while isatty(STDIN_FILENO) == 0 {
         let n = buf.withUnsafeMutableBytes { read(STDIN_FILENO, $0.baseAddress, $0.count) }
-        if n > 0 { input.append(contentsOf: buf[0..<n]); continue }
+        if n > 0 {
+            if report == nil || (report?.1 == "notification" && input.count < 65536) {
+                input.append(contentsOf: buf[0..<n])
+            }
+            continue
+        }
         if n < 0, errno == EINTR { continue }
         break
+    }
+
+    if let (cli,state) = report {
+        var status = state
+        if state == "notification" {
+            guard let obj = try? JSONSerialization.jsonObject(with: Data(input)) as? [String:Any],
+                  let kind = obj["notification_type"] as? String,
+                  ["ToolPermission","permission_prompt","approval_request"].contains(kind) else { exit(0) }
+            status = "blocked"
+        }
+        // Forward only a fixed state and a CLI id. Prompts and tool payloads stay out of the socket.
+        guard let data = try? JSONSerialization.data(withJSONObject:[
+            "hook_event_name":"FSProgramStatus","agent_type":cli,"notification_type":status
+        ]) else { exit(0) }
+        input = Array(data)
     }
 
     // The pane's secret: the app drops events for a pane that don't carry its token. LMUX_PANE_NONCE
@@ -74,6 +94,10 @@ func selfPath() -> String {
 
 let args = Array(CommandLine.arguments.dropFirst())
 guard let sub = args.first else { runHookMode() }
+if sub == "report" {
+    guard args.count == 3 else { exit(0) }
+    runHookMode(report:(args[1],args[2]))
+}
 if sub == AgentKind.codex.rawValue { runHookMode(agent: .codex) }
 
 let codex = args.contains("--codex")

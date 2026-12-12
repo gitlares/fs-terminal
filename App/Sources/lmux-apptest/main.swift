@@ -100,6 +100,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 code = await runE2ERunning()
             } else if args.contains("--e2e") {
                 code = await runE2E()
+            } else if let i = args.firstIndex(of:"--gallery"), i+1 < args.count {
+                code = await gallery(URL(fileURLWithPath:args[i+1]))
+            } else if args.contains("--mosaic") {
+                code = await runMosaicTests()
+            } else if args.contains("--project-configuration") {
+                code = await runProjectConfiguration()
             } else if args.contains("--project-tabs") {
                 let c = makeController(), r = Report()
                 await checkSideDock(c, r, c.model.workspaces[0])

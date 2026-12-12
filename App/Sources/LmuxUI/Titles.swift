@@ -94,7 +94,8 @@ extension LmuxController {
             guard let self, let pane else { return }
             let snap = codex ? await self.transcripts.codexSnapshot(pane: pane.id, path: path, withTitle: true)
                              : await self.transcripts.snapshot(pane: pane.id, path: path)
-            guard let snap else { return }
+            guard let snap, pane.titleSession == sid, pane.transcriptPath == path else { return }
+            if pane.runsClaude, pane.sessionModel != snap.modelName { pane.sessionModel = snap.modelName }
             var s = state
             s.apply(customTitle: snap.customTitle, aiTitle: snap.aiTitle)
             // A rename (or another session) while the file was read wins.

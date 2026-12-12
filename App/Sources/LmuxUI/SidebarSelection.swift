@@ -127,7 +127,7 @@ extension LmuxController {
             message = m
         }
         let detail = busy.count == 1 ? "Closing terminates the process." : "Closing terminates the processes."
-        showCard(host, message: message, detail: detail, confirmTitle: list.count == 1 ? "Close" : "Close \(list.count)",
+        showCard(host, message: message, detail: detail, confirmTitle: list.count == 1 ? "Close" : "Close \(list.count)", centered: true,
                  onConfirm: { [weak self] in self?.closeWorkspaces(list) })
     }
 
@@ -173,6 +173,7 @@ extension LmuxController: NSMenuItemValidation {
     /// Close titles follow the selection ("Close 3 Workspaces"); Zoom Split's title tracks
     /// whether the selected workspace is currently zoomed.
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(menuOpenArtifacts(_:)) { return model.hasActiveClaude }
         let n = model.isMultiSelection ? model.selection.count : 1
         if item.action == #selector(menuCloseWorkspace(_:)) { item.title = closeTitle(count: n) }
         if item.action == #selector(menuClosePane(_:)) {

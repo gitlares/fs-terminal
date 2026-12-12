@@ -1,0 +1,27 @@
+[[hooks]]
+event = "SessionStart"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi idle || true'
+
+[[hooks]]
+event = "UserPromptSubmit"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi working || true'
+
+[[hooks]]
+event = "PostToolUse"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi working || true'
+
+[[hooks]]
+event = "Stop"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi done || true'
+
+[[hooks]]
+event = "SessionEnd"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi clear || true'
+
+[[hooks]]
+event = "StopFailure"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi error || true'
+
+[[hooks]]
+event = "Notification"
+command = 'test -n "$FSTERM_HOOK" && "$FSTERM_HOOK" report kimi notification || true'

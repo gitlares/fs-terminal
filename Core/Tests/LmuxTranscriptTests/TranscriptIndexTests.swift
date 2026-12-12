@@ -104,6 +104,17 @@ import Testing
         #expect(idx.turns.last?.prompt == "THIRD PROMPT")
     }
 
+    @Test func mainSessionModel() throws {
+        let idx = TranscriptIndex(url: try temp("""
+        {"type":"assistant","uuid":"a","message":{"model":"claude-main"}}
+        {"type":"assistant","uuid":"b","isSidechain":true,"message":{"model":"other"}}
+        {"type":"assistant","uuid":"c","message":{"model":"<synthetic>"}}
+
+        """))
+        try idx.update()
+        #expect(idx.modelName == "claude-main")
+    }
+
     @Test func titlesEditsAndPromptsAreKept() throws {
         let text = Fixtures.basic
             + #"{"type":"custom-title","customTitle":"my name","sessionId":"S"}"# + "\n"

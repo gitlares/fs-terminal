@@ -53,6 +53,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var hookServer: HookSocketServer?
     var controlServer: ControlServer?
     var saveWork: DispatchWorkItem?
+    // Concurrent restored panes in the same project share a single hash check.
+    var launchChecks: [String:[@MainActor (Bool) -> Void]] = [:]
     /// Persistence is off until restore finished (so restore doesn't save half a layout).
     var persistenceEnabled = false
 
@@ -524,6 +526,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         if let bin = paths.binDir?.path {
             let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
             env["PATH"] = bin + ":" + path
+            env["FSTERM_HOOK"] = paths.hookBinary
             // FS Terminal: agent CLIs open pages through $BROWSER (Claude Code's artifacts): the
             // side browser, or the default one (fsterm-open decides with the app, `open` otherwise).
             if FileManager.default.isExecutableFile(atPath: bin + "/fsterm-open") { env["BROWSER"] = bin + "/fsterm-open" }
@@ -533,11 +536,27 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let replay = extraEnvironment.filter { HookClient.replayable($0.key) }
         env.merge(replay) { $1 }
         let validCwd = cwd.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
+        let managed = initialInput == nil ? nil : validCwd.flatMap { project(containing: $0) }
+            .flatMap { RulesyncAdapter.active($0.path) ? $0 : nil }
         let opts = SurfaceOptions(command: command ?? paths.paneCommand, workingDirectory: validCwd,
-                                  environment: env, initialInput: initialInput)
+                                  environment: env, initialInput: managed == nil ? initialInput : nil)
         let surface = SurfaceView(app: runtime.app!, options: opts)
         surface.focusDidChange(false)
         let pane = Pane(id: id, surface: surface)
+        if let managed, let initialInput {
+            surface.inputHeld = true
+            prepareProject(managed) { [weak self, weak pane] proceed in
+                guard let self, let pane, self.pane(id: pane.id) === pane else { return }
+                pane.surface.inputHeld = false
+                if proceed {
+                    pane.surface.sendText(initialInput)
+                } else {
+                    pane.launchCommand = nil
+                    pane.relaunchingSessionID = nil
+                    self.resetAfterClaude(pane)
+                }
+            }
+        }
         pane.cwd = validCwd
         if let c = validCwd { pane.branch = GitBranch.read(cwd: c) }
         surface.onProgramStatus = { [weak self, weak pane] status in
@@ -610,7 +629,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         "KITTY_LISTEN_ON", "ALACRITTY_SOCKET", "ALACRITTY_LOG", "ALACRITTY_WINDOW_ID", "WEZTERM_PANE",
         "WEZTERM_UNIX_SOCKET", "WEZTERM_EXECUTABLE", "WEZTERM_CONFIG_DIR", "WEZTERM_CONFIG_FILE",
         "ITERM_SESSION_ID", "ITERM_PROFILE", "WT_SESSION", "VSCODE_INJECTION", "COLORFGBG",
-        "LMUX_PANE_ID", "LMUX_PANE_NONCE", "LMUX_PANE_TOKEN", "LMUX_SOCKET", "LMUX_CONTROL_SOCKET", "CLAUDE_PID",
+        "LMUX_PANE_ID", "LMUX_PANE_NONCE", "LMUX_PANE_TOKEN", "LMUX_SOCKET", "LMUX_CONTROL_SOCKET", "FSTERM_HOOK", "CLAUDE_PID",
     ]
     nonisolated static let inheritedPrefixes = ["CLAUDE_CODE_", "CMUX_", "GHOSTTY_", "ITERM_", "KITTY_", "WEZTERM_", "VSCODE_",
                                     "TERMINAL_EMULATOR"]
@@ -752,7 +771,13 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             model.selectionAnchorID = ws.id
             let dock = mosaicBrowserOwner()
             model.selectedID = ws.id
-            if mosaicBrowserOwner() !== dock { rebuildContent() } else { refreshMosaicChrome(); root.updateHeader() }
+            if mosaicBrowserOwner() !== dock {
+                rebuildContent()
+            } else {
+                refreshMosaicChrome()
+                root.updateHeader()
+                for p in ws.visiblePanes where onScreen(p) { showPendingRewindNote(p) }
+            }
             focusCurrent()
             scheduleSave()
             return
@@ -819,7 +844,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         guard !headless else { return }
         let alert = NSAlert()
         alert.messageText = "Rename Workspace"
-        alert.informativeText = "Leave empty to follow the terminal title."
+        alert.informativeText = "Leave empty to use the model or terminal title."
         let field = NSTextField(string: ws.customTitle ?? "")
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         alert.accessoryView = field
@@ -1040,7 +1065,16 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             for t in tiles {
                 m.add(MosaicTileView(tile: t, body: workspaceBody(t.shown), selected: t.shown === ws, controller: self))
             }
-            let sizeKey = (ws.projectID ?? "-") + "/\(tiles.count)"
+            let projectKey = ws.projectID ?? "-"
+            if let placement = model.mosaicPlacements[projectKey], tiles.count > 1,
+               tiles.contains(where: { $0.cli == placement.pinned }) {
+                m.edge = placement.edge
+            }
+            let sizeKey = projectKey + "/\(tiles.count)" + (m.edge.map { "/" + $0.rawValue } ?? "")
+            m.onMove = { [weak self, weak m] cli, move in
+                guard let self, let m, self.mosaicView === m else { return }
+                self.moveMosaicTile(cli,move)
+            }
             m.sizes = model.mosaicSizes[sizeKey] ?? MosaicSizes()
             m.onResize = { [weak self] s in
                 guard let self else { return }

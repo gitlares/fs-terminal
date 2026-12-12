@@ -39,12 +39,13 @@ extension LmuxController {
         let members = model.workspaces.filter { $0.projectID == sel.projectID }
         for w in members { model.tileKeys[w.id] = tileCLI(w) }
         guard model.mosaic, members.count > 1 else { return nil }
-        return model.cliGroups(members).map { g in
+        let tiles = model.cliGroups(members).map { g in
             let key = (sel.projectID ?? "-") + "/" + g.cli
             if g.members.contains(where: { $0 === sel }) { model.tileShown[key] = sel.id }
             return MosaicTile(key: key, cli: g.cli, members: g.members,
                               shown: g.members.first { $0.id == model.tileShown[key] } ?? g.members[0])
         }
+        return model.mosaicPlacements[sel.projectID ?? "-"]?.arranged(tiles) ?? tiles
     }
 
     /// On screen: the selected workspace, or another tile of its mosaic.
@@ -70,12 +71,19 @@ extension LmuxController {
 
     /// Mosaic sizes survive a relaunch (a small JSON in the app's defaults).
     func loadMosaicSizes() {
+        if let data = defaults.data(forKey:"mosaicPlacements"),
+           let placements = try? JSONDecoder().decode([String:MosaicPlacement].self,from:data) {
+            model.mosaicPlacements = placements
+        }
         guard let d = defaults.data(forKey: "mosaicSizes"),
               let v = try? JSONDecoder().decode([String: MosaicSizes].self, from: d) else { return }
         model.mosaicSizes = v
     }
 
     func saveMosaicSizes() {
+        if let data = try? JSONEncoder().encode(model.mosaicPlacements) {
+            defaults.set(data,forKey:"mosaicPlacements")
+        }
         // Evened-out entries are the default: not worth keeping.
         let keep = model.mosaicSizes.filter { $0.value != MosaicSizes() }
         if let d = try? JSONEncoder().encode(keep) { defaults.set(d, forKey: "mosaicSizes") }
@@ -155,9 +163,65 @@ final class MosaicView: NSView {
     private let grab: CGFloat = 3
     private let minSide: CGFloat = 90
 
-    private var shape: (cols: Int, rows: Int, inRow: [Int]) {
-        let n = tiles.count, cols = Self.columns(n), rows = max(1, (n + cols - 1) / cols)
-        return (cols, rows, (0..<rows).map { $0 == rows - 1 ? n - $0 * cols : cols })
+    var edge: MosaicEdge?
+    var onMove: ((String,MosaicMove) -> Void)?
+    private var highlight: NSView?
+
+    func drop(at p: NSPoint, from source: MosaicTileView) -> (move:MosaicMove, rect:NSRect)? {
+        guard bounds.contains(p), tiles.count > 1 else { return nil }
+        let distances: [(MosaicEdge,CGFloat)] = [(.left,p.x),(.right,bounds.width-p.x),
+                                               (.top,p.y),(.bottom,bounds.height-p.y)]
+        if let (side,distance) = distances.min(by: { $0.1 < $1.1 }),
+           distance < min(44,min(bounds.width,bounds.height)*0.12) {
+            let bands = Self.bands(tiles.count,side).count
+            let extent = side.vertical ? bounds.width:bounds.height
+            let depth = max(0,(extent - Self.gap * CGFloat(bands+1)) / CGFloat(bands))
+            let offset = side.first ? Self.gap:extent - Self.gap - depth
+            var frame = bounds.insetBy(dx:Self.gap,dy:Self.gap)
+            if side.vertical { frame.origin.x = offset; frame.size.width = depth }
+            else { frame.origin.y = offset; frame.size.height = depth }
+            return (.dock(side),frame)
+        }
+        guard let target = tiles.first(where: { $0.frame.contains(p) }), target !== source else { return nil }
+        return (.swap(target.cli),target.frame)
+    }
+
+    func previewDrop(at p:NSPoint, from source:MosaicTileView) {
+        guard let target = drop(at:p,from:source) else { hideDrop(); return }
+        if highlight == nil {
+            let view = NSView()
+            view.wantsLayer = true
+            view.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.21).cgColor
+            view.layer?.borderColor = NSColor.controlAccentColor.cgColor
+            view.layer?.borderWidth = 2
+            view.layer?.cornerRadius = 8
+            addSubview(view,positioned:.above,relativeTo:nil)
+            highlight = view
+        }
+        highlight?.frame = target.rect
+    }
+
+    func hideDrop() { highlight?.removeFromSuperview(); highlight = nil }
+
+    // For side docking the same layout runs with the two axes exchanged.
+    static func bands(_ count:Int,_ edge:MosaicEdge?) -> [Int] {
+        guard count > 1 else { return [count] }
+        let free = count - (edge == nil ? 0:1)
+        let across = edge != nil && free == 3 ? 3:columns(free)
+        var rows = stride(from:0,to:free,by:across).map { min(across,free-$0) }
+        if let edge { rows.insert(1,at:edge.first ? 0:rows.count) }
+        return rows
+    }
+
+    private var vertical: Bool { edge?.vertical == true }
+    private var width: CGFloat { vertical ? bounds.height:bounds.width }
+    private var height: CGFloat { vertical ? bounds.width:bounds.height }
+    private func physical(_ rect:NSRect) -> NSRect {
+        vertical ? NSRect(x:rect.minY,y:rect.minX,width:rect.height,height:rect.width):rect
+    }
+    private var shape: (rows:Int,inRow:[Int]) {
+        let bands = Self.bands(tiles.count,edge)
+        return (bands.count,bands)
     }
 
     /// `sizes` in the current shape (equal shares wherever they don't fit it).
@@ -177,22 +241,22 @@ final class MosaicView: NSView {
         gutters = []
         guard !tiles.isEmpty else { return }
         let s = shape, f = fitted(), g = Self.gap
-        let availH = max(0, bounds.height - g * CGFloat(s.rows + 1))
+        let availH = max(0,height - g * CGFloat(s.rows + 1))
         var y = g, i = 0
         for r in 0..<s.rows {
-            let h = (availH * f.rows[r]).rounded()
-            let availW = max(0, bounds.width - g * CGFloat(s.inRow[r] + 1))
+            let h = max(0,r == s.rows-1 ? height-g-y:(availH * f.rows[r]).rounded())
+            let availW = max(0,width - g * CGFloat(s.inRow[r] + 1))
             var x = g
             for c in 0..<s.inRow[r] {
-                let w = c == s.inRow[r] - 1 ? bounds.width - g - x : (availW * f.cols[r][c]).rounded()
-                tiles[i].frame = NSRect(x: x, y: y, width: max(0, w), height: max(0, r == s.rows - 1 ? bounds.height - g - y : h))
+                let w = max(0,c == s.inRow[r]-1 ? width-g-x:(availW * f.cols[r][c]).rounded())
+                tiles[i].frame = physical(NSRect(x:x,y:y,width:w,height:h))
                 x += w
-                if c < s.inRow[r] - 1 { gutters.append((.col(r, c), NSRect(x: x, y: y, width: g, height: tiles[i].frame.height))) }
+                if c < s.inRow[r]-1 { gutters.append((.col(r,c),physical(NSRect(x:x,y:y,width:g,height:h)))) }
                 x += g
                 i += 1
             }
-            y += tiles[i - 1].frame.height
-            if r < s.rows - 1 { gutters.append((.row(r), NSRect(x: 0, y: y, width: bounds.width, height: g))) }
+            y += h
+            if r < s.rows-1 { gutters.append((.row(r),physical(NSRect(x:0,y:y,width:width,height:g)))) }
             y += g
         }
         window?.invalidateCursorRects(for: self)
@@ -212,8 +276,9 @@ final class MosaicView: NSView {
 
     override func resetCursorRects() {
         for (gt, r) in gutters {
-            if case .col = gt { addCursorRect(r.insetBy(dx: -grab, dy: 0), cursor: .resizeLeftRight) }
-            else { addCursorRect(r.insetBy(dx: 0, dy: -grab), cursor: .resizeUpDown) }
+            let horizontal: Bool
+            if case .col = gt { horizontal = !vertical } else { horizontal = vertical }
+            addCursorRect(r.insetBy(dx:-grab,dy:-grab),cursor:horizontal ? .resizeLeftRight:.resizeUpDown)
         }
     }
 
@@ -232,23 +297,26 @@ final class MosaicView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard let gt = dragging else { return }
-        let p = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
+        let p = vertical ? NSPoint(x:point.y,y:point.x):point
         let s = shape, g = Self.gap
         var f = sizes
         switch gt {
         case .row(let r):
-            let avail = max(1, bounds.height - g * CGFloat(s.rows + 1))
+            let avail = max(1, height - g * CGFloat(s.rows + 1))
             let start = g + (0..<r).reduce(CGFloat(0)) { $0 + avail * f.rows[$1] + g }
             let pair = avail * (f.rows[r] + f.rows[r + 1])
-            let first = min(max(p.y - start, minSide), max(minSide, pair - minSide))
+            let limit = min(minSide,pair / 2)
+            let first = min(max(p.y - start, limit),pair - limit)
             let total = f.rows[r] + f.rows[r + 1]
             f.rows[r] = first / avail
             f.rows[r + 1] = total - f.rows[r]
         case .col(let r, let c):
-            let avail = max(1, bounds.width - g * CGFloat(s.inRow[r] + 1))
+            let avail = max(1, width - g * CGFloat(s.inRow[r] + 1))
             let start = g + (0..<c).reduce(CGFloat(0)) { $0 + avail * f.cols[r][$1] + g }
             let pair = avail * (f.cols[r][c] + f.cols[r][c + 1])
-            let first = min(max(p.x - start, minSide), max(minSide, pair - minSide))
+            let limit = min(minSide,pair / 2)
+            let first = min(max(p.x - start, limit),pair - limit)
             let total = f.cols[r][c] + f.cols[r][c + 1]
             f.cols[r][c] = first / avail
             f.cols[r][c + 1] = total - f.cols[r][c]
@@ -274,6 +342,7 @@ struct MosaicSizes: Codable, Equatable {
 /// shown terminal. The selected tile has the accent ring.
 final class MosaicTileView: NSView {
     static let headerHeight: CGFloat = 26
+    var cli: String { header.rootView.tile.cli }
     let shownID: String
     let header: NSHostingView<MosaicTileHeader>
     let body: NSView
@@ -354,12 +423,14 @@ struct MosaicTileHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            AgentLogo(cli: tile.cli)
-            Text(tile.members.count > 1 ? "\(tile.name) · \(tile.members.count)" : tile.name)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(selected ? .primary : .secondary)
-                .lineLimit(1)
-                .fixedSize()
+            HStack(spacing:6) {
+                AgentLogo(cli: tile.cli)
+                Text(tile.members.count > 1 ? "\(tile.name) · \(tile.members.count)" : tile.name)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(selected ? .primary : .secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }.frame(maxHeight:.infinity).overlay { MosaicHandle() }
             if tile.members.count > 1 {
                 HStack(spacing: 2) {
                     ForEach(Array(tile.members.enumerated()), id: \.element.id) { i, w in
@@ -370,8 +441,10 @@ struct MosaicTileHeader: View {
                 }
                 .layoutPriority(-1)
             }
-            Spacer(minLength: 4)
-            MosaicStatePill(display: tile.shown.display)
+            HStack(spacing:6) {
+                Spacer(minLength: 4)
+                MosaicStatePill(display: tile.shown.display)
+            }.frame(maxHeight:.infinity).overlay { MosaicHandle() }
             MosaicHeaderButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Show only this terminal (⇧⌘↩)") {
                 controller.select(tile.shown)
                 controller.setMosaic(false)

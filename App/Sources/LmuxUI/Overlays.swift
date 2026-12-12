@@ -339,6 +339,7 @@ final class LinkBanner: NSView {
 
 /// A confirm card: message, detail, Cancel (esc) and a primary button (⏎).
 final class ConfirmCard: PanelView {
+    var centered = false
     let message = NSTextField(wrappingLabelWithString: "")
     let detail = NSTextField(wrappingLabelWithString: "")
     let cancel: OverlayButton
@@ -594,10 +595,6 @@ final class PaneOverlayView: FlippedView {
     var inputRuleRow: (top: CGFloat, height: CGFloat)?
     /// Where Claude's input rule starts (overlay x: the terminal's left padding).
     var inputRuleStart: CGFloat = 14
-    /// Vertical runs of blank terminal rows (top, bottom): where a card can sit without
-    /// covering Claude's output. Set when a card is shown.
-    var freeRuns: [(top: CGFloat, bottom: CGFloat)] = []
-
     override init(frame: NSRect) {
         super.init(frame: frame)
         inputLabel.isHidden = true
@@ -677,7 +674,9 @@ final class PaneOverlayView: FlippedView {
             let w = min(W - 24, max(360, c.naturalWidth))
             let h = c.height(forWidth: w)
             let rule = inputRuleRow.map { $0.top } ?? (H - 8)
-            c.frame = NSRect(x: 12, y: max(8, rule - 6 - h), width: w, height: h)
+            c.frame = c.centered
+                ? NSRect(x: floor((W - w) / 2), y: max(0, floor((H - h) / 2)), width: w, height: h)
+                : NSRect(x: 12, y: max(8, rule - 6 - h), width: w, height: h)
         }
         if let f = findBar {
             let w = min(FindBar.size.width, W - 24)

@@ -368,7 +368,9 @@ extension LmuxController {
     /// The pane shows again after a rewind stopped while it was hidden: Claude's menu left open is
     /// closed now (Esc, input held meanwhile: a Return there could restore code), then the note.
     func showPendingRewindNote(_ pane: Pane) {
-        if pane.rewindMenuLeftOpen, !pane.busy {
+        // A visible but inactive mosaic tile cannot receive the menu dismissal.
+        guard onScreen(pane), !pane.busy else { return }
+        if pane.rewindMenuLeftOpen {
             pane.rewindMenuLeftOpen = false
             pane.busy = true
             pane.surface.inputHeld = true

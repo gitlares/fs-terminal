@@ -126,6 +126,8 @@ public final class Pane: Identifiable {
     public var resumeEnvironment: [String: String] = [:]
     /// That session's transcript (hook `transcript_path`; Codex: its rollout file).
     public var transcriptPath: String?
+    /// Latest model reported by the active session.
+    var sessionModel: String?
     /// The last reply as the agent reported it (Stop `last_assistant_message`), for Copy original.
     @ObservationIgnored var lastReply: String?
     /// When that reply came, and when the pane's last prompt was submitted: a reply from before
@@ -526,7 +528,7 @@ public final class Workspace: Identifiable {
         let shown = title
         func own(_ p: Pane) -> String {
             let t = p.headerTitle
-            return t == shown ? (running(p) ?? t) : t
+            return !p.titleState.isManual && t == shown ? (running(p) ?? t) : t
         }
         let groups = Dictionary(grouping: panes.enumerated(), by: { own($0.element) })
         for (title, members) in groups {
@@ -586,6 +588,8 @@ public final class Workspace: Identifiable {
     /// CLI, by what it's on, else "Session N".
     func sidebarTitle(nestedAt index: Int?) -> String {
         if let t = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return Pane.displayTitle(t) }
+        if primary?.titleState.isManual == true { return baseTitle }
+        if let name = primary?.sessionModel { return Pane.displayTitle(name) }
         if let index {
             return titleIsFolder && cliKey != "shell" ? "Session \(index + 1)" : baseTitle
         }
@@ -802,6 +806,7 @@ public final class AppModel {
     @ObservationIgnored var tileShown: [String: String] = [:]
     @ObservationIgnored var tileKeys: [String: String] = [:]
     /// FS Terminal: mosaic sizes the user dragged, by project id + "/" + tile count.
+    @ObservationIgnored var mosaicPlacements: [String: MosaicPlacement] = [:]
     @ObservationIgnored var mosaicSizes: [String: MosaicSizes] = [:]
     /// FS Terminal: the sidebar's CLI groups the user folded (project id + "/" + CLI).
     public var collapsedCLIGroups: Set<String> = []
@@ -860,6 +865,15 @@ public final class AppModel {
 
     func markAllNotificationsRead() {
         for i in notifications.indices where !notifications[i].read { notifications[i].read = true }
+    }
+
+    // A project shares its dock. Loose workspaces each have a separate one.
+    var hasActiveClaude: Bool {
+        guard let selected else { return false }
+        return workspaces.contains { ws in
+            (ws === selected || (selected.projectID != nil && ws.projectID == selected.projectID))
+                && ws.panes.contains { $0.agentName == "claude" }
+        }
     }
 
     public var selected: Workspace? { workspaces.first { $0.id == selectedID } }

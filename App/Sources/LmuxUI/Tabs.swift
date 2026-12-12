@@ -177,7 +177,7 @@ extension LmuxController {
         showCard(anchor, message: Self.bold("Close \(list.count) \(list.count == 1 ? "tab" : "tabs")? ", names,
                                             busy.count == 1 ? " is still running." : " are still running."),
                  detail: busy.count == 1 ? "Closing terminates the process." : "Closing terminates the processes.",
-                 confirmTitle: list.count == 1 ? "Close" : "Close \(list.count)",
+                 confirmTitle: list.count == 1 ? "Close" : "Close \(list.count)", centered: true,
                  onConfirm: { [weak self] in
                      guard let self else { return }
                      for p in list where p.workspace != nil { self.closePane(p) }

@@ -53,6 +53,7 @@ public final class TranscriptIndex: @unchecked Sendable {
     /// Times the file was read from the start.
     public private(set) var fullReads = 0
     public private(set) var customTitle: String?
+    public private(set) var modelName: String?
     public private(set) var aiTitle: String?
     /// Current turn list (recomputed after each `update()` that saw new lines).
     public private(set) var turns: [Turn] = []
@@ -141,6 +142,7 @@ public final class TranscriptIndex: @unchecked Sendable {
         pointer = nil
         customTitle = nil
         aiTitle = nil
+        modelName = nil
         indexedBytes = 0
         tailFP = Data()
         turns = []
@@ -193,6 +195,8 @@ public final class TranscriptIndex: @unchecked Sendable {
            let f = r["filePath"] as? String {
             n.createdFiles.append(f)
         }
+        if n.isAssistant, !n.isSidechain, let name = message?["model"] as? String,
+           !name.isEmpty, name.utf8.count <= 128, !name.hasPrefix("<") { modelName = name }
         if n.isAssistant, let blocks = message?["content"] as? [[String: Any]] {
             n.messageID = message?["id"] as? String
             let texts = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }

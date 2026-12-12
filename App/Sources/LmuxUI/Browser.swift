@@ -247,6 +247,9 @@ extension LmuxController {
         // now; a hibernated one reloads its page first.
         let woke = !b.hasView
         _ = b.view
+        if op != "browser_close" && op != "browser_console" && op != "browser_navigate" {
+            b.ensureWebView()
+        }
         scheduleHibernation(b)
         if woke, b.url != nil, !["browser_navigate", "browser_console", "browser_close"].contains(op) {
             var started = false

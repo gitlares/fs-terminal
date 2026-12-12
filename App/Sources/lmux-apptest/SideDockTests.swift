@@ -13,6 +13,23 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         let project = c.addProject(path: dir.path, openTerminal: false)
         let a = c.newWorkspace(project: project)
         let b = c.newWorkspace(project: project)
+        let pane = a.panes[0]
+        pane.claudeSessionID = "test"
+        pane.agentKind = .codex
+        pane.sessionModel = "gpt-test"
+        r.check("Codex model without Claude artifacts", !c.model.hasActiveClaude && a.sidebarTitle(nestedAt: nil) == "gpt-test")
+        c.renameWorkspace(a, to: "Review")
+        r.check("manual title wins", a.sidebarTitle(nestedAt: 0) == "Review")
+        c.renameWorkspace(a, to: nil)
+        pane.agentKind = .claude
+        r.check("Claude enables artifacts for sibling terminal", c.model.hasActiveClaude)
+        c.select(original)
+        r.check("Claude artifacts stay in their project", !c.model.hasActiveClaude)
+        c.select(a)
+        c.select(b)
+        pane.claudeSessionID = nil
+        pane.sessionModel = nil
+        r.check("disconnect removes artifacts", !c.model.hasActiveClaude)
         let choices = c.terminalChoices()
         r.check("previous terminal is first", choices.first?.id == a.panes[0].id)
         // AppKit moves an offscreen parent onto a display when attaching a sheet.
@@ -90,11 +107,14 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         r.check("saved UTF-8 source", (try? String(contentsOf: file, encoding: .utf8)) == "# draft")
         let agent = c.attachBrowser(to: a, profile: .agent, url: nil)
         c.select(a)
+        r.check("blank tab defers WebKit", agent.hasView && agent.webView == nil)
+        let page = dir.appendingPathComponent("button.html")
+        try Data("<button onclick=\"this.innerText='Updated'\">First</button>".utf8).write(to: page)
+        r.check("first navigation creates web view", agent.open(page, typed: false) == nil && agent.webView != nil)
         let live = agent.webView
         c.select(b)
         r.check("agent tab retains WebKit instance", live != nil && b.browser?.webView === live && c.targetBrowser([:], caller: b) === agent)
         r.check("other workspace cannot request by ID", c.targetBrowser(["browser": agent.id], caller: original) == nil)
-        live?.loadHTMLString("<button onclick=\"this.innerText='Updated'\">First</button>", baseURL: nil)
         let loaded = await waitFor(5) { live?.isLoading == false }
         r.check("agent page loaded", loaded)
         response = [:]

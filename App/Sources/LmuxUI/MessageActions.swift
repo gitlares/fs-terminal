@@ -61,6 +61,7 @@ final class TranscriptCache: @unchecked Sendable {
         let stamp: FileStamp?
         let customTitle: String?
         let aiTitle: String?
+        let modelName: String?
         let bytesParsed: Int
         let fullReads: Int
     }
@@ -93,7 +94,7 @@ final class TranscriptCache: @unchecked Sendable {
                 let stamp = FileStamp.of(path)
                 guard (try? autoreleasepool { try idx.update() }) != nil else { c.resume(returning: nil); return }
                 c.resume(returning: Snapshot(turns: idx.turns, stamp: stamp, customTitle: idx.customTitle,
-                                             aiTitle: idx.aiTitle, bytesParsed: idx.bytesParsed, fullReads: idx.fullReads))
+                                             aiTitle: idx.aiTitle, modelName: idx.modelName, bytesParsed: idx.bytesParsed, fullReads: idx.fullReads))
             }
         }
     }
@@ -110,7 +111,7 @@ final class TranscriptCache: @unchecked Sendable {
                 if title == nil, withTitle, let id = r.meta.id, let home = CodexRollout.codexHome(ofRollout: path) {
                     title = CodexThreadNames.name(of: id, in: CodexThreadNames.file(codexHome: home))
                 }
-                c.resume(returning: Snapshot(turns: r.turns, stamp: stamp, customTitle: nil, aiTitle: title,
+                c.resume(returning: Snapshot(turns: r.turns, stamp: stamp, customTitle: nil, aiTitle: title, modelName: r.modelName,
                                              bytesParsed: r.bytesParsed, fullReads: r.fullReads))
             }
         }
@@ -380,22 +381,6 @@ extension LmuxController {
         if active { hideHoverActions(pane) }
     }
 
-    /// Blank row runs of the viewport (overlay coordinates), for placing cards.
-    func freeRuns(_ pane: Pane) -> [(top: CGFloat, bottom: CGFloat)] {
-        let (rows, h) = pane.surface.viewportRows()
-        var out: [(CGFloat, CGFloat)] = []
-        var start: CGFloat?
-        for r in rows {
-            if r.text.trimmingCharacters(in: .whitespaces).isEmpty {
-                if start == nil { start = r.top }
-            } else if let s = start {
-                out.append((s, r.top)); start = nil
-            }
-        }
-        if let s = start, let last = rows.last { out.append((s, max(last.top + h, pane.view.overlay.bounds.height))) }
-        return out
-    }
-
     /// Turn the hover pill currently acts on (tests and the buttons).
     func hoveredTurn(_ pane: Pane) -> Int? {
         guard let bar = pane.view.overlay.turnBar, bar.shown else { return nil }
@@ -508,7 +493,7 @@ extension LmuxController {
     // MARK: - Cards and notes
 
     func showCard(_ pane: Pane, message: NSAttributedString, detail: String,
-                  confirmTitle: String, passive: Bool = false, onConfirm: @escaping () -> Void, onCancel: (() -> Void)? = nil) {
+                  confirmTitle: String, centered: Bool = false, passive: Bool = false, onConfirm: @escaping () -> Void, onCancel: (() -> Void)? = nil) {
         dismissCard(pane)
         hideHoverActions(pane)
         let ws = pane.workspace
@@ -525,7 +510,7 @@ extension LmuxController {
                 self.dismissCard(pane)
                 onConfirm()
             })
-        pane.view.overlay.freeRuns = freeRuns(pane)
+        card.centered = centered
         pane.view.overlay.addSubview(card)
         pane.view.overlay.card = card
         pane.view.overlay.needsLayout = true
@@ -791,7 +776,7 @@ extension LmuxController {
         if pane.pinned, pane.workspace?.root.find(pane)?.hasStrip == true { NSSound.beep(); return }
         guard let running = runningProcess(pane) else { closePane(pane); return }
         showCard(pane, message: Self.bold("Close this pane? ", running, " is still running."),
-                 detail: "Closing it terminates the process.", confirmTitle: "Close",
+                 detail: "Closing it terminates the process.", confirmTitle: "Close", centered: true,
                  onConfirm: { [weak self, weak pane] in
                      guard let self, let pane else { return }
                      self.closePane(pane)

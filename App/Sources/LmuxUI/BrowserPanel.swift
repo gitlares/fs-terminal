@@ -67,7 +67,7 @@ public final class BrowserPanel: SplitRatio {
     var hasPopups: Bool { delegate?.hasPopups ?? false }
 
     static let consoleCap = 300
-    /// The toolbar's grid button: the user's Claude artifacts (claude.ai/artifacts lists them all).
+    /// Artifacts popover: the user's Claude artifacts (claude.ai/artifacts lists them all).
     static let artifactsGallery = URL(string: "https://claude.ai/artifacts")!
     static let claudeSignIn = URL(string: "https://claude.ai/login")!
     /// The agents' cookie jar (fixed, so their localhost logins survive a relaunch).
@@ -119,19 +119,22 @@ public final class BrowserPanel: SplitRatio {
     })();
     """#
 
-    /// Made the first time the browser is shown: this is where WebKit starts.
+    /// Blank tabs only need the address bar until their first navigation.
     var view: BrowserView {
         if let v = _view { return v }
         let v = BrowserView(panel: self)
         _view = v
         if markdown != nil { return v }
-        let wv = makeWebView()
-        v.attach(wv)
         if let url { open(url, typed: false) }
         return v
     }
 
     var hasView: Bool { _view != nil }
+
+    func ensureWebView() {
+        guard webView == nil, markdown == nil, let v = _view else { return }
+        v.attach(makeWebView())
+    }
 
     private func makeWebView() -> WKWebView {
         let cfg = WKWebViewConfiguration()
@@ -230,11 +233,13 @@ public final class BrowserPanel: SplitRatio {
                 return "local file outside this project's folders: \(url.path)"
             }
             self.url = url
+            ensureWebView()
             guard let wv = webView else { return nil }
             wv.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
             return nil
         }
         self.url = url
+        ensureWebView()
         webView?.load(URLRequest(url: url))
         onChange?()
         return nil
@@ -458,13 +463,24 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         guard let w = self?.webView else { return }
         if w.isLoading { w.stopLoading() } else { w.reload() }
     }
-    private lazy var gallery = button("square.grid.2x2", "Your Claude artifacts") { [weak self] in
-        guard let p = self?.panel else { return }
-        _ = p.open(BrowserPanel.artifactsGallery, typed: false)
+    private lazy var more = button("ellipsis.circle", "Page actions") { [weak self] in self?.pageMenu() }
+
+    private func pageMenu() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if document == nil {
+            let capture = menu.addItem(withTitle: "Copy Screenshot and Save to Downloads", action: #selector(screenshot), keyEquivalent: "")
+            capture.target = self
+            capture.isEnabled = webView != nil
+        }
+        let external = menu.addItem(withTitle: "Open in Default Browser", action: #selector(openExternal), keyEquivalent: "")
+        external.target = self
+        external.isEnabled = panel?.url != nil
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: more.bounds.maxY), in: more)
     }
-    private lazy var shot = button("camera", "Screenshot to clipboard and Downloads") { [weak self] in self?.screenshot() }
-    private lazy var external = button("safari", "Open in default browser") { [weak self] in
-        if let u = self?.panel?.url { NSWorkspace.shared.open(u) }
+
+    @objc private func openExternal() {
+        if let u = panel?.url { NSWorkspace.shared.open(u) }
     }
     private lazy var share = button("person.badge.key", "Let agents read this page (snapshot, screenshot)") { [weak self] in
         guard let p = self?.panel else { return }
@@ -504,7 +520,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
             let view = MarkdownView(doc)
             document = view
             addSubview(view)
-            for v: NSView in [back, forward, reload, address, gallery, shot] { v.isHidden = true }
+            for v: NSView in [back, forward, reload, address] { v.isHidden = true }
             bar.addSubview(mode)
             bar.addSubview(save)
         }
@@ -518,7 +534,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         badge.font = .systemFont(ofSize: 10, weight: .medium)
         badge.textColor = T.Colors.textTertiary.nsColor
         badge.toolTip = "Agents' browser: its own cookies, none of yours"
-        for v: NSView in [back, forward, reload, address, badge, gallery, shot, external, share, maximize, close] { bar.addSubview(v) }
+        for v: NSView in [back, forward, reload, address, badge, more, share, maximize, close] { bar.addSubview(v) }
         badge.isHidden = panel.profile != .agent
         share.isHidden = panel.profile != .personal
         refresh()
@@ -587,7 +603,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         var x: CGFloat = 6
         for b in [back, forward, reload] { b.frame = NSRect(x: x, y: y, width: s, height: s); x += s + 2 }
         var right = bounds.width - 6
-        for b in [close, maximize, share, external, shot, gallery] where !b.isHidden {
+        for b in [close, maximize, share, more] where !b.isHidden {
             right -= s
             b.frame = NSRect(x: right, y: y, width: s, height: s)
             right -= 2
@@ -633,7 +649,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         address.currentEditor()?.selectAll(nil)
     }
 
-    private func screenshot() {
+    @objc private func screenshot() {
         panel?.screenshot { data in
             guard let data else { return NSSound.beep() }
             let pb = NSPasteboard.general

@@ -129,7 +129,7 @@ extension LmuxController {
     }
 
     public func refreshClaudeArtifacts(force: Bool = false) {
-        guard settings.claudeArtifacts, !headless, model.claudeArtifactsStatus != .loading else { return }
+        guard model.hasActiveClaude, settings.claudeArtifacts, !headless, model.claudeArtifactsStatus != .loading else { return }
         if !force, let t = model.claudeArtifactsAt, Date().timeIntervalSince(t) < Self.artifactsRefreshInterval { return }
         model.claudeArtifactsStatus = .loading
         let reader = ArtifactGalleryReader()

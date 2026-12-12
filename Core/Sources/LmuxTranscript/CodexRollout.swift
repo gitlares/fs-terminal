@@ -36,6 +36,7 @@ public final class CodexRollout: @unchecked Sendable {
     public private(set) var bytesParsed = 0
     public private(set) var fullReads = 0
 
+    public var modelName: String? { acc.modelName }
     private var acc = Accumulator(keepText: false)
     private var indexedBytes = 0
     private var inode = 0
@@ -244,6 +245,7 @@ public final class CodexRollout: @unchecked Sendable {
 
         let keepText: Bool
         var meta = Meta()
+        var modelName: String?
         var threadName: String?
         var recs: [Rec] = []
         var firstTimestamp: Date?
@@ -286,6 +288,8 @@ public final class CodexRollout: @unchecked Sendable {
                 if let s = p["source"] as? [String: Any], s["subagent"] != nil { meta.isSubagent = true }
                 return
             }
+            if o["type"] as? String == "turn_context", let name = p?["model"] as? String,
+               !name.isEmpty, name.utf8.count <= 128 { modelName = name }
             if p?["type"] as? String == "thread_name_updated", let n = p?["thread_name"] as? String,
                !n.trimmingCharacters(in: .whitespaces).isEmpty {
                 threadName = n

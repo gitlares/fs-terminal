@@ -6,7 +6,7 @@
 
 <p align="center">
   A fast, simple, native macOS terminal for agent CLIs, organized by project,<br>
-  with shared browser tabs, Markdown editing and a keyboard shortcut to any terminal.
+  with a flexible mosaic, shared browser tabs and per-project agent settings.
 </p>
 
 <p align="center">
@@ -20,6 +20,17 @@
   <a href="https://gitlares.github.io/fs-terminal/"><b>Website</b></a> ·
   <a href="https://github.com/gitlares/fs-terminal/releases"><b>Download</b></a> ·
   <a href="CHANGELOG.md"><b>What's new</b></a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/atlas-dark.png">
+  <img src="docs/atlas-light.png" alt="Claude Code and Codex working side by side in the Atlas project, with Studio and Docs in the sidebar" width="1220">
+</picture>
+
+<p align="center">
+  <a href="https://gitlares.github.io/fs-terminal/#demo">Watch the 14-second demo</a> ·
+  <a href="docs/atlas-dark.png">Dark</a> · <a href="docs/atlas-light.png">Light</a> ·
+  <a href="docs/project-configuration.md">Configure your agents</a>
 </p>
 
 ---
@@ -62,8 +73,8 @@ Marketing
   **Run Command…** (any CLI) and New Browser. **Install Agent** lists the missing ones: FS Terminal
   shows the vendor's official install command, and after you confirm runs it in a new terminal in
   the project's folder, then starts the agent (sign-in happens there, with the agent). Nothing is
-  bundled or downloaded by the app itself. Agents are plain processes in a normal pane, so agent
-  states, notifications and History work for all of them. To add your own commands to the menu:
+  bundled for the agent itself. Activity signals depend on the CLI. Session history and resume
+  are available for Claude and Codex. To add your own commands to the menu:
   `defaults write dev.fsterminal.app agents -array "npm run dev" aider`
 - Rename, reorder (Move Up / Down), collapse and remove projects from the header's context menu.
   Drag workspaces within a project, or right-click a row → **Move to …**.
@@ -75,6 +86,27 @@ Marketing
 - Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
   stored, and there is no sync with ChatGPT or Claude Projects.
 
+### Project Configuration
+
+Right-click a project and choose **Project Configuration…**. Under **Agents**, choose activity
+hooks or inspect the MiniMax and Kimi profile templates.
+
+Pick a folder, import existing files and review the proposed changes. **Rules & Guardrails**
+separates project instructions from native permissions and hooks. **Skills** keeps scripts
+and references with each skill. **MCP** manages stdio and HTTP servers. Expand **Agents**
+to inspect files and changes per CLI. Restore the last sync from the same window.
+
+The optional Rulesync adapter requires Node.js 22.22+ and npm for setup. Its private
+installation uses about 93 MiB on disk. No extra service runs in the background.
+[Check compatibility, shared paths and native approvals](docs/project-configuration.md).
+
+<details>
+<summary>See how to choose which agents can discover a skill</summary>
+
+![Project Configuration showing the review-notes skill and three enabled agents](docs/project-skills.png)
+
+</details>
+
 ### Switch terminals with ⌘P
 
 Press **⌘P** and **Return** to go back to the previous terminal. Type a project, CLI,
@@ -82,15 +114,33 @@ session title or list number to jump directly to a match. Use ↑ and ↓ to mov
 the results and Esc to cancel. The switcher includes split panes and background tabs.
 It reveals a collapsed project and puts the keyboard in the chosen terminal.
 
-The sidebar and mosaic show the CLI logo next to its name. A shell uses a terminal symbol.
+The sidebar groups terminals under project headers. Claude Code and Codex rows show the
+latest model reported in the session when available. Double-click a row or right-click →
+**Rename Workspace…** to set a name. Clear the name to restore automatic naming.
+
+### Import from cmux
+
+**FS Terminal → Import from cmux…** previews appearance, app settings, notifications,
+shortcuts and open workspaces. Choose which sections to bring over. If cmux is running,
+the imported terminals open shells in their folders. Quit cmux first to resume supported
+Claude Code and Codex sessions. The preview lists unsupported items.
 
 ### Mosaic view
 
-A project's terminals on screen together, as tiles that arrange themselves: 2 side by side,
-2×2, 3×2 and so on. No splitting by hand.
+Watch Gemini swap places with Codex, then give Codex a full row and Claude a full column.
+These captures use the native app with scripted sample sessions.
+
+![Swapping and docking four terminals in FS Terminal](docs/mosaic.gif)
+
+[Replay the demo with playback controls](https://gitlares.github.io/fs-terminal/#demo)
 
 - **One tile per CLI.** A second Codex joins the Codex tile as a tab ("Codex · 2"); shells share
   a Terminal tile. Each tile's header shows the agent's state (Working, Needs you, Done).
+- **Drag a tile by its title** onto another tile to swap positions. Drop at the top or bottom
+  for a full-width row, or at the left or right for a full-height column. The other tiles
+  adjust automatically. Right-click the title for the same options. Escape cancels a drag.
+- **Drag dividers** to resize. Double-click a divider for equal sizes or a title to restore
+  the automatic layout. Each project remembers its layout independently of the sidebar.
 - **Click a tile to work in it.** Its expand button, or `⇧⌘↩`, shows that terminal alone; the
   same keys bring the mosaic back. The titlebar's Mosaic / Single buttons do the same, and the
   choice is remembered.
@@ -101,13 +151,13 @@ A project's terminals on screen together, as tiles that arrange themselves: 2 si
 
 The right panel belongs to the project. Switch between Claude, Codex and other terminals
 to keep the same selected tab, page and draft. Ungrouped workspaces have separate panels.
-The plus opens a personal page. The CPU button opens an agent-controlled page.
+Use **+** for a personal tab, an agent-controlled tab or a Markdown document.
 Ask the next agent to use `browser_list` and reuse the tab ID with `browser_snapshot`
 and `browser_click`. Opening another page creates a new tab. Agent tabs use the shared
 agent cookie store. Project filtering routes requests from recognized panes, and does
 not isolate processes running as the same macOS user.
 
-Use **Browser → Open Markdown…**, the document button, or a local Markdown link in the terminal.
+Use **Browser → Open Markdown…**, the **+** menu, or a local Markdown link in the terminal.
 Switch between preview and plain text with the pencil and eye. Save with the toolbar or ⌘S
 in the editor. The native preview handles headings, bullets, fenced code and inline formatting.
 UTF-8 .md and .markdown files up to 2 MiB are supported. The key button grants agents
@@ -126,11 +176,11 @@ macOS's own WebKit. No Chromium, no Electron.
 - **Links open here by default.** ⌘-click a web link in a terminal and it opens in the side
   browser; ⌥⌘-click opens your default browser. Settings → General → "Open links in the side
   browser" flips the default.
-- Back, forward, reload, address bar (`localhost:3000`, URLs or a search), open in your default
-  browser, and a screenshot (copied to the clipboard and saved to Downloads).
+- Back, forward, reload, address bar (`localhost:3000`, URLs or a search), and **…** for opening in
+  your default browser or copying a screenshot and saving it to Downloads.
 - Cookies and logins persist. HTTPS, `localhost`, and local HTML files inside the project's
   folders all load. A file outside them asks first.
-- **WebKit only starts when you open a browser.** A browser restored after relaunch is just a URL
+- **Empty tabs defer WebKit until navigation or a page action.** A browser restored after relaunch is just a URL
   until you look at it, and closing one releases its WebKit processes.
 - **Hidden browsers hibernate.** A browser out of sight for 5 minutes gives its WebKit back
   (about 65 MB) and keeps only its URL; it reloads when you look at it or an agent drives it.
@@ -146,8 +196,9 @@ re-rendered locally.
   the browser beside that pane, signed in as you. Sign-in and OAuth pages still go to your
   default browser, and so does everything when the app isn't running.
 - ⌘-click an artifact link (`https://claude.ai/artifact/…`) in any terminal to open it there too.
-- **The Artifacts button** (the grid in the titlebar) lists your Claude artifacts natively, with
-  search. When you're signed in to claude.ai in the side browser, the list is your claude.ai
+- **The Artifacts button** appears when the selected project has a connected Claude session.
+  For an ungrouped terminal, the session must be in that terminal. The searchable list
+  belongs to your Claude account and is shared across projects. When you're signed in to claude.ai in the side browser, the list is your claude.ai
   gallery as that browser shows it: FS Terminal opens the gallery with the same session in a
   hidden web view, reads the artifact links (address and title) and closes it, at most every 10
   minutes or with ↻. Artifacts you opened here are listed too; signed out, it offers claude.ai's
@@ -225,22 +276,17 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); **Help → What's New**
 
 ## Performance
 
-Measured headless on the same Mac with `scripts/fsterm-bench.sh` (one pane per workspace,
-isolated shells; RSS includes WebKit's processes). The two apps were measured at different
-moments, so treat this as indicative:
+On an M3 Pro running macOS 27.0.1, the two apps used similar amounts of physical memory.
 
-| | lmux (original) | FS Terminal |
-|---|---|---|
-| App size on disk | 25.2 MB | **20 MB** (no bundled Korean font, `-Osize`, Sparkle trimmed to 2.2 MB) |
-| 1 workspace: RAM / idle CPU / startup | 98 MB / 0.5 % / 1.2 s (cold) | 61 MB / 0.4 % / 1.0 s |
-| 10 workspaces | 83 MB / 0.55 % / 0.47 s | 95 MB / 0.45 % / 0.59 s (10 in a project) |
-| 20 workspaces | 104 MB / 0.6 % / 0.61 s | 111 MB / 0.6 % / 0.67 s (20 in a project) |
-| Browser open on localhost | — | 128 MB total (+~65 MB WebKit), 0.4 % idle CPU |
-| 10 s after closing it | — | 86 MB (WebContent and Networking processes gone) |
-| Hidden 5 min (hibernated) | — | its WebKit processes gone, URL kept |
+| Headless workspaces | lmux | FS Terminal |
+|---|---:|---:|
+| 1 | 171 MB | 172 MB |
+| 8 | 183 MB | 185 MB |
 
-Without a browser open, FS Terminal stays at lmux's numbers: projects are a few strings per
-workspace.
+Median of three launches per configuration, measured with the macOS footprint tool
+after five seconds. Both builds used a 1000 × 650 window, one idle shell per workspace,
+and no browser. These numbers cover the main process, excluding shells, model CLIs
+and optional setup tools. Memory varies with the display, window size and active processes.
 
 ## Build
 

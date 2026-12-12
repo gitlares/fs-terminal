@@ -208,6 +208,11 @@ func runSidebar() async -> Int32 {
     selections = [c.model.selectedID]
     let shown = ws[0].panes[0]
     r.check("× on a row running a process asks first", await clickClose(ws[1]) && c.cardShown(shown) && titles() == "ABC")
+    shown.view.overlay.layoutSubtreeIfNeeded()
+    if let card = shown.view.overlay.card {
+        let bounds = shown.view.overlay.bounds
+        r.check("close confirmation centered", abs(card.frame.midX - bounds.midX) < 1 && abs(card.frame.midY - bounds.midY) < 1)
+    }
     r.check("…naming the workspace and the process", (shown.view.overlay.card?.message.stringValue ?? "").contains("“B”")
             && (shown.view.overlay.card?.message.stringValue ?? "").contains("sleep"), shown.view.overlay.card?.message.stringValue ?? "")
     r.check("…without selecting the row first", c.model.selected === ws[0] && selections == [ws[0].id], "\(selections)")

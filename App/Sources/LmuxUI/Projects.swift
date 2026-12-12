@@ -126,6 +126,7 @@ extension LmuxController {
         }
         guard project.dock.mayClose else { return }
         project.dock.clear()
+        clearMosaicLayout(project.id)
         model.projects.removeAll { $0 === project }
         for ws in members { ws.projectID = nil }
         rebuildContent()
@@ -156,6 +157,7 @@ extension LmuxController {
         items.append(ProjectMenuItem(title: "New Browser", run: { [weak self] in self?.newBrowserWorkspace(nil, project: project) }))
         guard full else { return items }
         items.append(nil)
+        items.append(ProjectMenuItem(title: "Project Configuration…", run: { [weak self] in self?.configureProject(project) }))
         items.append(ProjectMenuItem(title: "Rename Project…", run: { [weak self] in self?.promptRenameProject(project) }))
         items.append(ProjectMenuItem(title: "Reveal in Finder", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }))
         items.append(ProjectMenuItem(title: "Move Up", run: { [weak self] in self?.moveProject(project, by: -1) }))

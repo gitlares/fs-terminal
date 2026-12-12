@@ -123,15 +123,19 @@ struct DockTabs: View {
                         if let id { proxy.scrollTo(id) }
                     }
                 }
-                Button {
-                    let tab = controller.attachBrowser(to: ws, profile: .agent, url: nil)
-                    tab.view.focusAddress()
-                } label: { Image(systemName: "cpu") }
-                    .help("New browser tab controlled by project agents")
-                Button { controller.pickMarkdown(in: ws) } label: { Image(systemName: "doc.badge.plus") }
-                    .help("Open Markdown…")
-                Button { controller.openInBrowser(nil, in: ws) } label: { Image(systemName: "plus") }
-                    .help("New personal tab")
+                Menu {
+                    Button("New Personal Tab") { controller.openInBrowser(nil, in: ws) }
+                    Button("New Agent Tab") {
+                        let tab = controller.attachBrowser(to: ws, profile: .agent, url: nil)
+                        tab.view.focusAddress()
+                    }
+                    Button("Open Markdown…") { controller.pickMarkdown(in: ws) }
+                } label: {
+                    Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("New tab or Markdown document")
+                .help("New personal tab, agent tab or Markdown document")
             }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 8)
         }
     }

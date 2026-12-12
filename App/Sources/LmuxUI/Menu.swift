@@ -265,7 +265,7 @@ extension LmuxController {
         toggleBrowserMaximized(ws)
     }
     @objc func menuOpenArtifacts(_ s: Any?) {
-        guard let raw = (s as? NSMenuItem)?.representedObject as? String, let url = URL(string: raw) else { return }
+        guard model.hasActiveClaude, let raw = (s as? NSMenuItem)?.representedObject as? String, let url = URL(string: raw) else { return }
         openInBrowser(url)
     }
     @objc func menuOpenBrowserExternally(_ s: Any?) {

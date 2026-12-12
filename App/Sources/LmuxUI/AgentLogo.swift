@@ -9,16 +9,21 @@ struct AgentLogo: View {
         "gemini": "gemini-color", "copilot": "githubcopilot", "cursor-agent": "cursor",
         "opencode": "opencode", "qwen": "qwen-color", "kimi": "kimi", "mcode": "minimax-color"
     ]
-    private static let images = assets.compactMapValues { name -> NSImage? in
-        guard let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "AgentLogos"),
+    private static var images: [String: NSImage] = [:]
+
+    private static func image(for cli: String) -> NSImage? {
+        if let cached = images[cli] { return cached }
+        guard let name = assets[cli],
+              let url = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "AgentLogos"),
               let image = NSImage(contentsOf: url) else { return nil }
         image.isTemplate = !name.hasSuffix("-color")
+        images[cli] = image
         return image
     }
 
     var body: some View {
         Group {
-            if let image = Self.images[cli] {
+            if let image = Self.image(for: cli) {
                 Image(nsImage: image).resizable().scaledToFit()
             } else {
                 Image(systemName: cli == "shell" ? "terminal" : "cpu")

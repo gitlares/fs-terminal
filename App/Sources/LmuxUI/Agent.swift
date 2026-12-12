@@ -46,6 +46,26 @@ extension LmuxController {
     /// One hook event for the pane named by its LMUX_PANE_ID.
     public func handleHook(_ event: HookEvent) {
         hookTap?(event)
+        if event.name == "FSProgramStatus" {
+            guard let pane = pane(id:event.paneID), let cli = event.agentType,
+                  cli != "claude", cli != "codex", AgentCLI.named(cli) != nil else { return }
+            let state: SurfaceView.ProgramStatus.State
+            switch event.notificationType {
+            case "idle": state = .idle
+            case "working": state = .working
+            case "blocked": state = .blocked
+            case "done": state = .done
+            case "error": state = .error
+            case "clear": state = .clear
+            default: return
+            }
+            // CLI launchers can run as node, Python or a renamed executable. Bind the
+            // authenticated helper to the foreground job, never a different pane's session.
+            let fg = pane.surface.foregroundPID
+            let belongs = fg > 0 && (event.claudePGID == fg || event.claudeAncestorGroups.contains(fg))
+            otherProgramStatus(pane,.init(state:state,app:cli),hookGroup:belongs ? fg:nil)
+            return
+        }
         if event.agent == .codex, runsOnSharedCodexServer(event) { routeSharedCodex(event); return }
         guard let pane = pane(id: event.paneID) else { return }
         handleHook(event, on: pane)
@@ -117,6 +137,7 @@ extension LmuxController {
         // A new prompt or session: a pending look for an Esc interrupt is about the old turn.
         if [.userPromptSubmit, .sessionStart, .sessionEnd].contains(e.kind) { interruptChecks[pane.id] = nil }
         if pane.claudeSessionID != before {
+            pane.sessionModel = nil
             if e.kind == .sessionStart || before == nil { captureResumeCommand(pane, e) }
             scheduleSave()
         }
@@ -276,6 +297,7 @@ extension LmuxController {
     func resetAfterClaude(_ pane: Pane) {
         forgetCodexReport(pane)
         pane.claudeSessionID = nil
+        pane.sessionModel = nil
         pane.lastReply = nil
         pane.claudePID = nil
         pane.resumeCommand = nil
@@ -516,9 +538,17 @@ extension LmuxController {
     /// `app=` names (`ProgramReporter`): a file shown with `cat` can't name `cat`'s job as
     /// anything else. One exception: the reporter's last words (it reported and quit before lmux
     /// looked), once, from the same app after its job is gone.
-    func otherProgramStatus(_ pane: Pane, _ s: SurfaceView.ProgramStatus) {
+    func otherProgramStatus(_ pane: Pane, _ s: SurfaceView.ProgramStatus, hookGroup: pid_t? = nil) {
+        func verified(_ app: String) -> Bool {
+            guard let group = hookGroup, group == pane.surface.foregroundPID else {
+                return fromReporter(pane,app:app,s.state)
+            }
+            if pane.programGroup != group { watchReporterExit(pane,group) }
+            pane.programGroup = group
+            return true
+        }
         if s.state == .clear {
-            guard let app = pane.programApp, s.app.isEmpty || s.app == app, fromReporter(pane, app: app, s.state) else { return }
+            guard let app = pane.programApp, s.app.isEmpty || s.app == app, verified(app) else { return }
             log("program report: pane=\(pane.id.prefix(8)) \(app) clear")
             forgetProgramReport(pane)
             if pane.agent.state != .done { pane.agent = PaneAgent() }  // (a finished turn stays, as below)
@@ -532,7 +562,7 @@ extension LmuxController {
         let newAsk = s.state == .blocked && pane.programAnswered
         if s.state == pane.programReport, s.app == pane.programApp, s.kind == pane.programKind, !newAsk,
            pane.programGroup == pane.surface.foregroundPID { return }
-        guard fromReporter(pane, app: s.app, s.state) else { return }
+        guard verified(s.app) else { return }
         log("program report: pane=\(pane.id.prefix(8)) \(s.app) \(s.state)\(s.kind.map { ":" + $0 } ?? "")")
         noteAgentActivity(pane)
         let was = pane.programReport

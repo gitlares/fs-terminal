@@ -54,13 +54,16 @@ struct SidebarView: View {
                             ForEach(model.projects) { project in
                                 let members = model.workspaces.filter { $0.projectID == project.id }
                                 ProjectHeaderRow(project: project, count: members.count, controller: controller)
-                                    .padding(.top, 4)
+                                    .padding(.top, 8)
+                                    .overlay(alignment: .top) {
+                                        Divider().padding(.horizontal, T.Layout.rowInsetX).allowsHitTesting(false)
+                                    }
                                 if project.expanded {
                                     // FS Terminal: one row per CLI; several of the same CLI nest under it.
                                     ForEach(model.cliGroups(members)) { g in
                                         if g.members.count == 1 {
                                             row(g.members[0], nestedAt: nil, names: names, drag: drag, shifts: shifts)
-                                                .padding(.leading, 10)
+                                                .padding(.leading, 20)
                                         } else {
                                             let key = project.id + "/" + g.cli
                                             let folded = model.collapsedCLIGroups.contains(key)
@@ -70,11 +73,11 @@ struct SidebarView: View {
                                                     if folded { model.collapsedCLIGroups.remove(key) } else { model.collapsedCLIGroups.insert(key) }
                                                 }
                                             }
-                                            .padding(.leading, 10)
+                                            .padding(.leading, 20)
                                             if !folded {
                                                 ForEach(Array(g.members.enumerated()), id: \.element.id) { i, ws in
                                                     row(ws, nestedAt: i, names: names, drag: drag, shifts: shifts)
-                                                        .padding(.leading, 22)
+                                                        .padding(.leading, 34)
                                                 }
                                             }
                                         }
@@ -107,9 +110,9 @@ struct SidebarView: View {
         let inProject = ws.projectID != nil
         return SidebarRowMotion(model: model, id: ws.id, shift: shifts[ws.id] ?? 0,
                          lifted: drag?.ids.contains(ws.id) ?? false) {
-            WorkspaceRow(ws: ws, title: inProject ? ws.sidebarTitle(nestedAt: nestedAt) : ws.title,
+            WorkspaceRow(ws: ws, title: inProject || ws.primary?.sessionModel != nil ? ws.sidebarTitle(nestedAt: nestedAt) : ws.title,
                          // In a project the title already tells rows apart: line 2 is the session's title.
-                         disambiguator: inProject ? (nestedAt == nil ? ws.sidebarSessionLine : nil) : names[ws.id],
+                         disambiguator: inProject || ws.primary?.sessionModel != nil ? ws.sidebarSessionLine : names[ws.id],
                          selected: ws.id == model.selectedID,
                          inSelection: model.isInSelection(ws),
                          hover: drag == nil && model.hoveredRowID == ws.id,
@@ -633,11 +636,13 @@ struct TitlebarCluster: View {
                         .allowsHitTesting(false)
                 }
             }
-            ArtifactsMenuButton(model: model, controller: controller)
             IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
             IconButton(symbol: "plus", help: "New Workspace (⌘N)") { controller.newWorkspace() }
+            if model.hasActiveClaude {
+                ArtifactsMenuButton(model: model, controller: controller).id(model.selected?.projectID ?? model.selectedID)
+            }
         }
-        .frame(height: T.Layout.titlebarButtonSize)
+        .frame(width: Self.width, height: T.Layout.titlebarButtonSize, alignment: .leading)
     }
 
     static let width: CGFloat = 5 * T.Layout.titlebarButtonSize + 4 * 2

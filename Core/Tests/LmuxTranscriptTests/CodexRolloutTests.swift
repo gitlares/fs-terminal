@@ -26,6 +26,15 @@ import Testing
         #"{"timestamp":"2026-04-27T07:00:05.000Z","type":"event_msg","payload":{"type":"agent_message","message":"Added `refund.test.ts`.","phase":"commentary"}}"#,
     ].joined(separator: "\n")
 
+    @Test func latestModel() throws {
+        let r = CodexRollout(url: try write("""
+        {"type":"turn_context","payload":{"model":"gpt-first"}}
+        {"type":"turn_context","payload":{"model":"gpt-next"}}
+        """))
+        try r.update()
+        #expect(r.modelName == "gpt-next")
+    }
+
     @Test func currentFormat() throws {
         let r = CodexRollout(url: try write(CodexRollouts.readNote))
         #expect(try r.update())

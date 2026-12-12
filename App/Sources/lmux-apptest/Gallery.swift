@@ -1,0 +1,159 @@
+import AppKit
+@testable import LmuxUI
+
+@MainActor func gallery(_ dir: URL) async -> Int32 {
+    let c = makeReadmeController(size: NSSize(width: 1220, height: 720))
+    defer { c.shutdown() }
+    do {
+        let original = c.model.workspaces[0]
+        func project(_ name: String) throws -> Project {
+            let d = paths.stateDir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+            return c.addProject(path: d.path, openTerminal: false)
+        }
+        func terminal(_ project: Project, _ name: String, _ agent: String, _ message: String = "") throws -> Workspace {
+            let file = paths.stateDir.appendingPathComponent(UUID().uuidString)
+            let script = "#!/bin/sh\nprintf '\\033[2J\\033[H'\ncat <<'EOF'\n" + message.replacingOccurrences(of: "~[", with: "\u{1b}[") + "\nEOF\nexec /bin/cat\n"
+            try script.write(to: file, atomically: true, encoding: .utf8)
+            chmod(file.path, 0o700)
+            let ws = c.newWorkspace(cwd: project.path, program: file.path, project: project)
+            let pane = ws.panes[0]
+            if ["claude", "codex"].contains(agent) {
+                pane.agentKind = agent == "claude" ? .claude : .codex
+                pane.claudeSessionID = UUID().uuidString
+                pane.sessionModel = name
+            } else { ws.customTitle = name; pane.launchCommand = agent }
+            return ws
+        }
+        let api = try project("Atlas")
+        let a = try terminal(api, "Claude Sonnet", "claude", """
+        ~[1;33m✳ Claude Code~[0m  ~[2m/  Dashboard~[0m
+
+        ~[1m❯ Add a weekly sales chart.~[0m
+          Keep the axes readable on mobile.
+
+        ~[32m●~[0m Read ~[1mSalesChart.tsx~[0m
+        ~[32m●~[0m Update ~[1mSalesChart.tsx~[0m  ~[32m+14~[0m ~[31m−3~[0m
+
+          ~[2m42~[0m  ~[32m+ <Trend data={sales}~[0m
+          ~[2m43~[0m  ~[32m+   ticks={compact ? 3 : 7}~[0m
+          ~[2m44~[0m  ~[32m+ />~[0m
+
+          ~[32m✓~[0m Preview ready
+        """)
+        let b = try terminal(api, "GPT-5.4", "codex", """
+        ~[1;36mOpenAI Codex~[0m  ~[2m/  Data pipeline~[0m
+
+        ~[1m› Check the weekly totals.~[0m
+
+        ~[36m•~[0m Compared 7 days of sales
+          with the orders export.
+
+          ~[36m▂▂▃▄▅▅▃▅▆▅▇▇▅▆▇█~[0m   ~[32m+18.4%~[0m
+
+          Orders        ~[1m1,284~[0m
+          Revenue     ~[1m$84,210~[0m
+
+        ~[36m•~[0m All seven days match.
+        """)
+        _ = try terminal(api, "Gemini CLI", "gemini", """
+        ~[1;34m✦ Gemini CLI~[0m  ~[2m/  Accessibility~[0m
+
+        ~[1m> Review the new chart.~[0m
+
+        ~[34m✦~[0m Checked ~[1mSalesChart.tsx~[0m
+
+          ~[32m✓~[0m Keyboard navigation
+          ~[32m✓~[0m Color contrast
+          ~[32m✓~[0m Screen reader labels
+          ~[32m✓~[0m Reduced motion
+
+          ~[32m4 checks passed~[0m
+        """)
+        _ = try terminal(api, "Test suite", "", """
+        ~[1;35matlas~[0m ~[36mmain~[0m ~[1m❯ npm test~[0m
+
+         ~[35mRUN~[0m   ~[2mvitest  /  dashboard~[0m
+
+         ~[32m✓~[0m  totals.test.ts      ~[2m12ms~[0m
+         ~[32m✓~[0m  trends.test.ts      ~[2m24ms~[0m
+         ~[32m✓~[0m  chart.test.tsx      ~[2m46ms~[0m
+
+         Test Files   ~[32m3 passed~[0m
+              Tests   ~[32m28 passed~[0m
+           Duration   ~[1m0.42s~[0m
+
+        ~[1;35matlas~[0m ~[36mmain~[0m ~[1m❯~[0m
+        """)
+        let studio = try project("Studio")
+        _ = try terminal(studio, "Design tokens", "mcode")
+        _ = try terminal(studio, "Local server", "")
+        let docs = try project("Docs")
+        _ = try terminal(docs, "Release notes", "codex")
+        _ = try terminal(docs, "Preview", "")
+        c.select(a)
+        c.closeWorkspace(original)
+        c.setMosaic(true)
+        c.rebuildContent()
+        for (appearance, mode) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            await sleepMs(1200)
+            c.refreshPaneChrome()
+            c.root.updateHeader()
+            await sleepMs(500)
+            try c.snapshotPNG(to: dir.appendingPathComponent("atlas-\(mode).png"), scale: 2)
+        }
+
+        // The pointer and drop highlight are composited above the live terminal IOSurfaces.
+        func frame(_ name:String, _ grid:MosaicView, _ point:NSPoint, _ source:MosaicTileView? = nil) throws {
+            guard let image = c.snapshotImage(scale:2), let ctx = CGContext(data:nil,width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            ctx.scaleBy(x:2,y:2)
+            ctx.draw(image,in:c.window.contentView!.bounds)
+            if let source, let drop = grid.drop(at:point,from:source) {
+                let path = CGPath(roundedRect:grid.convert(drop.rect,to:nil),cornerWidth:8,cornerHeight:8,transform:nil)
+                ctx.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.21).cgColor)
+                ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
+                ctx.setLineWidth(2)
+                ctx.addPath(path)
+                ctx.drawPath(using:.fillStroke)
+            }
+            let p = grid.convert(point,to:nil)
+            let cursor = source == nil ? NSCursor.arrow:NSCursor.closedHand
+            if let icon = cursor.image.cgImage(forProposedRect:nil,context:nil,hints:nil) {
+                let k:CGFloat = 1.45
+                ctx.draw(icon,in:CGRect(x:p.x-k*cursor.hotSpot.x,y:p.y-k*(cursor.image.size.height-cursor.hotSpot.y),
+                                        width:k*cursor.image.size.width,height:k*cursor.image.size.height))
+            }
+            let rep = NSBitmapImageRep(cgImage:ctx.makeImage()!)
+            try rep.representation(using:.png,properties:[:])?.write(to:dir.appendingPathComponent(name+".png"))
+        }
+        var index = 0
+        func drag(_ cli:String, _ target:(MosaicView) -> NSPoint) async throws {
+            guard let grid = c.mosaicView, let tile = grid.tiles.first(where:{$0.cli==cli}) else { throw CocoaError(.fileReadUnknown) }
+            let start = NSPoint(x:tile.frame.minX+60,y:tile.frame.minY+13)
+            let end = target(grid)
+            try frame("step\(index)-start",grid,start)
+            for i in 1...10 {
+                let f = 0.5 - 0.5*cos(Double(i)*Double.pi/10)
+                try frame("step\(index)-\(i)",grid,NSPoint(x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f),tile)
+            }
+            await click(grid,at:start,dragTo:end)
+            await sleepMs(650)
+            guard let next = c.mosaicView, next !== grid else { throw CocoaError(.fileReadUnknown) }
+            try frame("step\(index)-end",next,end)
+            index += 1
+        }
+        try await drag("gemini") { m in
+            let rect = m.tiles[1].frame
+            return NSPoint(x:rect.midX,y:rect.midY)
+        }
+        try await drag("codex") { NSPoint(x:$0.bounds.midX,y:12) }
+        c.select(b)
+        await sleepMs(400)
+        try await drag("claude") { NSPoint(x:12,y:$0.bounds.midY) }
+        c.moveMosaicTile("claude",.reset)
+        await sleepMs(500)
+        try c.snapshotPNG(to:dir.appendingPathComponent("reset.png"),scale:2)
+        return 0
+    } catch { print(error); return 1 }
+}
