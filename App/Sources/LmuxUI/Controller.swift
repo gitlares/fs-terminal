@@ -803,6 +803,13 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     func selectRelative(_ delta: Int) {
+        // In the mosaic, rotate through the tiles on screen, in the order they are laid out.
+        if model.mosaic, let view = mosaicView, view.tiles.count > 1,
+           let t = view.tiles.firstIndex(where: { $0.shownID == model.selectedID }) {
+            let n = view.tiles.count
+            let id = view.tiles[((t + delta) % n + n) % n].shownID
+            if let ws = model.workspaces.first(where: { $0.id == id }) { select(ws); return }
+        }
         guard let i = model.workspaces.firstIndex(where: { $0.id == model.selectedID }),
               !model.workspaces.isEmpty else { return }
         let n = model.workspaces.count

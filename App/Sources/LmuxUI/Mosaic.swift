@@ -202,13 +202,70 @@ final class MosaicView: NSView {
             view.layer?.borderColor = NSColor.controlAccentColor.cgColor
             view.layer?.borderWidth = 2
             view.layer?.cornerRadius = 8
-            addSubview(view,positioned:.above,relativeTo:nil)
+            if let ghost { addSubview(view,positioned:.below,relativeTo:ghost) }
+            else { addSubview(view,positioned:.above,relativeTo:nil) }
             highlight = view
         }
         highlight?.frame = target.rect
     }
 
     func hideDrop() { highlight?.removeFromSuperview(); highlight = nil }
+
+    // The tile being dragged: a shrunken picture of it follows the cursor, the original dims.
+    private var ghost: NSView?
+    private var ghostGrab = NSPoint.zero
+    private weak var dragged: MosaicTileView?
+    private static let ghostScale: CGFloat = 0.55
+
+    func beginDrag(_ tile: MosaicTileView, grab: NSPoint) {
+        endDrag(animated: false)
+        guard let rep = tile.bitmapImageRepForCachingDisplay(in: tile.bounds) else { return }
+        tile.cacheDisplay(in: tile.bounds, to: rep)
+        let scale = Self.ghostScale
+        let size = NSSize(width: tile.bounds.width * scale, height: tile.bounds.height * scale)
+        let card = NSView(frame: NSRect(origin: .zero, size: size))
+        card.wantsLayer = true
+        card.layer?.shadowColor = NSColor.black.cgColor
+        card.layer?.shadowOpacity = 0.38
+        card.layer?.shadowRadius = 16
+        card.layer?.shadowOffset = CGSize(width: 0, height: 8)
+        let content = CALayer()
+        content.frame = card.bounds
+        content.contents = rep.cgImage
+        content.contentsGravity = .resizeAspectFill
+        content.cornerRadius = 8
+        content.cornerCurve = .continuous
+        content.masksToBounds = true
+        content.borderWidth = 1.5
+        content.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.9).cgColor
+        card.layer?.addSublayer(content)
+        card.alphaValue = 0.9
+        ghostGrab = NSPoint(x: grab.x * scale, y: grab.y * scale)
+        addSubview(card, positioned: .above, relativeTo: nil)
+        ghost = card
+        dragged = tile
+        tile.alphaValue = 0.35
+    }
+
+    func moveGhost(to p: NSPoint) {
+        ghost?.frame.origin = NSPoint(x: p.x - ghostGrab.x, y: p.y - ghostGrab.y)
+    }
+
+    func endDrag(animated: Bool = true) {
+        hideDrop()
+        dragged?.alphaValue = 1
+        dragged = nil
+        guard let card = ghost else { return }
+        ghost = nil
+        if animated && !T.Motion.reduceMotion {
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.14
+                card.animator().alphaValue = 0
+            }, completionHandler: { card.removeFromSuperview() })
+        } else {
+            card.removeFromSuperview()
+        }
+    }
 
     // For side docking the same layout runs with the two axes exchanged.
     static func bands(_ count:Int,_ edge:MosaicEdge?) -> [Int] {
@@ -437,6 +494,10 @@ struct MosaicTileHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(spacing:6) {
+                // The whole title area drags the tile; the grip says so.
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
                 AgentLogo(cli: tile.cli)
                 Text(tile.name)
                     .font(.system(size: 11.5, weight: .medium))
@@ -531,12 +592,15 @@ struct ViewCluster: View {
             }
             .padding(2)
             .background(RoundedRectangle(cornerRadius: T.Radius.control + 2).fill(T.Colors.controlHover.color))
+            IconButton(symbol: "gauge.with.dots.needle.50percent", help: "Usage and limits of this project") {
+                if let ws = controller.model.selected { controller.openUsage(in: ws) }
+            }
             IconButton(symbol: "globe", help: "Browser (⇧⌘B)") { controller.toggleBrowser() }
         }
         .frame(height: T.Layout.titlebarButtonSize)
     }
 
-    static let width: CGFloat = 2 * 26 + 4 + 2 + T.Layout.titlebarButtonSize
+    static let width: CGFloat = 2 * 26 + 4 + 2 + T.Layout.titlebarButtonSize + 2 + T.Layout.titlebarButtonSize
 }
 
 private struct ViewModeButton: View {

@@ -543,18 +543,22 @@ struct HistoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 6) {
+                // Agent → chat → project: which CLI resumes it, what it was about, where it ran.
+                AgentLogo(cli: item.record.agent == .codex ? "codex" : "claude")
                 Text(HistoryModel.title(item.record))
                     .font(T.Typography.historyTitle.font)
                     .foregroundStyle(T.Colors.textPrimary.color)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if item.record.agent == .codex {
-                    // Which CLI resumes it: Claude Code rows are unmarked, Codex rows say so, quietly.
-                    Text("Codex")
+                if let project = projectName {
+                    Text(project)
                         .font(.system(size: 10))
                         .foregroundStyle(T.Colors.textTertiary.color)
-                        .accessibilityLabel("Codex session")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 74, alignment: .trailing)
+                        .accessibilityLabel("Project \(project)")
                 }
                 if selected || hover {
                     (Text("Resume ") + Text(Image(systemName: "return")))
@@ -589,6 +593,12 @@ struct HistoryRow: View {
             Button("Move to Trash…") { history.confirmMoveToTrash(item) }
         }
         .help(item.record.cwd.map(abbreviateHome) ?? "")
+    }
+
+    /// The registered project the session ran in, else its folder's name.
+    private var projectName: String? {
+        guard let cwd = item.record.cwd, !cwd.isEmpty else { return nil }
+        return history.controller?.project(containing: cwd)?.name ?? URL(fileURLWithPath: cwd).lastPathComponent
     }
 
     private var rowHeight: CGFloat { Self.height(compact: compact) }

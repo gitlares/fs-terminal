@@ -95,12 +95,17 @@ extension LmuxController {
 
 /// Only the title and empty header space are handles. Expand and close clicks stay native.
 struct MosaicHandle: NSViewRepresentable {
-    func makeNSView(context: Context) -> MosaicHandleView { MosaicHandleView() }
+    func makeNSView(context: Context) -> MosaicHandleView {
+        let view = MosaicHandleView()
+        view.toolTip = "Drag to move this terminal. Drop on another to swap, or on an edge to dock. Right-click for more."
+        return view
+    }
     func updateNSView(_ view: MosaicHandleView, context: Context) {}
 }
 
 final class MosaicHandleView: NSView {
     private var start: NSPoint?
+    private var grab = NSPoint.zero
     private var moving = false
     private var cancelMonitor: Any?
     private weak var grid: MosaicView?
@@ -124,6 +129,7 @@ final class MosaicHandleView: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 { grid?.onMove?(tile?.shownID ?? "",.reset); return }
         start = event.locationInWindow
+        grab = tile?.convert(event.locationInWindow, from: nil) ?? .zero
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -133,13 +139,16 @@ final class MosaicHandleView: NSView {
             guard hypot(p.x-start.x,p.y-start.y) >= 5 else { return }
             moving = true
             NSCursor.closedHand.push()
+            grid.beginDrag(tile, grab: grab)
             cancelMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] key in
                 guard key.keyCode == 53 else { return key }
                 self?.finish()
                 return nil
             }
         }
-        grid.previewDrop(at:grid.convert(p,from:nil),from:tile)
+        let point = grid.convert(p,from:nil)
+        grid.moveGhost(to:point)
+        grid.previewDrop(at:point,from:tile)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -153,7 +162,7 @@ final class MosaicHandleView: NSView {
 
     private func finish() {
         if let cancelMonitor { NSEvent.removeMonitor(cancelMonitor); self.cancelMonitor = nil }
-        if moving { NSCursor.pop(); grid?.hideDrop() }
+        if moving { NSCursor.pop(); grid?.endDrag() }
         moving = false
         start = nil
     }
@@ -166,9 +175,27 @@ final class MosaicHandleView: NSView {
             item.representedObject = edge.rawValue
             item.target = self
         }
+        let others = grid.tiles.filter { $0 !== tile }
+        if !others.isEmpty {
+            menu.addItem(.separator())
+            let swap = NSMenuItem(title:"Swap With",action:nil,keyEquivalent:"")
+            let sub = NSMenu()
+            for other in others {
+                let item = sub.addItem(withTitle:other.header.rootView.tile.name,action:#selector(swapWith(_:)),keyEquivalent:"")
+                item.representedObject = other.shownID
+                item.target = self
+            }
+            swap.submenu = sub
+            menu.addItem(swap)
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle:"Reset Mosaic",action:#selector(choose(_:)),keyEquivalent:"").target = self
         return menu
+    }
+
+    @objc private func swapWith(_ item: NSMenuItem) {
+        guard let tile, let target = item.representedObject as? String else { return }
+        grid?.onMove?(tile.shownID,.swap(target))
     }
 
     @objc private func choose(_ item: NSMenuItem) {

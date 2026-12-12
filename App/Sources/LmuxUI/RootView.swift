@@ -25,6 +25,10 @@ final class RootView: FlippedView {
     let sidebarTitlebar = TitlebarDragView()
     let sidebarHost: SidebarHostingView<SidebarView>
     let sidebarEdge = ColorView(T.Colors.separator.nsColor)
+    /// One strip across the whole window top (like a native toolbar): the sidebar's material, with
+    /// a hairline under it. The sidebar starts below it; the header and buttons sit on it.
+    let strip = SidebarBackdrop()
+    let stripEdge = ColorView(T.Colors.separator.nsColor)
     let resizeHandle = SidebarResizeHandle()
     let cluster: SidebarHostingView<TitlebarCluster>
     /// FS Terminal: the titlebar's right end, Mosaic / Single and the browser (Mosaic.swift).
@@ -51,7 +55,7 @@ final class RootView: FlippedView {
         // lmux places these views itself, so no safe-area insets.
         sidebarHost.safeAreaRegions = []
         cluster.safeAreaRegions = []
-        for v in [content, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, cluster, viewCluster] as [NSView] {
+        for v in [content, strip, stripEdge, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, cluster, viewCluster] as [NSView] {
             addSubview(v)
         }
         resizeHandle.onDrag = { [weak self] x in
@@ -75,10 +79,55 @@ final class RootView: FlippedView {
             _ = model.sidebarWidth
         } onChange: { [weak self] in
             DispatchQueue.main.async {
-                self?.needsLayout = true
+                self?.sidebarStateChanged()
                 self?.trackSidebarState()
             }
         }
+    }
+
+    private lazy var lastSidebarVisible = model.sidebarVisible
+    /// While the sidebar slides, `layout()` leaves its views alone.
+    private var sidebarAnimating = false
+
+    private func sidebarStateChanged() {
+        let visible = model.sidebarVisible
+        guard visible != lastSidebarVisible else { needsLayout = true; return }
+        lastSidebarVisible = visible
+        guard window != nil, !T.Motion.reduceMotion, !sidebarAnimating else { needsLayout = true; return }
+        animateSidebar(visible)
+    }
+
+    /// Terminals resize once, to their final size (a PTY resize per frame would thrash them); the
+    /// sidebar glides and fades over the result, like a native sidebar.
+    private func animateSidebar(_ visible: Bool) {
+        let parts: [NSView] = [sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge]
+        let slide: CGFloat = 36
+        if visible {
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+            for v in parts { v.alphaValue = 0; v.setFrameOrigin(NSPoint(x: v.frame.minX - slide, y: v.frame.minY)) }
+        } else {
+            resizeHandle.isHidden = true
+            sidebarAnimating = true
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+        }
+        sidebarAnimating = true
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.18
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            for v in parts {
+                v.animator().alphaValue = visible ? 1 : 0
+                v.animator().setFrameOrigin(NSPoint(x: v.frame.minX + (visible ? slide : -slide), y: v.frame.minY))
+            }
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.sidebarAnimating = false
+                for v in parts { v.alphaValue = 1 }
+                self.needsLayout = true
+            }
+        })
     }
 
     var sidebarWidth: CGFloat { model.sidebarVisible ? model.sidebarWidth : 0 }
@@ -160,14 +209,20 @@ final class RootView: FlippedView {
         let W = bounds.width, H = bounds.height, tb = titlebarHeight
         let sw = sidebarWidth
         let visible = model.sidebarVisible
-        for v in [sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle] as [NSView] { v.isHidden = !visible }
+        if !sidebarAnimating {
+            for v in [sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle] as [NSView] { v.isHidden = !visible }
+        }
         updateClusterAppearance()
 
-        sidebarBackdrop.frame = NSRect(x: 0, y: 0, width: max(0, sw - 1), height: H)
-        sidebarTitlebar.frame = NSRect(x: 0, y: 0, width: sw, height: tb)
-        sidebarHost.frame = NSRect(x: 0, y: tb, width: max(0, sw - 1), height: H - tb)
-        sidebarEdge.frame = NSRect(x: sw - 1, y: 0, width: 1, height: H)
-        resizeHandle.frame = NSRect(x: sw - 4, y: tb, width: 8, height: H - tb)
+        strip.frame = NSRect(x: 0, y: 0, width: W, height: tb)
+        stripEdge.frame = NSRect(x: 0, y: tb - 1, width: W, height: 1)
+        if !sidebarAnimating {
+            sidebarBackdrop.frame = NSRect(x: 0, y: tb, width: max(0, sw - 1), height: H - tb)
+            sidebarTitlebar.frame = NSRect(x: 0, y: 0, width: sw, height: tb)
+            sidebarHost.frame = NSRect(x: 0, y: tb, width: max(0, sw - 1), height: H - tb)
+            sidebarEdge.frame = NSRect(x: sw - 1, y: tb, width: 1, height: H - tb)
+            resizeHandle.frame = NSRect(x: sw - 4, y: tb, width: 8, height: H - tb)
+        }
 
         let cw = TitlebarCluster.width, bs = T.Layout.titlebarButtonSize
         let lights = trafficLightsFrame
@@ -203,8 +258,9 @@ final class RootView: FlippedView {
     /// The titlebar buttons sit on the sidebar, or on the content header when it's hidden: they read
     /// like what's under them (the terminal's color: header, a sidebar that matches it).
     func updateClusterAppearance() {
-        cluster.adoptAppearance(on: model.sidebarVisible ? sidebarBackdrop.matchColor : model.selected?.focusedPane?.surface.terminalBackground)
-        viewCluster.adoptAppearance(on: model.selected?.focusedPane?.surface.terminalBackground)
+        // Everything in the strip reads on the strip, whatever the terminal under it looks like.
+        cluster.adoptAppearance(on: strip.matchColor)
+        viewCluster.adoptAppearance(on: strip.matchColor)
     }
 
     /// Content header (POLISH.md 5): chip · title · `⎇ branch · ~/path`, without repeats.
@@ -220,7 +276,7 @@ final class RootView: FlippedView {
         header.modeBadge = (ws.isSplit && !ws.isZoomed) || (shownPane.flatMap { ws.root.find($0) }?.hasStrip ?? false)
             ? nil : shownPane?.modeBadge
         // On the terminal's background: its text takes the appearance that reads there.
-        header.adoptAppearance(on: bg)
+        header.adoptAppearance(on: strip.matchColor)
         updateClusterAppearance()
         var (branch, path) = ws.headerMeta
         var title = ws.title
@@ -463,10 +519,7 @@ final class ContentHeaderView: TitlebarDragView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        background.setFill()
-        bounds.fill()
-        T.Colors.separator.nsColor.setFill()
-        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
+        // No fill and no hairline of its own: the window's top strip is behind it.
         dotColor.setFill()
         let midY = (bounds.height - 1) / 2
         NSBezierPath(roundedRect: NSRect(x: padX, y: midY - chip / 2, width: chip, height: chip), xRadius: 2.5, yRadius: 2.5).fill()

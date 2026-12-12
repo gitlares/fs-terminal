@@ -47,7 +47,17 @@ extension LmuxController {
         if b.project == nil { b.looseWorkspace = ws }
         b.controller = self
         b.onChange = { [weak self] in self?.scheduleSave() }
-        b.onPage = { [weak self] url, title in self?.noteArtifact(url, title: title) }
+        b.onPage = { [weak self, weak b] url, title in
+            self?.noteArtifact(url, title: title)
+            // The first local site a project's browser visits becomes its page, until one is chosen.
+            if let self, let project = b?.project, project.home == nil, url.scheme == "http",
+               ["localhost", "127.0.0.1", "[::1]"].contains(url.host ?? ""),
+               var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                c.path = "/"; c.query = nil; c.fragment = nil
+                project.home = c.url
+                self.scheduleSave()
+            }
+        }
         b.confirmFile = { [weak self] url in self?.confirmLocalFile(url) ?? false }
     }
 
@@ -61,7 +71,8 @@ extension LmuxController {
     public func toggleBrowser() {
         guard let ws = model.selected else { return }
         if ws.browser == nil, let dock = mosaicBrowserOwner() { closeBrowser(dock); return }
-        if ws.browser != nil { closeBrowser(ws) } else { openInBrowser(nil, in: ws) }
+        // A project's browser opens on its own page (its dev site), not a blank tab.
+        if ws.browser != nil { closeBrowser(ws) } else { openInBrowser(model.project(ws.projectID)?.home, in: ws) }
     }
 
     public func closeBrowser(_ ws: Workspace) {

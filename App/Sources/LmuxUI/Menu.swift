@@ -16,7 +16,7 @@ import LmuxTerminal
 //   ⌘Z    undo send (while the toast is up; Ghostty's `undo` binding routes here too)
 //   Tabs in a pane take cmux's keys: Ghostty's tab actions are the pane's tabs (new_tab ⌘T,
 //   next_tab / previous_tab ⇧⌘] / ⇧⌘[ and ⌃⇥ / ⌃⇧⇥), ⌃1…⌃9 select one, ⌥⇧⌘] / ⌥⇧⌘[ move it, ⌘R renames
-//   it, ⌥⌘T closes the others; workspaces switch with ⌃⌘] / ⌃⌘[ (and ⌘1…⌘9, Ghostty's goto_tab).
+//   it, ⌥⌘T closes the others; terminals rotate with ⌥Tab / ⇧⌥Tab (and ⌘1…⌘9, Ghostty's goto_tab).
 // Ghostty's own, surfaced in the menus: ⌘F find (⌘G / ⇧⌘G next / previous, esc closes),
 // Secure Keyboard Entry (app menu; also Ghostty's `toggle_secure_input`).
 
@@ -77,7 +77,6 @@ extension LmuxController {
         // FS Terminal: the built-in browser (WKWebView, started only when one opens).
         let browserItem = NSMenuItem()
         let browser = NSMenu(title: "Browser")
-        add(browser, "Project Usage", #selector(menuUsage(_:)), id: "projectUsage")
         add(browser, "Open Markdown…", #selector(menuOpenMarkdown(_:)), id: "openMarkdown")
         add(browser, "Toggle Browser", #selector(menuToggleBrowser(_:)), fallback: ("b", [.command, .shift]), id: "toggleBrowser")
         add(browser, "Open Location…", #selector(menuOpenLocation(_:)), fallback: ("l", .command), id: "openLocation")
@@ -110,6 +109,7 @@ extension LmuxController {
         let view = NSMenu(title: "View")
         add(view, "Toggle Sidebar", #selector(menuToggleSidebar(_:)), fallback: ("s", [.command, .control]), id: "toggleSidebar")
         add(view, "Search History", #selector(menuSearchHistory(_:)), fallback: ("h", [.command, .shift]))
+        add(view, "Project Usage", #selector(menuUsage(_:)), id: "projectUsage")
         view.addItem(.separator())
         splitZoomMenuItem = add(view, "Zoom Split", #selector(menuToggleSplitZoom(_:)), ghostty: "toggle_split_zoom",
                                 fallback: ("\r", [.command, .shift]), id: "toggleSplitZoom")
@@ -143,8 +143,8 @@ extension LmuxController {
         add(win, "Previous Tab", #selector(menuPreviousTab(_:)), ghostty: "previous_tab", fallback: ("[", [.command, .shift]))
         add(win, "Move Tab Right", #selector(menuMoveTabRight(_:)), fallback: ("]", [.command, .shift, .option]), id: "moveTabRight")
         add(win, "Move Tab Left", #selector(menuMoveTabLeft(_:)), fallback: ("[", [.command, .shift, .option]), id: "moveTabLeft")
-        add(win, "Next Terminal", #selector(menuNextWorkspace(_:)), fallback: ("]", [.command, .control]), id: "nextWorkspace")
-        add(win, "Previous Terminal", #selector(menuPreviousWorkspace(_:)), fallback: ("[", [.command, .control]), id: "previousWorkspace")
+        add(win, "Next Terminal", #selector(menuNextWorkspace(_:)), fallback: ("\t", .option), id: "nextWorkspace")
+        add(win, "Previous Terminal", #selector(menuPreviousWorkspace(_:)), fallback: ("\t", [.option, .shift]), id: "previousWorkspace")
         win.addItem(.separator())
         for i in 1...9 {
             let item = add(win, i == 9 ? "Select Last Tab" : "Select Tab \(i)", #selector(menuSelectTab(_:)), fallback: ("\(i)", .control))

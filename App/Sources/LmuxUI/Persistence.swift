@@ -23,6 +23,7 @@ public struct LayoutFile: Codable, Equatable {
         public var expanded: Bool?
         public var tabs: [BrowserState]?
         public var selectedTab: String?
+        public var home: String?
     }
 
     /// FS Terminal: a workspace's browser: what it showed, never its cookies or page state.
@@ -194,7 +195,8 @@ extension LmuxController {
         f.projects = model.projects.map {
             let tabs = $0.dock.tabs.filter { !$0.isUsage }
             return .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false,
-                  tabs: tabs.isEmpty ? nil : tabs.map(state), selectedTab: $0.dock.active?.isUsage == true ? tabs.first?.id : $0.dock.active?.id)
+                  tabs: tabs.isEmpty ? nil : tabs.map(state), selectedTab: $0.dock.active?.isUsage == true ? tabs.first?.id : $0.dock.active?.id,
+                  home: $0.home?.absoluteString)
         }
         f.selected = model.selectedID
         f.sidebarVisible = model.sidebarVisible
@@ -333,6 +335,7 @@ extension LmuxController {
             }
         }
         for project in file.projects {
+            model.project(project.id)?.home = project.home.flatMap(URL.init(string:))
             if let tabs = project.tabs, let owner = model.project(project.id) {
                 restore(tabs, project.selectedTab, in: nil, project: owner)
             }

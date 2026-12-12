@@ -132,6 +132,10 @@ struct DockTabs: View {
                         tab.view.focusAddress()
                     }
                     Button("Project Usage") { controller.openUsage(in: ws) }
+                    if let project = controller.model.project(ws.projectID), let page = dock.active?.url, !(dock.active?.isUsage ?? false) {
+                        Divider()
+                        Button("Use This Page as Project Home") { project.home = page; controller.scheduleSave() }
+                    }
                     Button("Open Markdown…") { controller.pickMarkdown(in: ws) }
                 } label: {
                     Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())

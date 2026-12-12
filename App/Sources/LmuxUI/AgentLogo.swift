@@ -4,6 +4,8 @@ import SwiftUI
 struct AgentLogo: View {
     static let size: CGFloat = 15
     let cli: String
+    /// A larger mark where the row is not a text line (a gauge); nil: the standard size.
+    var points: CGFloat? = nil
     private static let assets = [
         "claude": "claude-color", "codex": "codex-color", "agy": "antigravity-color",
         "gemini": "gemini-color", "copilot": "githubcopilot", "cursor-agent": "cursor",
@@ -36,7 +38,7 @@ struct AgentLogo: View {
                 Image(systemName: cli == "shell" ? "terminal" : "cpu")
             }
         }
-        .frame(width: Self.size, height: Self.size)
+        .frame(width: points ?? Self.size, height: points ?? Self.size)
         .accessibilityLabel(AgentCLI.named(cli)?.name ?? (cli == "shell" ? "Terminal" : cli))
     }
 }

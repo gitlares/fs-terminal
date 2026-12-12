@@ -982,6 +982,8 @@ public final class Project: Identifiable {
     public var name: String
     public var path: String
     public var expanded = true
+    /// The page the browser opens on for this project (its dev site), unless another is chosen.
+    public var home: URL?
 
     public init(id: String = UUID().uuidString, name: String, path: String, expanded: Bool = true) {
         self.id = id

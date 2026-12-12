@@ -152,6 +152,7 @@ extension LmuxController {
         let match = settings.sidebarMatchesTerminal
             ? (model.selected?.focusedPane?.surface.terminalBackground ?? runtime.background) : nil
         root?.sidebarBackdrop.matchColor = match
+        root?.strip.matchColor = match
         // Rows and the titlebar buttons on the terminal's color read like the content header.
         root?.sidebarHost.adoptAppearance(on: match)
         root?.updateClusterAppearance()
