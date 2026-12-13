@@ -53,6 +53,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var hookServer: HookSocketServer?
     var controlServer: ControlServer?
     var saveWork: DispatchWorkItem?
+    var sleepCheck: DispatchWorkItem?
     // Concurrent restored panes in the same project share a single hash check.
     var launchChecks: [String:[@MainActor (Bool) -> Void]] = [:]
     /// Persistence is off until restore finished (so restore doesn't save half a layout).
@@ -248,6 +249,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         for cwd in openingDirectories { newWorkspace(cwd: cwd) }
         removeSavedScrollback()
         persistenceEnabled = true
+        scheduleProjectSleep()
         scheduleSave()
         syncAgentMCP()  // FS Terminal: only does anything when the registration is out of date
         // History indexing / archiving runs off the main thread, after the window is up (a first
@@ -282,6 +284,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func shutdown() {
         guard !didShutdown else { return }
         didShutdown = true
+        sleepCheck?.cancel()
         saveScrollback()
         saveNow()
         hookServer?.stop()
@@ -509,7 +512,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     // MARK: - Panes
 
     func makePane(id: String = UUID().uuidString, cwd: String?, initialInput: String? = nil,
-                  command: String? = nil, extraEnvironment: [String: String] = [:]) -> Pane {
+                  command: String? = nil, extraEnvironment: [String: String] = [:],
+                  deferred: Bool = false, waking: Pane? = nil) -> Pane {
         let initialInput = settings.agentBrowserMCP && fstermBinary != nil
             ? initialInput.map(Self.codexMCPInput) : initialInput
         let token = Self.randomToken()
@@ -537,10 +541,13 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             .flatMap { RulesyncAdapter.active($0.path) ? $0 : nil }
         let opts = SurfaceOptions(command: command ?? paths.paneCommand, workingDirectory: validCwd,
                                   environment: env, initialInput: managed == nil ? initialInput : nil)
-        let surface = SurfaceView(app: runtime.app!, options: opts)
+        let surface = waking?.surface ?? SurfaceView(app: runtime.app!, options: opts, deferred: deferred)
+        if waking != nil { surface.start(app: runtime.app!, options: opts) }
         surface.focusDidChange(false)
-        let pane = Pane(id: id, surface: surface)
-        if let managed, let initialInput {
+        let pane = waking ?? Pane(id: id, surface: surface)
+        pane.customProgram = command != nil
+        pane.sleeping = deferred || surface.surface == nil
+        if !pane.sleeping, let managed, let initialInput {
             surface.inputHeld = true
             prepareProject(managed) { [weak self, weak pane] proceed in
                 guard let self, let pane, self.pane(id: pane.id) === pane else { return }
@@ -555,7 +562,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             }
         }
         pane.cwd = validCwd
-        if let c = validCwd { pane.branch = GitBranch.read(cwd: c) }
+        if !pane.sleeping, let c = validCwd { pane.branch = GitBranch.read(cwd: c) }
         surface.onProgramStatus = { [weak self, weak pane] status in
             guard let self, let pane else { return }
             self.programStatus(pane, status)
@@ -611,7 +618,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         }
         panesByID[id] = pane
         panesBySurface[ObjectIdentifier(surface)] = pane
-        paneIDByToken[token] = id
+        if !pane.sleeping { paneIDByToken[token] = id }
         return pane
     }
 
@@ -682,6 +689,20 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     public func pane(id: String) -> Pane? { panesByID[id] }
 
+    func putToSleep(_ pane: Pane) {
+        pane.sleeping = true
+        pane.idleSample = nil
+        discard(pane)
+        panesByID[pane.id] = pane
+        pane.claudePID = nil
+        pane.foregroundCache = nil
+        pane.hover = HoverCache()
+        pane.programArgv = nil
+        pane.codexReport = nil
+        pane.hooksHintCheck?.cancel()
+        pane.hooksHintCheck = nil
+    }
+
     func discard(_ pane: Pane) {
         transcripts.drop(pane: pane.id)
         codexPermissionWork.removeValue(forKey: pane.id)?.work.cancel()
@@ -738,6 +759,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let ws = Workspace(id: UUID().uuidString, accent: nextAccent(), root: SplitNode(pane: pane))
         ws.projectID = proj?.id
         proj?.expanded = true
+        if let proj { wakeProject(proj.id) }
         if let i = model.workspaces.firstIndex(where: { $0.id == model.selectedID }),
            model.workspaces[i].projectID == ws.projectID {
             model.workspaces.insert(ws, at: i + 1)
@@ -758,6 +780,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     public func select(_ ws: Workspace, focusing pane: Pane? = nil) {
+        if settings.projectSleepMinutes > 0 { model.project(ws.projectID)?.expanded = true }
         if let pane, ws.panes.contains(where: { $0 === pane }) { ws.focusedPane = pane }
         // FS Terminal: another tile of the mosaic on screen: only the focus (and the ring) moves.
         // A revealed tab or a formerly zoomed-out sibling may belong to an on-screen
@@ -1051,11 +1074,22 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     func rebuildContent() {
+        if let selected = model.selected { wakeProject(of: selected) }
+        scheduleProjectSleep()
         root.content.subviews.forEach { $0.removeFromSuperview() }
         let before = model.mosaicShown
         guard let ws = model.selected else {
             model.mosaicShown = []
             mosaicView = nil
+            if !model.workspaces.isEmpty {
+                let hint = NSTextField(labelWithString: "Expand a project or press ⌘P to open a terminal.")
+                hint.textColor = .secondaryLabelColor
+                hint.translatesAutoresizingMaskIntoConstraints = false
+                root.content.addSubview(hint)
+                NSLayoutConstraint.activate([hint.centerXAnchor.constraint(equalTo: root.content.centerXAnchor),
+                                             hint.centerYAnchor.constraint(equalTo: root.content.centerYAnchor)])
+                root.updateHeader()
+            }
             return
         }
         // FS Terminal: the mosaic shows the project's terminals together (Mosaic.swift); else the
@@ -1322,6 +1356,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     // MARK: - Typing
 
     func userTyped(_ pane: Pane) {
+        pane.idleSample = nil
         // Hot path: one enum check per key press (+ one for Claude panes: the input
         // label follows the input box as it grows).
         if pane.runsClaude, overlayWork[pane.id] == nil { scheduleOverlayRefresh(pane, delay: 0.3) }
@@ -1539,7 +1574,9 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         if pane(token: token) == nil, !allowExternalSend { return .externalDenied }
         if let caller, caller !== p, !allowCrossPaneSend { return .crossPaneDenied }
         // lmux is driving Claude Code's rewind menu there: typed text would land in it.
+        if p.sleeping { return .noSuchPane }
         if p.surface.inputHeld { return .paneBusy }
+        p.idleSample = nil
         p.surface.sendText(text)
         // Input that presses Return is the one that can start a turn (`lmux wait` waits for what comes after).
         if text.hasSuffix("\n") || text.hasSuffix("\r") {

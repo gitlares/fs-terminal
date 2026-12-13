@@ -105,6 +105,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 code = await runMosaicTests()
             } else if args.contains("--project-configuration") {
                 code = await runProjectConfiguration()
+            } else if args.contains("--project-sleep") || args.contains("--project-sleep-restore") {
+                code = await runProjectSleep(restore: args.contains("--project-sleep-restore"))
             } else if args.contains("--project-tabs") {
                 let c = makeController(), r = Report()
                 await checkSideDock(c, r, c.model.workspaces[0])

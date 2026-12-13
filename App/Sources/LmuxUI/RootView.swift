@@ -265,7 +265,15 @@ final class RootView: FlippedView {
 
     /// Content header (POLISH.md 5): chip · title · `⎇ branch · ~/path`, without repeats.
     func updateHeader() {
-        guard let ws = model.selected else { return }
+        guard let ws = model.selected else {
+            header.title.stringValue = "FS Terminal"
+            header.branch.stringValue = ""
+            header.subtitle.stringValue = ""
+            header.modeBadge = nil
+            header.zoomed = false
+            header.needsLayout = true
+            return
+        }
         header.dotColor = T.Colors.workspaceAccents[ws.accent % T.Colors.workspaceAccents.count].nsColor
         let bg = ws.focusedPane?.surface.terminalBackground
         header.background = bg ?? T.Colors.windowBackground.nsColor

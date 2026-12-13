@@ -7,6 +7,7 @@
 #   App/scripts/apptest.sh                  run the checks (panes that run a shell get an isolated zsh:
 #                                           temp ZDOTDIR / HISTFILE, see isolated-shell.sh)
 #   App/scripts/apptest.sh --quick          only the main pass (no restore / 50MB transcript / latency runs)
+#   App/scripts/apptest.sh --project-sleep  real shells, background jobs and cold restore
 #   App/scripts/apptest.sh --mosaic         tile drag, docking, resize and per-project persistence
 #   App/scripts/apptest.sh --rewind         only ✎ × ⌘Z on the fake rewind menu (part of the main pass too)
 #   App/scripts/apptest.sh --screenshots D  also write D/p1-dark.png and D/p1-light.png
@@ -108,6 +109,14 @@ if [ "${1:-}" = "--real-window" ]; then
   [ -n "${2:-}" ] && export LMUX_SHOTS_DIR="$2"
   LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" --real-window 2>/dev/null | filter || phase_failed $?
   exit $status
+fi
+if [ "${1:-}" = "--project-sleep" ] || [ "${1:-}" = "--quick" ] || [ -z "${1:-}" ]; then
+  mkdir -p "$T/project-sleep"
+  for phase in --project-sleep --project-sleep-restore; do
+    GHOSTTY_RESOURCES_DIR="$APP_DIR/../vendor/ghostty/zig-out/share/ghostty" LMUX_STATE_DIR="$T/project-sleep" \
+      "$BIN/lmux-apptest" "$phase" | filter || phase_failed $?
+  done
+  if [ "${1:-}" = "--project-sleep" ]; then exit $status; fi
 fi
 if [ "${1:-}" = "--project-tabs" ] || [ "${1:-}" = "--mosaic" ]; then
   LMUX_PANE_COMMAND="$T/sink.sh" "$BIN/lmux-apptest" "$1" | filter || phase_failed $?

@@ -55,7 +55,7 @@ extension LmuxController {
         let want = terminalNameKey(ref)
         guard !want.isEmpty else { return .failure(TerminalRefError(message: "Choose a terminal from terminals_list.")) }
         let scope = terminalWorkspaces(for: caller)
-        let panes = scope.flatMap(\.panes).filter { sameTerminalProject(caller, $0) }
+        let panes = scope.flatMap(\.panes).filter { !$0.sleeping && sameTerminalProject(caller, $0) }
         if let p = panes.first(where: { $0.id == ref }) { return .success(p) }
         let names = terminalNames(scope)
         let others = panes.filter { $0 !== caller }
@@ -82,7 +82,12 @@ extension LmuxController {
     /// A terminal can move or close while the other agent is working.
     func scopedReply(from caller: Pane, to target: Pane, reply: @escaping ([String:Any]) -> Void) -> ([String:Any]) -> Void {
         let projectID = caller.workspace?.projectID
-        return { [weak self, weak caller, weak target] answer in
+        let pending = NSObject()
+        caller.pendingReplies.add(pending)
+        target.pendingReplies.add(pending)
+        return { [weak self, weak caller, weak target, pending] answer in
+            caller?.pendingReplies.remove(pending)
+            target?.pendingReplies.remove(pending)
             guard let self, let caller, let target, self.pane(id: caller.id) === caller,
                   caller.workspace?.projectID == projectID, self.pane(id: target.id) === target,
                   self.sameTerminalProject(caller, target),
@@ -139,6 +144,7 @@ extension LmuxController {
         let message = "\(text)\n\n\(tag)"
         sentMessageTag[p.id] = String(tag.split(separator: "#")[1].prefix(8))
         let sentAt = Date()
+        p.idleSample = nil
         p.lastSentAt = sentAt
         if p.needsInput, p.programApp != nil { p.programAnswered = true }
         let projectID = caller.workspace?.projectID

@@ -96,7 +96,32 @@ extension LmuxController {
 
     public func toggleProject(_ project: Project) {
         project.expanded.toggle()
-        // The workspace on screen stays reachable: collapsing its project shows the next one out.
+        if project.expanded {
+            wakeProject(project.id)
+            if model.selected == nil, let first = model.workspaces.first(where: { $0.projectID == project.id }) {
+                select(first)
+            }
+        } else {
+            if settings.projectSleepMinutes > 0, model.selected?.projectID == project.id {
+                if let next = model.workspaces.first(where: { $0.projectID != project.id && model.project($0.projectID)?.expanded != false }) {
+                    select(next)
+                } else {
+                    let browser = model.selected?.browser
+                    window.makeFirstResponder(nil)
+                    for ws in model.workspaces where ws.projectID == project.id {
+                        for p in ws.panes {
+                            p.surface.focusDidChange(false)
+                            p.surface.setOcclusion(visible: false)
+                        }
+                    }
+                    model.selectedID = nil
+                    model.selection = []
+                    rebuildContent()
+                    scheduleHibernation(browser)
+                }
+            }
+            scheduleProjectSleep()
+        }
         scheduleSave()
     }
 
@@ -131,6 +156,7 @@ extension LmuxController {
         for ws in members { ws.projectID = nil }
         rebuildContent()
         if close { for ws in members { closeWorkspace(ws) } }
+        else { for ws in members { wakeProject(of: ws) } }
         model.normalizeWorkspaceOrder()
         scheduleSave()
     }
@@ -144,6 +170,7 @@ extension LmuxController {
         model.normalizeWorkspaceOrder()
         rebuildContent()
         project?.expanded = true
+        wakeProject(of: ws)
         scheduleSave()
     }
 
@@ -199,6 +226,15 @@ struct ProjectHeaderRow: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !project.expanded, count > 0 {
+                let live = controller.model.workspaces.filter { $0.projectID == project.id }
+                    .flatMap(\.panes).filter { !$0.sleeping }
+                if !live.isEmpty {
+                    let busy = live.contains { $0.agent.state == .running || $0.needsInput }
+                    Image(systemName: busy ? "bolt.fill" : "circle.fill")
+                        .font(.system(size: busy ? 10 : 6))
+                        .foregroundStyle(busy ? Color.orange : Color.secondary)
+                        .help("\(live.count) terminal(s) still running")
+                }
                 Text("\(count)").font(.system(size: 10).monospacedDigit())
             }
             Menu {

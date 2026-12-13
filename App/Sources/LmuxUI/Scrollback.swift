@@ -71,6 +71,25 @@ extension LmuxController {
         return ClaudeProcess.shells.contains(name)
     }
 
+    private func ensureScrollbackDirectory() -> Bool {
+        if mkdir(scrollbackDir.path, 0o700) != 0 && errno != EEXIST { return false }
+        var st = stat()
+        guard lstat(scrollbackDir.path, &st) == 0, st.st_mode & S_IFMT == S_IFDIR,
+              st.st_uid == getuid() else { return false }
+        return chmod(scrollbackDir.path, 0o700) == 0
+    }
+
+    func saveSleepingOutput(_ p: Pane) -> Bool {
+        guard !p.runsClaude, settings.restoreScrollback else { return true }
+        guard let name = Scrollback.fileName(p.id) else { return false }
+        let text = Scrollback.trim(Scrollback.sanitize(p.surface.screenText(rows: Scrollback.maxLines)))
+        do {
+            guard ensureScrollbackDirectory() else { return false }
+            try PrivateFile.replace(scrollbackDir.appendingPathComponent(name), Data(text.utf8), mode: 0o600)
+            return true
+        } catch { return false }
+    }
+
     /// Quit: replace what was saved with every eligible pane's output (nothing when turned off).
     func saveScrollback() {
         guard persistenceEnabled else { return }
@@ -82,9 +101,7 @@ extension LmuxController {
             let text = Scrollback.trim(Scrollback.sanitize(p.surface.screenText(rows: Scrollback.maxLines)))
             guard !text.isEmpty, let name = Scrollback.fileName(p.id) else { continue }
             if !made {
-                guard (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false,
-                                                                attributes: [.posixPermissions: 0o700])) != nil,
-                      chmod(dir.path, 0o700) == 0 else { return }
+                guard ensureScrollbackDirectory() else { return }
                 made = true
             }
             do { try PrivateFile.create(dir.appendingPathComponent(name), Data(text.utf8), mode: 0o600) } catch {
@@ -114,6 +131,11 @@ extension LmuxController {
 
     /// The saved output, all of it (after a restore: what no pane took; before a save).
     func removeSavedScrollback() {
-        try? FileManager.default.removeItem(at: scrollbackDir)
+        let keep = Set(model.workspaces.flatMap(\.panes).filter { $0.sleeping }.compactMap { Scrollback.fileName($0.id) })
+        if !settings.restoreScrollback || keep.isEmpty {
+            try? FileManager.default.removeItem(at: scrollbackDir)
+        } else if ensureScrollbackDirectory(), let names = try? FileManager.default.contentsOfDirectory(atPath: scrollbackDir.path) {
+            for name in names where !keep.contains(name) { unlink(scrollbackDir.appendingPathComponent(name).path) }
+        }
     }
 }

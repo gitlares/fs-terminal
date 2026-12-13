@@ -3,6 +3,10 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.22 — 2026-12-12
+
+- Collapsed projects load their terminals on demand. Idle shells and safely resumable chats can sleep after two minutes. Change the delay in Settings → General. Active jobs stay open.
+
 ## 0.1.0-beta.21 — 2026-12-12
 
 - Codex sessions started or resumed from the project menu now use a separate server for each terminal when MCP is enabled. This keeps terminal supervision connected to the correct project. Use `fsterm codex` from a shell.

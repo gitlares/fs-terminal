@@ -166,9 +166,18 @@ open class SurfaceView: NSView, NSTextInputClient {
 
     open override var acceptsFirstResponder: Bool { true }
 
-    public init(app: ghostty_app_t, options: SurfaceOptions = .init()) {
+    public init(app: ghostty_app_t, options: SurfaceOptions = .init(), deferred: Bool = false) {
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
 
+        if !deferred { start(app: app, options: options) }
+    }
+
+    /// Keep the view and its layout constraints, but create a fresh PTY and renderer on wake.
+    public func start(app: ghostty_app_t, options: SurfaceOptions) {
+        guard surface == nil else { return }
+        focused = true
+        hasPendingInput = false
+        hadUserInput = false
         self.eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyUp, .leftMouseDown]) { [weak self] event in
             self?.localEventHandler(event) ?? event
         }
@@ -194,6 +203,7 @@ open class SurfaceView: NSView, NSTextInputClient {
         terminalBackground = GhosttyRuntime.from(app)?.background
         updateTrackingAreas()
         registerForDraggedTypes(Array(Self.dropTypes))
+        sizeDidChange(bounds.size)
     }
 
     // MARK: - Drag & drop (R18)
@@ -256,6 +266,9 @@ open class SurfaceView: NSView, NSTextInputClient {
 
     /// Free the surface now (e.g. when the window closes).
     public func close() {
+        if let eventMonitor { NSEvent.removeMonitor(eventMonitor); self.eventMonitor = nil }
+        frameObservation = nil
+        pendingTitle = nil
         // lmux: drain the app mailbox first. A pane that just got a lot of output can have its IO
         // thread blocked pushing to a full mailbox (only the main thread empties it), and the free
         // below joins that thread: it would wait forever.
@@ -363,6 +376,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     /// "\n" presses Return. Used by `lmux send`.
     public func sendText(_ text: String) {
         guard let surface else { return }
+        if !text.isEmpty { hasPendingInput = !(text.hasSuffix("\n") || text.hasSuffix("\r")) }
         var chunk = ""
         func flush() {
             guard !chunk.isEmpty else { return }
@@ -641,6 +655,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     public static var keyDownProbe: (() -> Void)?
     /// lmux: the user typed or pasted here at least once (an untouched first shell can give way to imported workspaces).
     public private(set) var hadUserInput = false
+    public private(set) var hasPendingInput = false
 
     open override func keyDown(with event: NSEvent) {
         Self.keyDownProbe?()
@@ -652,6 +667,8 @@ open class SurfaceView: NSView, NSTextInputClient {
            event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]) { r() }
         // lmux: Cmd shortcuts are not "typing into the pane".
         if !event.modifierFlags.contains(.command) {
+            hasPendingInput = !([0x24, 0x4C].contains(event.keyCode) &&
+                event.modifierFlags.isDisjoint(with: [.control, .option, .shift]) && currentPreedit.isEmpty)
             onUserInput?()
             // Ctrl+C by key code too (kVK_ANSI_C): with the Korean source the character is "ㅊ".
             if event.keyCode == 0x35 || (event.modifierFlags.contains(.control)
@@ -1100,6 +1117,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     @IBAction public func copy(_ sender: Any?) { _ = performBindingAction("copy_to_clipboard") }
     @IBAction public func paste(_ sender: Any?) {
         if inputHeld { NSSound.beep(); return }
+        hasPendingInput = true
         hadUserInput = true; _ = performBindingAction("paste_from_clipboard")
     }
     @IBAction open override func selectAll(_ sender: Any?) { _ = performBindingAction("select_all") }
@@ -1136,6 +1154,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     public func pasteText(_ text: String) {
         // A drop's text arrives a moment later: held input drops it too.
         guard let surface, !inputHeld else { return }
+        hasPendingInput = true
         hadUserInput = true
         let len = text.utf8CString.count
         guard len > 0 else { return }
@@ -1555,6 +1574,7 @@ open class SurfaceView: NSView, NSTextInputClient {
         // All committed text (IME, dictation, etc.) must be sent as key
         // events so programs treat it as typed input, never as a paste.
         if !chars.isEmpty {
+            hasPendingInput = true
             onUserInput?()
             _ = committedTextAction(GHOSTTY_ACTION_PRESS, text: chars)
         }

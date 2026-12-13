@@ -85,6 +85,7 @@ public final class SettingsModel {
     public var removeAction: LmuxSettings.RemoveAction = .ask
     public var allowExternalSend = false
     public var agentBrowserMCP = true
+    public var projectSleepMinutes = 2
     public var hibernateBrowsers = true
     public var linksInApp = true
     public var claudeArtifacts = true
@@ -126,6 +127,7 @@ public final class SettingsModel {
         removeAction = c.settings.removeAction
         allowExternalSend = c.defaults.bool(forKey: "allowExternalSend")
         agentBrowserMCP = c.settings.agentBrowserMCP
+        projectSleepMinutes = c.settings.projectSleepMinutes
         hibernateBrowsers = c.settings.hibernateBrowsers
         linksInApp = c.settings.linksInApp
         claudeArtifacts = c.settings.claudeArtifacts
@@ -209,6 +211,13 @@ public final class SettingsModel {
         claudeArtifacts = on
         controller?.settings.claudeArtifacts = on
         BrowserPanel.focusArtifacts = on
+    }
+    func setProjectSleep(_ minutes: Int) {
+        projectSleepMinutes = minutes
+        guard let c = controller else { return }
+        c.settings.projectSleepMinutes = minutes
+        if minutes == 0 { for project in c.model.projects { c.wakeProject(project.id) } }
+        c.scheduleProjectSleep()
     }
     func setHibernateBrowsers(_ on: Bool) {
         hibernateBrowsers = on
@@ -610,6 +619,14 @@ struct GeneralTab: View {
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
+                Picker("Sleep idle terminals in collapsed projects", selection: Binding(
+                    get: { model.projectSleepMinutes }, set: { model.setProjectSleep($0) })) {
+                    Text("Never").tag(0)
+                    ForEach([1, 2, 5, 10, 30, 60], id: \.self) { n in
+                        Text(n == 1 ? "After 1 minute" : "After \(n) minutes").tag(n)
+                    }
+                }
+                .help("Reopens idle shells in their folder and resumes completed chats. Shell variables are lost. Active jobs stay open.")
                 Toggle(isOn: Binding(get: { model.hibernateBrowsers }, set: { model.setHibernateBrowsers($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Free hidden browsers after 5 minutes")

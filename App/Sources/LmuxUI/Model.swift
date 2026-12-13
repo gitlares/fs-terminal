@@ -71,6 +71,12 @@ public final class Pane: Identifiable {
     @ObservationIgnored public private(set) lazy var view = PaneView(pane: self)
     @ObservationIgnored public weak var workspace: Workspace?
 
+    /// Sleeping panes retain their identity, split position and resumable metadata only.
+    public internal(set) var sleeping = false
+    @ObservationIgnored var idleSample: (project: String, pid: pid_t, hash: Int, since: TimeInterval)?
+    @ObservationIgnored let pendingReplies = NSHashTable<NSObject>.weakObjects()
+    @ObservationIgnored var customProgram = false
+
     /// Terminal title (OSC 0/2).
     public var title: String = ""
     /// Working directory (OSC 7 via Ghostty's pwd action).
@@ -265,6 +271,7 @@ public final class Pane: Identifiable {
     }
 
     private func agentStateChanged() {
+        idleSample = nil
         stateChangedAt = Date()
         workspace?.model?.onAgentStateChange?(self)
         workspace?.model?.onPaneAgentChange?(self)

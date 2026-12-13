@@ -91,6 +91,22 @@ as **Backend** and **Review**. Each gets a separate tile. Both can use the proje
 - Project folders and layouts are local to this Mac. History uses local session records.
   FS Terminal does not sync folders with ChatGPT Projects or Claude Projects.
 
+### Memory use in collapsed projects
+
+Collapse a project to let its idle terminals sleep. After two quiet minutes FS Terminal
+can close a shell at its prompt or a completed Claude Code or Codex session with a
+readable transcript and a resume command. The project header shows a dot while terminals
+are live and a lightning bolt for reported work or input requests.
+
+Running commands, background jobs, pending approvals, unsent input and conversations
+waiting for replies keep their terminals awake. If FS Terminal cannot verify that a
+process can be safely restarted, it leaves it running. When the app starts, collapsed
+projects load only their saved layout. Expand a project to start its terminals again.
+
+A shell starts fresh in its folder. In-memory variables and shell functions are lost.
+Saved output follows the scrollback setting. In **Settings → General**, change the
+delay or choose **Never** to keep terminals running.
+
 ### Project Configuration
 
 Right-click a project and choose **Project Configuration…**. Under **Agents**, choose activity

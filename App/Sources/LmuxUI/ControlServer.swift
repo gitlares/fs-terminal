@@ -352,6 +352,7 @@ extension LmuxController {
             if let caller, !sameTerminalProject(caller, target) || (caller !== target && !allowCrossPaneSend) {
                 return ["ok": false, "error": "No matching terminal in this project."]
             }
+            guard !target.sleeping else { return ["ok": false, "error": "Reopen this project first."] }
             guard let tab = newTab(target, command: command, select: req["background"] as? Bool != true) else {
                 return ["ok": false, "error": "no such pane: \(target.id)"]
             }
@@ -369,6 +370,7 @@ extension LmuxController {
             let rows = scope.compactMap { ws -> [String:Any]? in
                 let name = names[ws.id] ?? ws.title
                 let panes = ws.panes.filter { p in
+                    if p.sleeping { return false }
                     if let caller, !sameTerminalProject(caller, p) { return false }
                     return query.isEmpty || [name, ws.title, p.headerTitle].contains { terminalNameKey($0) == query }
                 }

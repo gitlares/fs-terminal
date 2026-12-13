@@ -72,6 +72,8 @@ extension LmuxController {
     }
 
     func handleHook(_ event: HookEvent, on pane: Pane) {
+        guard !pane.sleeping else { return }
+        pane.idleSample = nil
         let e = codexRunnerAsCodex(pane, event)
         if e.agent == .claude { heardHook(pane) }  // (the hooks hint is about Claude Code's hooks)
         if e.agent == .codex { pane.ranCodex = true }

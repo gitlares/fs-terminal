@@ -5,6 +5,7 @@ import LmuxHooks
 /// is gone, or the CLI hangs up on its timeout). Nothing runs for it in between: a pane's state
 /// change schedules one look at every wait (`Pane.agentStateChanged`), and so does a pane closing.
 struct PaneWait {
+    let sender: String?
     let target: String
     let until: WaitUntil
     /// The target's state when the wait began (`--until any`).
@@ -34,7 +35,7 @@ extension LmuxController {
         if let caller {
             let workspace = model.workspaces.first { $0.id == target }
             let targets = pane(id: target).map { [$0] } ?? workspace?.panes ?? []
-            guard !targets.isEmpty, targets.allSatisfy({ sameTerminalProject(caller, $0) && (caller === $0 || allowCrossPaneSend) }) else {
+            guard !targets.isEmpty, targets.allSatisfy({ !$0.sleeping && sameTerminalProject(caller, $0) && (caller === $0 || allowCrossPaneSend) }) else {
                 deliver(["ok": false, "error": "Terminal unavailable in this project."])
                 return {}
             }
@@ -66,7 +67,7 @@ extension LmuxController {
         }
         let id = nextWaitID
         nextWaitID += 1
-        waits[id] = PaneWait(target: target, until: until, initial: now.state, reply: reply)
+        waits[id] = PaneWait(sender: caller?.id, target: target, until: until, initial: now.state, reply: reply)
         model.onAgentStateChange = { [weak self] p in self?.agentStateChanged(p) }
         return { [weak self] in self?.endWait(id) }
     }

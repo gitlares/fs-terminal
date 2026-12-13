@@ -128,6 +128,11 @@ public final class LmuxSettings {
         get { get("claudeArtifacts") as? Bool ?? true }
         set { put("claudeArtifacts", newValue) }
     }
+    /// Zero keeps all terminals live, including on relaunch.
+    public var projectSleepMinutes: Int {
+        get { min(60, max(0, get("projectSleepMinutes") as? Int ?? 2)) }
+        set { put("projectSleepMinutes", min(60, max(0, newValue))) }
+    }
     /// FS Terminal: a browser out of sight for 5 minutes frees WebKit (reloads when shown). Default on.
     public var hibernateBrowsers: Bool {
         get { get("hibernateBrowsers") as? Bool ?? true }

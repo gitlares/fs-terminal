@@ -204,13 +204,13 @@ extension LmuxController {
         return f
     }
 
-    public func saveNow() {
+    @discardableResult public func saveNow() -> Bool {
         saveWork?.cancel()
         saveWork = nil
-        guard persistenceEnabled else { return }
+        guard persistenceEnabled else { return false }
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? enc.encode(snapshotLayout()) else { return }
+        guard let data = try? enc.encode(snapshotLayout()) else { return false }
         do {
             try FileManager.default.createDirectory(at: paths.stateDir, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
@@ -236,7 +236,9 @@ extension LmuxController {
             }
         } catch {
             NSLog("lmux: saving layout failed: %@", "\(error)")
+            return false
         }
+        return true
     }
 
     /// The command a restored pane types into its shell: the one captured when the session
@@ -296,7 +298,8 @@ extension LmuxController {
         for w in file.workspaces {
             // Checked whole first: a split that fails half way would leave its first pane's shell
             // running unseen.
-            guard Self.isWellFormed(w.root), let root = buildNode(w.root) else { dropped = true; continue }
+            let deferred = settings.projectSleepMinutes > 0 && model.project(w.projectID)?.expanded == false
+            guard Self.isWellFormed(w.root), let root = buildNode(w.root, deferred: deferred) else { dropped = true; continue }
             let ws = Workspace(id: w.id, accent: w.accent, root: root)
             ws.customTitle = w.customTitle
             if let pid = w.projectID, model.project(pid) != nil { ws.projectID = pid }
@@ -345,7 +348,9 @@ extension LmuxController {
                 restore([b] + (b.otherTabs ?? []), b.id, in: ws)
             }
         }
-        select(model.workspaces.first { $0.id == file.selected } ?? model.workspaces[0])
+        let open = model.workspaces.filter { !$0.panes.allSatisfy(\.sleeping) }
+        if let ws = open.first(where: { $0.id == file.selected }) ?? open.first { select(ws) }
+        else { rebuildContent() }
         // Restored unattended rows breathe right away when overdue.
         updatePulseMotion()
         updateAttention()
@@ -360,9 +365,9 @@ extension LmuxController {
     }
 
     /// A saved split tree as panes (a Claude pane resumes its session), hidden until selected.
-    func buildNode(_ s: LayoutFile.NodeState) -> SplitNode? {
+    func buildNode(_ s: LayoutFile.NodeState, deferred: Bool = false) -> SplitNode? {
         if s.pane != nil {
-            let built = s.leafPanes.map(buildPane)
+            let built = s.leafPanes.map { buildPane($0, deferred: deferred) }
             guard built.count > 1 else { return SplitNode(pane: built[0]) }
             // Pinned tabs first (an imported or hand-edited layout may have them anywhere).
             let shown = built[min(max(s.selectedTab ?? 0, 0), built.count - 1)]
@@ -370,14 +375,14 @@ extension LmuxController {
             return SplitNode(tabs: tabs, selected: tabs.firstIndex { $0 === shown } ?? 0)
         }
         guard let axis = s.axis, let kids = s.children, kids.count == 2,
-              let a = buildNode(kids[0]), let b = buildNode(kids[1]) else { return nil }
+              let a = buildNode(kids[0], deferred: deferred), let b = buildNode(kids[1], deferred: deferred) else { return nil }
         let n = SplitNode(.split(axis, a, b))
         n.ratio = CGFloat(min(max(s.ratio ?? 0.5, 0.05), 0.95))
         return n
     }
 
     /// One saved pane (a tab) as a pane, hidden until shown.
-    func buildPane(_ p: LayoutFile.PaneState) -> Pane {
+    func buildPane(_ p: LayoutFile.PaneState, deferred: Bool = false) -> Pane {
         let id = self.pane(id: p.id) == nil ? p.id : UUID().uuidString
         let agent = p.agent.flatMap(AgentKind.init(rawValue:)) ?? .claude
         let resume = Self.resumeCommand(p.claudeSession, saved: p.resumeCommand, agent: agent)
@@ -386,14 +391,14 @@ extension LmuxController {
         let relaunch = resume == nil ? p.launch.flatMap(Self.replayableLaunch) : nil
         let input = resume ?? relaunch.map { " " + $0 + "\n" }
         let env = (session == nil ? nil : p.resumeEnvironment)?.filter { HookClient.replayable($0.key) } ?? [:]
-        let restored = makePane(id: id, cwd: p.cwd, initialInput: input, extraEnvironment: env)
-        if input == nil { restoreScrollback(savedID: p.id, into: restored) }
+        let restored = makePane(id: id, cwd: p.cwd, initialInput: input, extraEnvironment: env, deferred: deferred)
+        if !deferred, input == nil { restoreScrollback(savedID: p.id, into: restored) }
         restored.title = p.title ?? ""
         restored.claudeSessionID = session
         // The shell prints its prompt (a title change) before the typed resume starts the agent:
         // without this, that prompt reads as "the agent is gone" and drops the session, which
         // only a hook (SessionStart) would bring back (none without hooks: an import, untrusted Codex).
-        if let session { markRelaunching(restored, session) }
+        if !deferred, let session { markRelaunching(restored, session) }
         restored.agentKind = agent
         restored.resumeCommand = session == nil ? nil : p.resumeCommand
         restored.resumeEnvironment = env
