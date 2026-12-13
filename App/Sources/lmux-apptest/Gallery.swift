@@ -109,13 +109,19 @@ import AppKit
             guard let image = c.snapshotImage(scale:2), let ctx = CGContext(data:nil,width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
             ctx.scaleBy(x:2,y:2)
             ctx.draw(image,in:c.window.contentView!.bounds)
-            if let source, let drop = grid.drop(at:point,from:source) {
-                let path = CGPath(roundedRect:grid.convert(drop.rect,to:nil),cornerWidth:8,cornerHeight:8,transform:nil)
-                ctx.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.21).cgColor)
-                ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
-                ctx.setLineWidth(2)
-                ctx.addPath(path)
-                ctx.drawPath(using:.fillStroke)
+            if let source {
+                let guides = MosaicDropGuides(frame: grid.bounds)
+                let drop = grid.drop(at: point, from: source)
+                guides.update(zones: grid.dropZones(), move: drop?.move, preview: drop?.rect)
+                let rect = grid.convert(grid.bounds, to: nil)
+                ctx.saveGState()
+                ctx.translateBy(x: rect.minX, y: rect.maxY)
+                ctx.scaleBy(x: 1, y: -1)
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+                grid.effectiveAppearance.performAsCurrentDrawingAppearance { guides.draw(grid.bounds) }
+                NSGraphicsContext.restoreGraphicsState()
+                ctx.restoreGState()
             }
             let p = grid.convert(point,to:nil)
             let cursor = source == nil ? NSCursor.arrow:NSCursor.closedHand
@@ -133,10 +139,14 @@ import AppKit
             let start = NSPoint(x:tile.frame.minX+60,y:tile.frame.minY+13)
             let end = target(grid)
             try frame("step\(index)-start",grid,start)
+            grid.beginDrag(tile, grab: tile.convert(start, from: grid))
             for i in 1...10 {
                 let f = 0.5 - 0.5*cos(Double(i)*Double.pi/10)
-                try frame("step\(index)-\(i)",grid,NSPoint(x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f),tile)
+                let point = NSPoint(x:start.x+(end.x-start.x)*f,y:start.y+(end.y-start.y)*f)
+                grid.moveGhost(to: point)
+                try frame("step\(index)-\(i)",grid,point,tile)
             }
+            grid.endDrag(animated: false)
             await click(grid,at:start,dragTo:end)
             await sleepMs(650)
             guard let next = c.mosaicView, next !== grid else { throw CocoaError(.fileReadUnknown) }

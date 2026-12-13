@@ -59,7 +59,7 @@ App/scripts/readme.sh hero       # site hero video (2000 px, H.264 CRF 21 / VP9 
 ## Behavior
 
 - **Shortcuts** (Ghostty `keybind` config wins; menus show the bound key): ⌘N new terminal, ⌘D / ⇧⌘D split
-  right / down, ⌘W close pane, ⇧⌘W close terminal, ⌘1–8 terminal (⌘9 last), ⌃⌘[ ⌃⌘] prev/next terminal,
+  right / down, ⌘W close pane, ⇧⌘W close terminal, ⌘1–8 terminal (⌘9 last), ⇧⌥Tab / ⌥Tab previous/next terminal,
   ⌘[ ⌘] / ⌥⌘arrows move between panes, ⌃⌘arrows resize, ⌃⌘= equalize, ⇧⌘↩ zoom split (View → Zoom Split,
   Ghostty's `toggle_split_zoom`: the focused pane fills the terminal and the others stop rendering; closing or
   splitting while zoomed unzooms first; each terminal's zoom is saved in `layout.json` and comes back on relaunch).

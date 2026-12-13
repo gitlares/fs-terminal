@@ -21,7 +21,7 @@ A banner above the list repeats this. When the source or a native file changed, 
 
 Markdown gives the model instructions. It cannot enforce restrictions. Permissions and event hooks use the agent's own implementation, trust and approval flow. Inspect generated policies before relying on them. A successful conversion only confirms file generation. Never approve commands from an untrusted project without reviewing them.
 
-FS Terminal's existing Claude and Codex session hooks report session state and permission requests. Their status appears under **Agents**. Manage them in Settings. This feature leaves global settings alone and excludes handlers marked `# lmux-managed` from native imports. It never installs hooks automatically.
+FS Terminal's existing Claude and Codex session hooks report session state and permission requests. Their status appears under **Agents**. Manage them under **FS Terminal → Agent Hooks**. This feature leaves global settings alone and excludes handlers marked `# lmux-managed` from native imports. It never installs hooks automatically.
 
 ### Activity hooks
 

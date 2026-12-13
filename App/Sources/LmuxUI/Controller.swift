@@ -1077,6 +1077,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
                 guard let self, let m, self.mosaicView === m else { return }
                 self.moveMosaicTile(id,move)
             }
+            let sizePrefix = projectKey + "/\(tiles.count)/"
+            m.dockSizes = { [weak self] edge in self?.model.mosaicSizes[sizePrefix + edge.rawValue] }
             m.sizes = model.mosaicSizes[sizeKey] ?? MosaicSizes()
             m.onResize = { [weak self] s in
                 guard let self else { return }

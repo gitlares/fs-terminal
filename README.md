@@ -5,8 +5,8 @@
 <h1 align="center">FS Terminal</h1>
 
 <p align="center">
-  A fast, simple, native macOS terminal for agent CLIs, organized by project,<br>
-  with a flexible mosaic, shared browser tabs and per-project agent settings.
+  Run Claude Code, Codex, Gemini and other CLIs side by side on macOS.<br>
+  Arrange terminals, share a browser and manage agent settings by project.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/atlas-dark.png">
-  <img src="docs/atlas-light.png" alt="Claude Code and Codex working side by side in the Atlas project, with Studio and Docs in the sidebar" width="1220">
+  <img src="docs/atlas-light.png" alt="Atlas with Claude Code, Codex, Gemini and a test runner in four tiles" width="1220">
 </picture>
 
 <p align="center">
@@ -35,36 +35,41 @@
 
 ---
 
-## Thank you, lmux
+## Get started
 
-FS Terminal is a fork of **[lmux](https://github.com/sooftware/lmux)** by **[Soohwan Kim (@sooftware)](https://github.com/sooftware)**.
-Everything that makes this terminal fast and light is his work: plain Swift on
-[libghostty](https://github.com/ghostty-org/ghostty), agent awareness through hooks that only
-listen, session History, rewind, restore after relaunch, and a relentless focus on memory and
-idle CPU. FS Terminal builds on this foundation while keeping the same focus on low resource use.
+[Download FS Terminal 0.1.0-beta.20 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.20/FS-Terminal-0.1.0-beta.20.dmg) · macOS 14 or later
 
-If you want the original, go use lmux. It is excellent. Its README is kept here as
-[README.lmux.md](README.lmux.md), and the MIT license and copyright notice are unchanged in
-[LICENSE](LICENSE).
+1. Open the DMG and drag **FS Terminal** to Applications. This beta is signed with Developer ID
+   and is not notarized. If macOS blocks the first launch, verify the download before choosing
+   **Open Anyway** under **System Settings → Privacy & Security**.
+2. Choose **Projects → New Project…** (`⇧⌘N`) and pick a folder. Git is optional.
+3. Use **+** beside the project to start a shell or an agent. Add another terminal to try
+   [Mosaic](#mosaic-view). Sign in to each agent through its own CLI.
+4. Check **FS Terminal → Agent Hooks** for installed integrations. Claude Code and Codex hooks
+   apply to your macOS user. Other agents use the selected project's configuration.
 
-## What FS Terminal adds
+Already installed? Choose **FS Terminal → Check for Updates…**.
+
+## Find your way around
+
+| Action | Default shortcut or menu |
+|---|---|
+| Start a terminal | `⌘N` or `fsterm new-terminal` |
+| Switch to an open terminal | `⌘P` |
+| Cycle through visible tiles | `⌥Tab` / `⇧⌥Tab` |
+| Open a tab or split right / down | `⌘T` · `⌘D` / `⇧⌘D` |
+| Search closed sessions | `⇧⌘H` |
+| Toggle the project browser | `⇧⌘B` |
+| Check tokens and account limits | **View → Project Usage** |
+| Configure rules, skills and MCP servers | Right-click a project → **Project Configuration…** |
+
+## Working with projects
 
 ### Projects
 
-A project is a local folder you pick (**Projects → New Project…**, `⇧⌘N`, or the folder button
-in the title bar). No Git or provider is required. It groups terminals in the sidebar:
-
-```
-Nuboo
-├── Codex - Backend
-├── Claude - Frontend
-├── MiniMax - Audit
-├── Terminal
-└── Browser
-Marketing
-├── Claude
-└── Browser
-```
+Each folder has a sidebar group. Open two Codex sessions and give them distinct names, such
+as **Backend** and **Review**. Each gets a separate tile. Both can use the project's
+[shared panel](#project-tabs-and-markdown).
 
 - Every terminal and agent created in a project starts in its folder. `⌘N` on a project's row
   stays in that project.
@@ -83,8 +88,8 @@ Marketing
   server) starts again in its folder.
 - **Removing a project never touches its files.** You choose whether its terminals close or stay
   ungrouped.
-- Only the metadata is saved (name, path, expanded) in `layout.json`. No conversations are
-  stored, and there is no sync with ChatGPT or Claude Projects.
+- Project folders and layouts are local to this Mac. History uses local session records.
+  FS Terminal does not sync folders with ChatGPT Projects or Claude Projects.
 
 ### Project Configuration
 
@@ -96,14 +101,14 @@ separates project instructions from native permissions and hooks. **Skills** kee
 and references with each skill. **MCP** manages stdio and HTTP servers. Expand **Agents**
 to inspect files and changes per CLI. Restore the last sync from the same window.
 
-Every selected agent is marked **Restriction enforced**, **Pending sync** or **Instruction only**,
+Every selected agent is marked **Restriction enforced**, **Restriction pending sync** or **Instruction only**,
 so you can see at a glance which agents are really blocked and which only receive instructions
 (Antigravity and GitHub Copilot cannot enforce project permissions). A banner offers
 **Preview & Sync…** whenever the shared source and the native files drift apart.
 
 **Draft with Agent** asks an agent that is already open in the project to write rules into
 `.rulesync/`. It can then request a sync with the `project_rules_sync` MCP tool: you review the
-exact changes and approve before anything is written, and the other open agents can be told to
+proposed changes and approve before the sync updates native agent files, and the other open agents can be told to
 re-read the rules.
 
 The optional Rulesync adapter requires Node.js 22.22+ and npm for setup. Its private
@@ -130,9 +135,16 @@ The sidebar groups terminals under project headers. Claude Code and Codex rows s
 latest model reported in the session when available. Double-click a row or right-click →
 **Rename Terminal…** to set a name. Clear the name to restore automatic naming.
 
+### History and open terminals
+
+Use `⌥Tab` and `⇧⌥Tab` to cycle through tiles in their on-screen order. To resume a closed
+Claude Code or Codex chat, press `⇧⌘H` (**View → Search History**). Each result shows the agent
+icon, chat title and project when available. Search for a phrase, select a result and press
+Return to reopen that session.
+
 ### Project Usage
 
-Right-click the project and choose **Project Usage**, or select it from the side panel’s **+** menu.
+Click the gauge in the top bar, choose **View → Project Usage** or use the side panel’s **+** menu.
 Switch between **Project** and **All** to see one folder or all open agents. Each scope checks only
 the agents present, once per provider. The native tab reads open Codex and Claude Code sessions on demand. A **+** after a token count
 marks incomplete coverage. Codex can also report its last context size and an account snapshot.
@@ -147,7 +159,7 @@ Checks repeat every two minutes while visible and stop on closing or switching a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/usage-dark.png">
-  <img src="docs/usage-light.png" alt="The native Usage tab beside a Codex session with example account limits" width="1220">
+  <img src="docs/usage-light.png" alt="Project Usage with sample tokens, Codex context and Claude Code account limits" width="1220">
 </picture>
 
 [Dark](docs/usage-dark.png) · [Light](docs/usage-light.png) · [CLI support and privacy](docs/agent-usage-design.md)
@@ -163,9 +175,11 @@ These captures use the native app with scripted sample sessions.
 
 - **One tile per terminal.** Open multiple sessions of the same agent or several shells side by side.
   Each can be moved, expanded and closed independently. Each tile's header shows the agent's state (Working, Needs you, Done).
-- **Drag a tile by its title** onto another tile to swap positions. Drop at the top or bottom
-  for a full-width row, or at the left or right for a full-height column. The other tiles
-  adjust automatically. Right-click the title for the same options. Escape cancels a drag.
+- **Drag the grip or title.** Release over **Swap** in another tile to trade places. Use **Full row**
+  at the top or bottom, or **Full column** on either side. The outline previews the new position.
+  Press Escape to cancel.
+- Right-click the title for **Swap With** or choose **Return to Grid** on a pinned terminal
+  to release it without resetting the other tiles.
 - **Drag dividers** to resize. Double-click a divider for equal sizes or a title to restore
   the automatic layout. Each project remembers its layout independently of the sidebar.
 - **Click a tile to work in it.** Its expand button, or `⇧⌘↩`, shows that terminal alone; the
@@ -178,7 +192,7 @@ These captures use the native app with scripted sample sessions.
 
 The right panel belongs to the project. Switch between Claude, Codex and other terminals
 to keep the same selected tab, page and draft. Ungrouped terminals have separate panels.
-Use **+** for a personal tab, an agent-controlled tab or a Markdown document.
+Use **+** for **New Personal Tab**, **New Agent Tab**, **Project Usage** or **Open Markdown…**.
 Ask the next agent to use `browser_list` and reuse the tab ID with `browser_snapshot`
 and `browser_click`. Opening another page creates a new tab. Agent tabs use the shared
 agent cookie store. Project filtering routes requests from recognized panes, and does
@@ -198,8 +212,11 @@ macOS's own WebKit. No Chromium, no Electron.
 
 - `⇧⌘B`, or the globe at the right of the titlebar, docks a browser beside the project's terminals, sharing
   the same draggable divider as splits. The expand button makes it fill the terminal. `⌘L` jumps
-  to the address bar. A new browser starts blank with the address bar ready (nothing loads until
-  you type).
+  to the address bar.
+- **Project Home.** The first local HTTP site becomes the starting page for that project.
+  For example, visiting `http://localhost:3000/orders` saves `http://localhost:3000/`.
+  For a specific route, open the page and choose **+ → Use This Page as Project Home**.
+  Choose **New Personal Tab** for a blank tab.
 - **Links open here by default.** ⌘-click a web link in a terminal and it opens in the side
   browser; ⌥⌘-click opens your default browser. Settings → General → "Open links in the side
   browser" flips the default.
@@ -270,8 +287,8 @@ Isolation:
   default.** The key button in its toolbar shares it read-only (snapshot, screenshot, scroll)
   until you turn it off or close it. Agents can never type, click, navigate or run JavaScript in
   it.
-- Cookies, tokens and passwords are never exposed. Agent page scripts run in an isolated
-  JavaScript world, and evaluate only runs in agent browsers.
+- Review visible content before sharing a tab. Snapshots and screenshots can include
+  sensitive information on the page. JavaScript evaluation is limited to agent tabs.
 
 ### Agents working together
 
@@ -308,7 +325,7 @@ Every release is listed in [CHANGELOG.md](CHANGELOG.md); **Help → What's New**
 
 ## Performance
 
-On an M3 Pro running macOS 27.0.1, the two apps used similar amounts of physical memory.
+These historical measurements used an M3 Pro running macOS 27.0.1. Memory use varies by build.
 
 | Headless terminals | lmux | FS Terminal |
 |---|---:|---:|
@@ -338,10 +355,15 @@ without it Hangul uses the system's font.
   Use email or Apple sign-in, or open the page in your default browser.
 - Private artifacts, Teams accounts and live updates depend on your claude.ai session in the
   browser and still need checking with a real account.
-- 0.1 beta is signed with a Developer ID but not notarized yet: the first time, open it from
-  System Settings → Privacy & Security → Open Anyway. Updates after that install normally.
 - The internal module names, environment variables (`LMUX_*`) and the bundled `lmux` CLI keep
   lmux's names to make merging upstream easier. `fsterm` is the same binary.
+
+## Credits
+
+FS Terminal is a fork of **[lmux](https://github.com/sooftware/lmux)** by
+**[Soohwan Kim](https://github.com/sooftware)**. Its Swift and [libghostty](https://github.com/ghostty-org/ghostty)
+foundation, session hooks, history and restore support made this project possible.
+The [original README](README.lmux.md) and copyright notice are preserved.
 
 ## License
 

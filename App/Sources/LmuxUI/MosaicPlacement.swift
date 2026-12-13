@@ -19,6 +19,7 @@ enum MosaicEdge: String, Codable, CaseIterable {
 enum MosaicMove: Equatable {
     case swap(String)
     case dock(MosaicEdge)
+    case unpin
     case reset
 }
 
@@ -73,6 +74,10 @@ extension LmuxController {
         switch move {
         case .reset:
             clearMosaicLayout(project)
+        case .unpin:
+            guard current.pinned == id else { return }
+            current.pinned = nil
+            current.edge = nil
         case .swap(let target):
             guard let destination = order.firstIndex(of:target), destination != source else { return }
             order.swapAt(source,destination)
@@ -170,6 +175,10 @@ final class MosaicHandleView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let grid, grid.tiles.count > 1 else { return nil }
         let menu = NSMenu()
+        if let edge = grid.edge, let tile, tile === (edge.first ? grid.tiles.first : grid.tiles.last) {
+            menu.addItem(withTitle: "Return to Grid", action: #selector(unpin(_:)), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+        }
         for edge in MosaicEdge.allCases {
             let item = menu.addItem(withTitle:edge.title,action:#selector(choose(_:)),keyEquivalent:"")
             item.representedObject = edge.rawValue
@@ -193,6 +202,11 @@ final class MosaicHandleView: NSView {
         return menu
     }
 
+    @objc private func unpin(_ item: NSMenuItem) {
+        guard let tile else { return }
+        grid?.onMove?(tile.shownID, .unpin)
+    }
+
     @objc private func swapWith(_ item: NSMenuItem) {
         guard let tile, let target = item.representedObject as? String else { return }
         grid?.onMove?(tile.shownID,.swap(target))
@@ -202,5 +216,72 @@ final class MosaicHandleView: NSView {
         guard let tile else { return }
         let edge = (item.representedObject as? String).flatMap(MosaicEdge.init(rawValue:))
         grid?.onMove?(tile.shownID,edge.map(MosaicMove.dock) ?? .reset)
+    }
+}
+
+/// One non-interactive overlay for the duration of a drag. Only redraw on a change of target.
+final class MosaicDropGuides: NSView {
+    private var zones: [(MosaicEdge, NSRect)] = []
+    private(set) var move: MosaicMove?
+    private var preview: NSRect?
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func update(zones: [(MosaicEdge, NSRect)], move: MosaicMove?, preview: NSRect?) {
+        guard self.move != move || self.preview != preview ||
+              !self.zones.elementsEqual(zones, by: { $0.1 == $1.1 }) else { return }
+        self.zones = zones
+        self.move = move
+        self.preview = preview
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let accent = NSColor.controlAccentColor
+        if let preview {
+            let outline = NSBezierPath(roundedRect: preview.insetBy(dx: 1, dy: 1), xRadius: 8, yRadius: 8)
+            accent.withAlphaComponent(0.22).setFill()
+            outline.fill()
+            accent.setStroke()
+            outline.lineWidth = 2
+            outline.stroke()
+        }
+        for (edge, rect) in zones where rect.width > 8 && rect.height > 8 {
+            let active = move == .dock(edge)
+            let zone = NSBezierPath(roundedRect: rect.insetBy(dx: 3, dy: 3), xRadius: 8, yRadius: 8)
+            (active ? accent : NSColor.black).withAlphaComponent(active ? 0.32 : 0.24).setFill()
+            zone.fill()
+            NSColor.white.withAlphaComponent(active ? 0.95 : 0.5).setStroke()
+            zone.lineWidth = active ? 2 : 1
+            zone.stroke()
+            label(edge.vertical ? "↕  Full column" : "↔  Full row", in: rect, active: active, rotate: edge.vertical)
+        }
+        if case .swap = move, let preview {
+            label("⇄  Swap", in: preview, active: true, rotate: false)
+        }
+    }
+
+    private func label(_ text: String, in rect: NSRect, active: Bool, rotate: Bool) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .foregroundColor: active ? NSColor.black : NSColor.white
+        ]
+        let length = rotate ? rect.height : rect.width
+        let thickness = rotate ? rect.width : rect.height
+        let title = text.size(withAttributes: attributes).width + 28 <= length ? text : String(text.prefix(1))
+        let size = title.size(withAttributes: attributes)
+        guard thickness >= size.height + 6, length >= size.width + 12 else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let transform = NSAffineTransform()
+        transform.translateX(by: rect.midX, yBy: rect.midY)
+        if rotate { transform.rotate(byDegrees: -90) }
+        transform.concat()
+        let box = NSRect(x: -size.width/2, y: -size.height/2, width: size.width, height: size.height)
+        let pill = box.insetBy(dx: -min(11, (length-size.width)/2-2), dy: -min(5, (thickness-size.height)/2-2))
+        (active ? NSColor.white : NSColor.black.withAlphaComponent(0.85)).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 7, yRadius: 7).fill()
+        title.draw(at: box.origin, withAttributes: attributes)
     }
 }

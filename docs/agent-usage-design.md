@@ -1,6 +1,6 @@
 # Project Usage
 
-Right-click the project and select **Project Usage**. The side panel shares one tab across terminals in that project. Choose **Project** for this folder or **All** for every open agent, including ungrouped terminals. Each scope checks only the providers represented by open agent terminals. Multiple terminals share one check per provider. Refresh runs both local and account checks. The tab is excluded from saved layouts and browser automation.
+Choose **View → Project Usage**, click the gauge in the top bar or right-click a project and select **Project Usage**. The side panel shares one tab across terminals in that project. Choose **Project** for this folder or **All** for every open agent, including ungrouped terminals. Each scope checks only the providers represented by open agent terminals. Multiple terminals share one check per provider. Refresh runs both local and account checks. The tab is excluded from saved layouts and browser automation.
 
 ## What is counted
 
@@ -15,7 +15,7 @@ Right-click the project and select **Project Usage**. The side panel shares one 
 
 Each reported window has its own percentage and time until reset. A provider may offer a short window, a per-model quota or an overall weekly or monthly limit. Missing windows and reset dates are never inferred. The provider owns the quota. FS Terminal has no CodexBar dependency. Its [Gemini](https://github.com/steipete/CodexBar/blob/main/docs/gemini.md), [Kimi](https://github.com/steipete/CodexBar/blob/main/docs/kimi.md) and [MiniMax](https://github.com/steipete/CodexBar/blob/main/docs/minimax.md) notes informed the Swift readers. These endpoints can change independently of the apps.
 
-Opening the panel may contact the providers for open agents in the current scope. The project determines which providers to check. Account checks use the default profile, which can differ from per-terminal login overrides. Gemini and Kimi use the default CLI’s unexpired access token read-only. For a modern Kimi Code login the request also includes the CLI’s existing device ID. Run your CLI to renew an expired login. MiniMax uses its global Coding Plan key. FS Terminal never asks for a pasted secret, refreshes CLI credentials, imports cookies or stores a response in the project. Direct requests use fixed HTTPS hosts, reject redirects and cap each response at 512 KiB with an eight-second resource timeout. If the account or plan is unsupported, the panel shows Unavailable.
+Opening the panel may contact the providers for open agents in the current scope. The project determines which providers to check. Account checks use the default profile, which can differ from per-terminal login overrides. Gemini and Kimi use the default CLI’s unexpired access token read-only. For a modern Kimi Code login the request also includes the CLI’s existing device ID. Run your CLI to renew an expired login. The panel skips MiniMax account checks because they require a separate Coding Plan key. FS Terminal never asks for a pasted secret, refreshes CLI credentials, imports cookies or stores a response in the project. Direct requests use fixed HTTPS hosts, reject redirects and cap each response at 512 KiB with an eight-second resource timeout. If the account or plan is unsupported, the panel shows Unavailable.
 
 ## Compatibility
 
@@ -26,7 +26,7 @@ Opening the panel may contact the providers for open agents in the current scope
 | Antigravity | [Version-specific JSON usage command](https://github.com/zzunkie/yardlet/blob/main/Sources/NativeHarnessClient/Account/AntigravityUsage.swift). Verify that querying usage consumes no model turn. | Reference reviewed |
 | Gemini CLI | Registry and chat logs. Google Code Assist OAuth via loadCodeAssist and retrieveUserQuota. Lowest remaining fraction per model. | Local JSONL verified with 0.71.1. Quota fixtures only. API keys and Vertex AI unsupported. |
 | OpenCode | Identify the connected provider and account before considering provider-specific allowances. | Pending |
-| MiniMax Code | Global MiniMax token plan and coding plan endpoints. Interval and weekly balances. | Quota fixtures only. Account limits are not shown: the quota endpoint needs a Coding Plan API key, and FS Terminal does not ask for keys. No local session total. |
+| MiniMax Code | No account check in Project Usage. | Quota fixtures only. Account limits are not shown: the quota endpoint needs a Coding Plan API key, and FS Terminal does not ask for keys. No local session total. |
 | Copilot CLI | Distinguish included requests from any extra paid usage. | Pending |
 | Cursor Agent | Distinguish authentication status from plan allowance. | Pending |
 | Qwen Code | Check subscription and API-key modes separately. | Pending |

@@ -172,44 +172,68 @@ final class MosaicView: NSView {
 
     var edge: MosaicEdge?
     var onMove: ((String,MosaicMove) -> Void)?
-    private var highlight: NSView?
+    private var guides: MosaicDropGuides?
+
+    // Limit each strip independently so even a resized tile keeps a central swap target.
+    private var cachedZones: [(MosaicEdge, NSRect)]?
+    func dropZones() -> [(MosaicEdge, NSRect)] {
+        if let cachedZones { return cachedZones }
+        let w = bounds.width, h = bounds.height
+        func depth(_ side: MosaicEdge) -> CGFloat {
+            let extent = side.vertical ? w : h
+            let nearestCenter = tiles.map { tile -> CGFloat in
+                let mid = side.vertical ? tile.frame.midX : tile.frame.midY
+                return side.first ? mid : extent - mid
+            }.min() ?? extent / 2
+            return max(0, min(112, extent * 0.16, nearestCenter * 0.72))
+        }
+        let top = depth(.top), bottom = depth(.bottom)
+        let zones: [(MosaicEdge, NSRect)] = [
+            (.top, NSRect(x: 0, y: 0, width: w, height: top)),
+            (.bottom, NSRect(x: 0, y: h-bottom, width: w, height: bottom)),
+            (.left, NSRect(x: 0, y: top, width: depth(.left), height: h-top-bottom)),
+            (.right, NSRect(x: w-depth(.right), y: top, width: depth(.right), height: h-top-bottom))
+        ]
+        cachedZones = zones
+        return zones
+    }
 
     func drop(at p: NSPoint, from source: MosaicTileView) -> (move:MosaicMove, rect:NSRect)? {
         guard bounds.contains(p), tiles.count > 1 else { return nil }
-        let distances: [(MosaicEdge,CGFloat)] = [(.left,p.x),(.right,bounds.width-p.x),
-                                               (.top,p.y),(.bottom,bounds.height-p.y)]
-        if let (side,distance) = distances.min(by: { $0.1 < $1.1 }),
-           distance < min(44,min(bounds.width,bounds.height)*0.12) {
+        if let (side, _) = dropZones().first(where: { $0.1.contains(p) }) {
             let bands = Self.bands(tiles.count,side).count
             let extent = side.vertical ? bounds.width:bounds.height
-            let depth = max(0,(extent - Self.gap * CGFloat(bands+1)) / CGFloat(bands))
+            let available = max(0, extent - Self.gap * CGFloat(bands+1))
+            let fractions = dockSizes?(side)?.rows ?? []
+            let shares = fractions.count == bands ? fractions : Array(repeating: 1 / CGFloat(bands), count: bands)
+            let depth = side.first ? (available * shares[0]).rounded()
+                : max(0, available - shares.dropLast().reduce(CGFloat.zero) { $0 + (available * $1).rounded() })
             let offset = side.first ? Self.gap:extent - Self.gap - depth
             var frame = bounds.insetBy(dx:Self.gap,dy:Self.gap)
             if side.vertical { frame.origin.x = offset; frame.size.width = depth }
             else { frame.origin.y = offset; frame.size.height = depth }
             return (.dock(side),frame)
         }
-        guard let target = tiles.first(where: { $0.frame.contains(p) }), target !== source else { return nil }
+        // Split the five-point dividers between neighbors instead of losing the drop.
+        let pad = -Self.gap / 2
+        guard let target = tiles.first(where: { $0.frame.insetBy(dx:pad, dy:pad).contains(p) }),
+              target !== source else { return nil }
         return (.swap(target.shownID),target.frame)
     }
 
+    var dockSizes: ((MosaicEdge) -> MosaicSizes?)?
+
     func previewDrop(at p:NSPoint, from source:MosaicTileView) {
-        guard let target = drop(at:p,from:source) else { hideDrop(); return }
-        if highlight == nil {
-            let view = NSView()
-            view.wantsLayer = true
-            view.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.21).cgColor
-            view.layer?.borderColor = NSColor.controlAccentColor.cgColor
-            view.layer?.borderWidth = 2
-            view.layer?.cornerRadius = 8
-            if let ghost { addSubview(view,positioned:.below,relativeTo:ghost) }
-            else { addSubview(view,positioned:.above,relativeTo:nil) }
-            highlight = view
+        let overlay = guides ?? MosaicDropGuides(frame: bounds)
+        if guides == nil {
+            addSubview(overlay, positioned: .above, relativeTo: nil)
+            guides = overlay
         }
-        highlight?.frame = target.rect
+        let target = drop(at:p,from:source)
+        overlay.update(zones: dropZones(), move: target?.move, preview: target?.rect)
     }
 
-    func hideDrop() { highlight?.removeFromSuperview(); highlight = nil }
+    func hideDrop() { guides?.removeFromSuperview(); guides = nil }
 
     // The tile being dragged: a shrunken picture of it follows the cursor, the original dims.
     private var ghost: NSView?
@@ -221,7 +245,7 @@ final class MosaicView: NSView {
         endDrag(animated: false)
         guard let rep = tile.bitmapImageRepForCachingDisplay(in: tile.bounds) else { return }
         tile.cacheDisplay(in: tile.bounds, to: rep)
-        let scale = Self.ghostScale
+        let scale = min(Self.ghostScale, 184 / max(1,tile.bounds.width), 112 / max(1,tile.bounds.height))
         let size = NSSize(width: tile.bounds.width * scale, height: tile.bounds.height * scale)
         let card = NSView(frame: NSRect(origin: .zero, size: size))
         card.wantsLayer = true
@@ -239,7 +263,7 @@ final class MosaicView: NSView {
         content.borderWidth = 1.5
         content.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.9).cgColor
         card.layer?.addSublayer(content)
-        card.alphaValue = 0.9
+        card.alphaValue = 0.72
         ghostGrab = NSPoint(x: grab.x * scale, y: grab.y * scale)
         addSubview(card, positioned: .above, relativeTo: nil)
         ghost = card
@@ -248,7 +272,9 @@ final class MosaicView: NSView {
     }
 
     func moveGhost(to p: NSPoint) {
-        ghost?.frame.origin = NSPoint(x: p.x - ghostGrab.x, y: p.y - ghostGrab.y)
+        guard let ghost else { return }
+        let y = p.y + 18 + ghost.frame.height <= bounds.height ? p.y + 18 : p.y - 18 - ghost.frame.height
+        ghost.frame.origin = NSPoint(x: max(0, min(bounds.width - ghost.frame.width, p.x - ghostGrab.x)), y: y)
     }
 
     func endDrag(animated: Bool = true) {
@@ -307,6 +333,7 @@ final class MosaicView: NSView {
 
     override func layout() {
         super.layout()
+        cachedZones = nil
         gutters = []
         guard !tiles.isEmpty else { return }
         let s = shape, f = fitted(), g = Self.gap

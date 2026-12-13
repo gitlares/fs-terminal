@@ -261,7 +261,7 @@ struct UsageView: View {
         if !providers.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 sectionLabel("Account limits")
-                Text("Shared across projects · Default CLI login or MiniMax Coding Plan key")
+                Text("Shared across projects · Default CLI login")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(providers, id: \.self) { provider in
                     VStack(alignment: .leading, spacing: 10) {
