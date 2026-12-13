@@ -3,6 +3,10 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## Unreleased
+
+- History rows remember each project's name instead of looking it up on every redraw, so hovering and scrolling a long history costs less.
+
 ## 0.1.0-beta.19 — 2026-12-12
 
 - **A single top bar.** The window's title strip now runs edge to edge with one hairline under it, and the sidebar opens and closes with a short slide and fade (off with Reduce Motion).
