@@ -95,8 +95,11 @@ as **Backend** and **Review**. Each gets a separate tile. Both can use the proje
 
 Collapse a project to let its idle terminals sleep. After two quiet minutes FS Terminal
 can close a shell at its prompt or a completed Claude Code or Codex session with a
-readable transcript and a resume command. The project header shows a dot while terminals
-are live and a lightning bolt for reported work or input requests.
+readable transcript and a resume command. Untouched Codex and MCode prompts can also
+sleep. For a resumed Codex chat without a first turn, FS Terminal verifies that Codex
+has the matching session file open. Recognized idle MCP helpers can sleep with their
+agent. The project header shows a dot while terminals are live and a lightning bolt
+for reported work or input requests.
 
 Running commands, background jobs, pending approvals, unsent input and conversations
 waiting for replies keep their terminals awake. If FS Terminal cannot verify that a

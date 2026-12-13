@@ -73,7 +73,7 @@ public final class Pane: Identifiable {
 
     /// Sleeping panes retain their identity, split position and resumable metadata only.
     public internal(set) var sleeping = false
-    @ObservationIgnored var idleSample: (project: String, pid: pid_t, hash: Int, since: TimeInterval)?
+    @ObservationIgnored var idleSample: (project: String, pid: pid_t, hash: Int, since: TimeInterval, cpu: [pid_t:UInt64])?
     @ObservationIgnored let pendingReplies = NSHashTable<NSObject>.weakObjects()
     @ObservationIgnored var customProgram = false
 

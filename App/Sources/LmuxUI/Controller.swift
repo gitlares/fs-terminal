@@ -553,7 +553,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
                 guard let self, let pane, self.pane(id: pane.id) === pane else { return }
                 pane.surface.inputHeld = false
                 if proceed {
-                    pane.surface.sendText(initialInput)
+                    pane.surface.sendText(initialInput, initialLaunch: true)
                 } else {
                     pane.launchCommand = nil
                     pane.relaunchingSessionID = nil

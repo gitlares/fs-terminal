@@ -21,6 +21,43 @@ func runProjectSleep(restore: Bool) async -> Int32 {
         return finish(r,c)
     }
 
+    let helper = LmuxController.isSleepHelper
+    r.check("only known stdio invocations can be idle helpers",
+            helper(["/Applications/FSPG.app/Contents/MacOS/SequelPG", "--mcp-stdio"])
+            && helper(["SkyComputerUseClient", "mcp"]) && helper(["fsterm", "mcp"])
+            && helper(["/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl", "--require-browser-access"])
+            && !helper(["SequelPG"]) && !helper(["node_repl"]) && !helper(["fsterm", "send"])
+            && !helper(["codebase-memory-mcp", "index"]))
+    let quiet = LmuxController.helpersQuiet
+    r.check("helper activity and replacements restart the delay",
+            quiet([1:10], [1:100]) && !quiet([1:10], [2:10])
+            && !quiet([1:10], [1:9]) && !quiet([1:10], [1:2_000_000_000]))
+    let ready = "Ready · Tips for getting started · Ask MCode"
+    r.check("only untouched MCode welcome screen qualifies",
+            LmuxController.pristineLaunch("mcode", argv:["minimax-code"], screen:ready, pid:getpid())
+            && !LmuxController.pristineLaunch("mcode", argv:["minimax-code"], screen:"Ready", pid:getpid())
+            && !LmuxController.pristineLaunch("mcode", argv:["minimax-code"], screen:ready + " esc to cancel", pid:getpid()))
+    let args = ["/bin/codex", "--no-daemon", "-c", "mcp_servers.fsterm.args=[\"mcp\"]"]
+    func eligible(_ command: String, _ extra: [String], _ screen: String = "? for shortcuts") -> Bool {
+        LmuxController.pristineLaunch(command, argv:args + extra, screen:screen, pid:getpid())
+    }
+    r.check("Codex prompts, goals and arbitrary commands cannot be replayed",
+            eligible("codex", []) && !eligible("codex", ["work"]) && !eligible("codex", [], "Pursuing goal ? for shortcuts")
+            && !eligible("codex; echo unsafe", []) && !eligible("codex resume --last", ["resume", "--last"]))
+    do {
+        let id = UUID().uuidString.lowercased()
+        let folder = paths.stateDir.appendingPathComponent("sessions/2026/12/12")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("rollout-2026-12-12T00-00-00-" + id + ".jsonl")
+        try Data("{}\n".utf8).write(to: file)
+        let handle = try FileHandle(forReadingFrom: file)
+        let resume = "codex resume " + id
+        r.check("Codex resume requires the exact session held open by the agent",
+                eligible(resume, ["resume", id]) && !eligible(resume, ["resume", UUID().uuidString]))
+        try handle.close()
+        r.check("a saved filename alone cannot qualify a session", !eligible(resume, ["resume", id]))
+    } catch { return 2 }
+
     let original = c.model.selected!
     let project = c.addProject(path: paths.stateDir.path, openTerminal: false)
     let ws = c.newWorkspace(project: project)
@@ -32,6 +69,7 @@ func runProjectSleep(restore: Bool) async -> Int32 {
         ws.panes.allSatisfy { $0.surface.readText().contains("%") && !$0.surface.needsConfirmQuit }
     })
     p.surface.sendText("echo SLEEP-MARK\r")
+    r.check("submitted CLI input marks the pane as used", p.surface.hadUserInput)
     other.surface.sendText("sleep 60 &\r")
     _ = await waitFor(4) { p.surface.readText().contains("SLEEP-MARK\n") && other.surface.readText().contains("[1]") }
     let token = c.token(for: p), pid = p.surface.foregroundPID
@@ -69,6 +107,17 @@ func runProjectSleep(restore: Bool) async -> Int32 {
     p.surface.sendText("\u{15}echo SLEEP-MARK\r")
     other.surface.sendText("kill $!\r")
     _ = await waitFor(5) { ws.panes.allSatisfy { c.safeToSleep($0, pid: $0.surface.foregroundPID) } }
+    // Use a real foreground process without ever invoking an installed agent.
+    let freshWS = c.newWorkspace(command: "/bin/bash -c 'echo Ask Codex; exec -a codex /bin/cat'",
+                                 project: project, relaunch: "codex")
+    let fresh = freshWS.panes[0]
+    r.check("untouched Codex prompt can sleep without a first turn", await waitFor(5) {
+        c.safeToSleep(fresh, pid: fresh.surface.foregroundPID)
+    })
+    fresh.surface.sendText("task\r")
+    r.check("a submitted task protects a prompt even before hooks arrive",
+            !c.safeToSleep(fresh, pid: fresh.surface.foregroundPID))
+    c.closeWorkspace(freshWS)
     let agentWS = c.newWorkspace(project: project)
     let agent = agentWS.panes[0]
     let script = paths.stateDir.appendingPathComponent("claude")

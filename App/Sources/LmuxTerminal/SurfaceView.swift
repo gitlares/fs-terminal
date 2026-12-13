@@ -375,8 +375,15 @@ open class SurfaceView: NSView, NSTextInputClient {
     /// lmux: type `text` into the terminal as key input (not a paste);
     /// "\n" presses Return. Used by `lmux send`.
     public func sendText(_ text: String) {
+        sendText(text, initialLaunch: false)
+    }
+
+    public func sendText(_ text: String, initialLaunch: Bool) {
         guard let surface else { return }
-        if !text.isEmpty { hasPendingInput = !(text.hasSuffix("\n") || text.hasSuffix("\r")) }
+        if !text.isEmpty {
+            if !initialLaunch { hadUserInput = true }
+            hasPendingInput = !(text.hasSuffix("\n") || text.hasSuffix("\r"))
+        }
         var chunk = ""
         func flush() {
             guard !chunk.isEmpty else { return }
@@ -653,7 +660,7 @@ open class SurfaceView: NSView, NSTextInputClient {
 
     /// lmux: latency probe (tests only; nil in the app): called first thing in keyDown.
     public static var keyDownProbe: (() -> Void)?
-    /// lmux: the user typed or pasted here at least once (an untouched first shell can give way to imported workspaces).
+    /// Input since launch, including text sent by other panes and external clients.
     public private(set) var hadUserInput = false
     public private(set) var hasPendingInput = false
 
@@ -1133,6 +1140,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     /// with control for Ctrl-C, ↑ 0x7E with shift), encoded by libghostty like a real key press.
     public func sendKey(keyCode: UInt32, codepoint: UInt32, text: String? = nil, control: Bool = false, shift: Bool = false) {
         guard let surface else { return }
+        hadUserInput = true
         var ev = ghostty_input_key_s()
         ev.action = GHOSTTY_ACTION_PRESS
         ev.keycode = keyCode
@@ -1249,17 +1257,19 @@ open class SurfaceView: NSView, NSTextInputClient {
     /// changes with output, not with a cursor blink, focus, selection or scrolling. libghostty keeps
     /// the terminal up to date while the pane is hidden, so this sees output no frame shows.
     public func activeTextHash() -> Int {
-        guard let surface else { return 0 }
+        activeScreenText()?.hashValue ?? 0
+    }
+
+    public func activeScreenText() -> String? {
+        guard let surface else { return nil }
         var text = ghostty_text_s()
         let sel = ghostty_selection_s(
             top_left: ghostty_point_s(tag: GHOSTTY_POINT_ACTIVE, coord: GHOSTTY_POINT_COORD_TOP_LEFT, x: 0, y: 0),
             bottom_right: ghostty_point_s(tag: GHOSTTY_POINT_ACTIVE, coord: GHOSTTY_POINT_COORD_BOTTOM_RIGHT, x: 0, y: 0),
             rectangle: false)
-        guard ghostty_surface_read_text(surface, sel, &text) else { return 0 }
+        guard ghostty_surface_read_text(surface, sel, &text) else { return nil }
         defer { ghostty_surface_free_text(surface, &text) }
-        var h = Hasher()
-        h.combine(String(cString: text.text))
-        return h.finalize()
+        return String(cString: text.text)
     }
 
     /// lmux: scrollback + screen as plain text, at most the last `rows` rows (the whole buffer when
@@ -1574,6 +1584,7 @@ open class SurfaceView: NSView, NSTextInputClient {
         // All committed text (IME, dictation, etc.) must be sent as key
         // events so programs treat it as typed input, never as a paste.
         if !chars.isEmpty {
+            hadUserInput = true
             hasPendingInput = true
             onUserInput?()
             _ = committedTextAction(GHOSTTY_ACTION_PRESS, text: chars)
