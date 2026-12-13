@@ -260,7 +260,7 @@
       <video hidden muted playsinline controls preload="none" poster="atlas-dark.png" aria-label="Gemini and Codex swap places. Codex fills the top row, then Claude fills the left column. Project Usage opens beside Codex." src="mosaic.mp4"></video>
     </div>
     <div class="demo-notes">
-      <p>Drag a title to <b>Swap</b> two terminals. Choose <b>Full row</b> at the top or bottom, or <b>Full column</b> on either side. The outline shows where the terminal will land.</p>
+      <p>Drag a title between two terminals and release when the line appears. Drop on a tile to swap places, or at an outer edge to fill a row or column. Right-click a title for <b>3 Columns</b>.</p>
       <a href="https://github.com/gitlares/fs-terminal#mosaic-view">Mosaic controls ›</a>
     </div>
   </section>
@@ -268,7 +268,7 @@
   <section id="agents">
     <div class="wrap">
       <h2>Ask Codex to review Claude’s work.</h2>
-      <p class="intro">Name a terminal <b>Backend</b> and ask another agent in the same project to send it a review request. The reply comes back to the original chat.</p>
+      <p class="intro">Name a terminal <b>Backend</b> and ask another agent in the same project to send it a review request. The reply comes back to the original chat through MCP, without moving the pointer.</p>
 
       <div class="talk" id="talk">
         <div class="term">
@@ -341,7 +341,7 @@
         </div>
         <div class="tile full" style="--halo: rgba(41,151,255,.12)">
           <h3><span class="glyph g-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span>Keep your own tile order.</h3>
-          <p>Every session gets a tile, even if you run the same agent twice. Use <kbd>⌥Tab</kbd> and <kbd>⇧⌥Tab</kbd> to move in screen order. Right-click a title for <b>Swap With</b>, or choose <b>Return to Grid</b> on a pinned tile to keep the rest of your layout.</p>
+          <p>Every session gets a tile, even if you run the same agent twice. Use <kbd>⌥Tab</kbd> and <kbd>⇧⌥Tab</kbd> to move through the active project in screen order. Right-click a title for <b>Swap With</b>, or choose <b>Return to Grid</b> on a pinned tile to keep the rest of your layout.</p>
         </div>
         <div class="tile" style="--halo: rgba(94,234,212,.12)">
           <h3><span class="glyph g-teal" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg></span>Tabs for the whole project.</h3>

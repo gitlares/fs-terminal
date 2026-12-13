@@ -28,6 +28,17 @@ func runMosaicTests() async -> Int32 {
     func start(_ tile:MosaicTileView) -> NSPoint {
         NSPoint(x:tile.frame.minX+37,y:tile.frame.minY+13)
     }
+    func rotate(backwards: Bool = false) async {
+        let flags: NSEvent.ModifierFlags = backwards ? [.option, .shift] : [.option]
+        let key = backwards ? "\u{19}" : "\t"
+        for kind in [NSEvent.EventType.keyDown, .keyUp] {
+            let event = NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.window.windowNumber,
+                context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 48)!
+            dispatchKey(event, window: c.window)
+        }
+        await settle()
+    }
     let order = first.tiles.map(\.cli)
     let dest = first.tiles[1].frame
     let origin = start(first.tiles[0])
@@ -44,9 +55,10 @@ func runMosaicTests() async -> Int32 {
     let guides = first.subviews.compactMap { $0 as? MosaicDropGuides }.first
     r.check("drop target highlighted", guides?.move == .swap(first.tiles[1].shownID))
     capture(first, "swap")
-    for (side, zone) in first.dropZones() {
-        let point = NSPoint(x: zone.midX, y: zone.midY)
-        r.check("wide target for \(side)", (side.vertical ? zone.width : zone.height) > 70)
+    for side in MosaicEdge.allCases {
+        let point = NSPoint(x: side.vertical ? (side.first ? 24 : first.bounds.width-24) : first.bounds.midX,
+                            y: side.vertical ? first.bounds.midY : (side.first ? 24 : first.bounds.height-24))
+        r.check("no extra zone labels for \(side)", guides?.subviews.isEmpty == true)
         await mouseUp(first, at: point, type: .leftMouseDragged)
         r.check("guide matches drop on \(side)", guides?.move == .dock(side) &&
                 first.drop(at: point, from: first.tiles[0])?.move == .dock(side))
@@ -54,7 +66,7 @@ func runMosaicTests() async -> Int32 {
     }
     await mouseUp(first, at: center, type: .leftMouseDragged)
     r.check("moving back restores swap", guides?.move == .swap(first.tiles[1].shownID))
-    r.check("divider is not a dead zone", first.drop(at: NSPoint(x:dest.minX-1, y:dest.midY), from:first.tiles[0])?.move == .swap(first.tiles[1].shownID))
+    r.check("dropping next to the original slot does nothing", first.drop(at: NSPoint(x:dest.minX-1, y:dest.midY), from:first.tiles[0]) == nil)
     let esc = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,
         windowNumber:c.window.windowNumber,context:nil,characters:"\u{1b}",charactersIgnoringModifiers:"\u{1b}",isARepeat:false,keyCode:53)!
     NSApp.sendEvent(esc)
@@ -66,6 +78,30 @@ func runMosaicTests() async -> Int32 {
     await click(first,at:origin,dragTo:center)
     await settle()
     r.check("header drag swaps terminals",c.mosaicView?.tiles.map(\.cli) == [order[1],order[0],order[2],order[3]])
+    if let m = c.mosaicView {
+        func focused(_ index: Int) -> Bool {
+            firstResponderPane(c)?.workspace?.id == m.tiles[index].shownID && c.model.selectedID == m.tiles[index].shownID
+        }
+        c.select(workspaces[3])
+        await rotate()
+        r.check("⌥Tab wraps and focuses first visible tile after swap", focused(0))
+        c.select(workspaces[1])
+        await rotate(backwards: true)
+        r.check("⇧⌥Tab focuses last tile", focused(3))
+        c.select(workspaces[1])
+        await rotate()
+        r.check("⌥Tab follows the rearranged tiles", focused(1))
+        await type("rotatecheck", window: c.window)
+        r.check("typing reaches only the selected terminal", workspaces[0].panes[0].surface.readText().contains("rotatecheck") &&
+                !workspaces[1].panes[0].surface.readText().contains("rotatecheck"))
+        c.select(workspaces[3])
+        await cmdShiftReturn(window: c.window)
+        r.check("focus key opens single view", c.mosaicView == nil && focused(3))
+        await cmdShiftReturn(window: c.window)
+        r.check("focus key switches back to mosaic", c.mosaicView != nil && focused(3))
+        if !c.model.mosaic { c.setMosaic(true) }
+        await settle()
+    }
     for edge in MosaicEdge.allCases {
         guard let m = c.mosaicView, let source = m.tiles.first(where: { $0.cli == "codex" }) else { break }
         let p = NSPoint(x:edge.vertical ? (edge.first ? 15:m.bounds.width-15):m.bounds.midX,
@@ -159,19 +195,89 @@ func runMosaicTests() async -> Int32 {
     c.closeWorkspace(workspaces[0])
     await settle()
     r.check("closed pinned terminal frees space",c.mosaicView?.edge == nil && c.mosaicView?.tiles.count == 3)
+    if let grid = c.mosaicView, grid.tiles.count == 3 {
+        let before = grid.tiles.map(\.shownID)
+        let a = grid.tiles[0].frame, b = grid.tiles[1].frame
+        let seam = NSPoint(x: (a.maxX+b.minX)/2+12, y: a.midY)
+        let source = grid.tiles[2]
+        await dragBegin(grid, from: start(source), to: seam)
+        capture(grid, "insert")
+        let drop = grid.drop(at: seam, from: source)
+        r.check("insert preview is a single thin line", drop?.move == .insert(band: 0, slot: 1) && drop?.rect.width == 3)
+        await mouseUp(grid, at: seam)
+        await settle()
+        let expected = [before[0],before[2],before[1]]
+        r.check("three columns by inserting between two terminals", c.mosaicView?.tiles.map(\.shownID) == expected &&
+                c.mosaicView?.tiles.allSatisfy { $0.frame.height == grid.bounds.height - 2*MosaicView.gap } == true)
+        c.model.mosaicPlacements = [:]
+        c.loadMosaicSizes()
+        c.rebuildContent()
+        await settle()
+        r.check("restore insertion and three columns", c.mosaicView?.tiles.map(\.shownID) == expected && c.mosaicView?.customLayout?.counts == [3])
+        if let m = c.mosaicView {
+            capture(m, "three-columns")
+            let target = NSPoint(x: m.tiles[2].frame.minX-2, y: m.bounds.midY)
+            await click(m, at: start(m.tiles[0]), dragTo: target)
+            await settle()
+            r.check("reordering forward accounts for removed slot", c.mosaicView?.tiles.map(\.shownID) == [expected[1],expected[0],expected[2]])
+        }
+        c.moveMosaicTile(before[0], .reset)
+        await settle()
+    }
     let reopened = c.newWorkspace(project:project,relaunch:"codex")
     await settle()
     r.check("new Codex does not inherit closed terminal pin",c.mosaicView?.edge == nil && c.mosaicView?.tiles.count == 4)
+    if let grid = c.mosaicView, let tile = grid.tiles.first {
+        let handle = grid.hitTest(grid.convert(start(tile), to: grid.superview)) as? MosaicHandleView
+        let event = NSEvent.mouseEvent(with: .rightMouseDown, location: grid.convert(start(tile), to: nil),
+            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        if let menu = handle?.menu(for: event), let item = menu.item(withTitle: "3 Columns") {
+            menu.performActionForItem(at: menu.index(of: item))
+        }
+        await settle()
+        r.check("three columns from menu", c.mosaicView?.customLayout == MosaicArrangement(vertical:true, counts:[2,1,1]))
+        if let m = c.mosaicView {
+            let seam = NSPoint(x:m.tiles[0].frame.midX, y:m.tiles[0].frame.maxY + 2)
+            let ids = m.tiles.map(\.shownID)
+            await click(m, at:start(m.tiles[3]), dragTo:seam)
+            await settle()
+            r.check("vertical insertion keeps order", c.mosaicView?.tiles.map(\.shownID) == [ids[0],ids[3],ids[1],ids[2]] &&
+                    c.mosaicView?.customLayout?.counts == [3,1])
+        }
+        c.moveMosaicTile(reopened.id, .reset)
+        await settle()
+    }
     let shells = [c.newWorkspace(project:project), c.newWorkspace(project:project)]
     await settle()
     r.check("shells also get separate tiles", c.mosaicView?.tiles.count == 6 && shells.allSatisfy { c.model.mosaicShown.contains($0.id) })
     c.moveMosaicTile(reopened.id, .dock(.right))
     let other = c.addProject(path:paths.stateDir.deletingLastPathComponent().path,openTerminal:false)
-    c.newWorkspace(project:other,relaunch:"codex")
+    let solo = c.newWorkspace(project:other,relaunch:"codex")
+    await settle()
+    await rotate()
+    r.check("one terminal never leaves its project", firstResponderPane(c)?.workspace === solo)
+    c.setMosaic(false)
+    await rotate(backwards: true)
+    r.check("single view stays in a one-terminal project", firstResponderPane(c)?.workspace === solo)
+    c.setMosaic(true)
     c.newWorkspace(project:other,relaunch:"claude")
     await settle()
     r.check("other project independent",c.mosaicView?.edge == nil)
-    c.select(reopened)
+    let members = c.model.workspaces.filter { $0.projectID == other.id }
+    for mosaic in [true, false] {
+        c.setMosaic(mosaic)
+        c.select(members.last!)
+        await rotate()
+        r.check("next wraps inside project, mosaic=\(mosaic)", firstResponderPane(c)?.workspace === members.first)
+        await rotate(backwards: true)
+        r.check("previous wraps inside project, mosaic=\(mosaic)", firstResponderPane(c)?.workspace === members.last)
+    }
+    let target = reopened.panes[0]
+    r.check("⌘P still lists other projects", c.terminalChoices().contains { $0.id == target.id })
+    c.jumpToTerminal(target.id)
+    r.check("switcher can still focus another project", firstResponderPane(c) === target)
+    c.setMosaic(true)
     await settle()
     if let grid = c.mosaicView, let tile = grid.tiles.first {
         let event = NSEvent.mouseEvent(with:.leftMouseDown,location:grid.convert(start(tile),to:nil),modifierFlags:[],

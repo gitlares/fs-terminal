@@ -318,6 +318,11 @@ extension LmuxController {
         + "Allow other apps to send input to FS Terminal, or defaults write dev.fsterminal.app allowExternalSend -bool true)"
 
     public func handleControl(_ req: [String: Any]) -> [String: Any] {
+        // A stale or conflicting token must never fall back to the external caller's scope.
+        let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
+        guard caller != nil || req["token"] == nil else {
+            return ["ok": false, "error": "Unknown calling terminal."]
+        }
         switch req["cmd"] as? String {
         case "new-workspace":
             let cwd = (req["cwd"] as? String).map { ($0 as NSString).expandingTildeInPath }
@@ -328,21 +333,23 @@ extension LmuxController {
             if command != nil, pane(token: req["token"] as? String) == nil, !allowExternalSend {
                 return ["ok": false, "error": Self.externalSendOff]
             }
+            if let caller, let cwd, project(containing: cwd)?.id != caller.workspace?.projectID {
+                return ["ok": false, "error": "Directory is outside the calling terminal’s project."]
+            }
             // `background`: the row just appears; the user's view and focus stay where they are.
-            let ws = newWorkspace(cwd: cwd, command: command, select: req["background"] as? Bool != true)
+            let ws = newWorkspace(cwd: cwd, command: command, select: req["background"] as? Bool != true, source: caller)
             return ["ok": true, "workspace": ws.id, "pane": ws.focusedPane?.id ?? ""]
         case "new-tab":
             // A tab in the given pane, else the calling one, else the focused one.
             let named = req["pane"] as? String
-            guard let target = named.map({ self.pane(id: $0) }) ?? pane(token: req["token"] as? String) ?? model.selected?.focusedPane else {
+            guard let target = named.map({ self.pane(id: $0) }) ?? caller ?? model.selected?.focusedPane else {
                 return ["ok": false, "error": "no such pane: \(named ?? "")"]
             }
             let command = req["command"] as? String
             if command != nil, pane(token: req["token"] as? String) == nil, !allowExternalSend {
                 return ["ok": false, "error": Self.externalSendOff]
             }
-            if let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int),
-               !sameTerminalProject(caller, target) {
+            if let caller, !sameTerminalProject(caller, target) || (caller !== target && !allowCrossPaneSend) {
                 return ["ok": false, "error": "No matching terminal in this project."]
             }
             guard let tab = newTab(target, command: command, select: req["background"] as? Bool != true) else {
@@ -352,9 +359,8 @@ extension LmuxController {
         case "show_url":
             return handleShowURL(req)
         case "list", "agent_list":
-            let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
             let agentList = req["cmd"] as? String == "agent_list"
-            if caller == nil && (agentList || req["token"] != nil) {
+            if caller == nil && agentList {
                 return ["ok": false, "error": "Open this agent inside FS Terminal to list its project."]
             }
             let scope = caller.map { terminalWorkspaces(for: $0) } ?? model.workspaces
@@ -407,7 +413,7 @@ extension LmuxController {
             // FS Terminal: what another terminal shows (its scrollback as text), for an agent to see
             // what another one did. Only from inside FS Terminal, and for another terminal only with
             // Settings → Agents can talk to each other.
-            guard let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int) else {
+            guard let caller else {
                 return ["ok": false, "error": "reading a terminal only works from inside FS Terminal"]
             }
             let p: Pane
@@ -424,7 +430,6 @@ extension LmuxController {
             while text.hasSuffix("\n") || text.hasSuffix(" ") { text.removeLast() }
             return ["ok": true, "text": text, "state": p.display.stateName, "agent": agentCLI(p) ?? "", "cwd": p.cwd ?? "", "pane": p.id]
         case "resolve_pane":
-            let caller = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)
             switch resolveTerminal(req["pane"] as? String ?? "", caller: caller) {
             case .success(let p): return ["ok": true, "pane": p.id, "agent": agentCLI(p) ?? ""]
             case .failure(let why): return ["ok": false, "error": why.message]
@@ -432,7 +437,7 @@ extension LmuxController {
         case "notify":
             guard let text = req["text"] as? String else { return ["ok": false, "error": "notify needs text"] }
             // The calling pane is the one its token names; LMUX_PANE_ID alone is only a hint.
-            let from = callerPane(token: req["token"] as? String, peerPID: req["_peerpid"] as? Int)?.id ?? (req["pane"] as? String)
+            let from = caller?.id ?? (req["pane"] as? String)
             notify(text: text, title: req["title"] as? String, paneID: from)
             return ["ok": true]
         default:

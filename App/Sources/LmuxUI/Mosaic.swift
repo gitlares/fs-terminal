@@ -52,6 +52,11 @@ extension LmuxController {
             model.mosaicPlacements[project] = placement
             saveMosaicSizes()
         }
+        if let resolved = placement.layout?.resolved(order: placement.order, live: tiles.map({ $0.shown.id })) {
+            placement.order = resolved.order
+            placement.layout = resolved.layout
+            model.mosaicPlacements[project] = placement
+        }
         return placement.arranged(tiles)
     }
 
@@ -174,33 +179,58 @@ final class MosaicView: NSView {
     var onMove: ((String,MosaicMove) -> Void)?
     private var guides: MosaicDropGuides?
 
-    // Limit each strip independently so even a resized tile keeps a central swap target.
-    private var cachedZones: [(MosaicEdge, NSRect)]?
-    func dropZones() -> [(MosaicEdge, NSRect)] {
-        if let cachedZones { return cachedZones }
-        let w = bounds.width, h = bounds.height
-        func depth(_ side: MosaicEdge) -> CGFloat {
-            let extent = side.vertical ? w : h
-            let nearestCenter = tiles.map { tile -> CGFloat in
-                let mid = side.vertical ? tile.frame.midX : tile.frame.midY
-                return side.first ? mid : extent - mid
-            }.min() ?? extent / 2
-            return max(0, min(112, extent * 0.16, nearestCenter * 0.72))
+    var customLayout: MosaicArrangement?
+
+    // Work in the original indices, even when the source precedes the destination.
+    func inserting(source: Int, band: Int, slot: Int?) -> (order: [String], layout: MosaicArrangement)? {
+        var offset = 0
+        var groups = shape.inRow.map { count -> [Int] in
+            defer { offset += count }
+            return Array(offset..<(offset + count))
         }
-        let top = depth(.top), bottom = depth(.bottom)
-        let zones: [(MosaicEdge, NSRect)] = [
-            (.top, NSRect(x: 0, y: 0, width: w, height: top)),
-            (.bottom, NSRect(x: 0, y: h-bottom, width: w, height: bottom)),
-            (.left, NSRect(x: 0, y: top, width: depth(.left), height: h-top-bottom)),
-            (.right, NSRect(x: w-depth(.right), y: top, width: depth(.right), height: h-top-bottom))
-        ]
-        cachedZones = zones
-        return zones
+        guard tiles.indices.contains(source), groups.indices.contains(band) else { return nil }
+        if let slot {
+            guard groups[band].indices.contains(slot) else { return nil }
+            groups[band].insert(-1, at: slot)
+        } else {
+            groups.insert([-1], at: band)
+        }
+        let result = groups.map { $0.filter { $0 != source } }.filter { !$0.isEmpty }
+        let indices = result.flatMap { $0 }.map { $0 == -1 ? source : $0 }
+        let counts = result.map(\.count)
+        guard counts != shape.inRow || indices != Array(tiles.indices) else { return nil }
+        return (indices.map { tiles[$0].shownID }, MosaicArrangement(vertical: vertical, counts: counts))
+    }
+
+    private func insertion(at p: NSPoint, source: MosaicTileView) -> (move: MosaicMove, rect: NSRect)? {
+        guard let index = tiles.firstIndex(where: { $0 === source }) else { return nil }
+        // Only widen the hit area across the divider. Never draw the hit area.
+        var best: (move: MosaicMove, rect: NSRect)?
+        var nearest: CGFloat = 28
+        for (gutter, rect) in gutters {
+            let band: Int
+            let slot: Int?
+            let upright: Bool
+            switch gutter {
+            case .col(let r, let c): band = r; slot = c + 1; upright = !vertical
+            case .row(let r): band = r + 1; slot = nil; upright = vertical
+            }
+            let distance = abs(upright ? p.x-rect.midX : p.y-rect.midY)
+            guard distance < nearest,
+                  upright ? (rect.minY...rect.maxY).contains(p.y) : (rect.minX...rect.maxX).contains(p.x),
+                  inserting(source: index, band: band, slot: slot) != nil else { continue }
+            nearest = distance
+            best = (.insert(band: band, slot: slot), rect.insetBy(dx: upright ? 1 : 0, dy: upright ? 0 : 1))
+        }
+        return best
     }
 
     func drop(at p: NSPoint, from source: MosaicTileView) -> (move:MosaicMove, rect:NSRect)? {
         guard bounds.contains(p), tiles.count > 1 else { return nil }
-        if let (side, _) = dropZones().first(where: { $0.1.contains(p) }) {
+        let margins: [(MosaicEdge, CGFloat)] = [(.left,p.x), (.right,bounds.width-p.x),
+                                                (.top,p.y), (.bottom,bounds.height-p.y)]
+        if let (side, distance) = margins.min(by: { $0.1 < $1.1 }),
+           distance < min(56, (side.vertical ? bounds.width : bounds.height) * 0.09) {
             let bands = Self.bands(tiles.count,side).count
             let extent = side.vertical ? bounds.width:bounds.height
             let available = max(0, extent - Self.gap * CGFloat(bands+1))
@@ -214,9 +244,10 @@ final class MosaicView: NSView {
             else { frame.origin.y = offset; frame.size.height = depth }
             return (.dock(side),frame)
         }
-        // Split the five-point dividers between neighbors instead of losing the drop.
-        let pad = -Self.gap / 2
-        guard let target = tiles.first(where: { $0.frame.insetBy(dx:pad, dy:pad).contains(p) }),
+        if let insert = insertion(at: p, source: source) { return insert }
+        // Dropping beside the source on its own divider should not unexpectedly swap it.
+        if gutters.contains(where: { $0.1.contains(p) }) { return nil }
+        guard let target = tiles.first(where: { $0.frame.contains(p) }),
               target !== source else { return nil }
         return (.swap(target.shownID),target.frame)
     }
@@ -230,7 +261,7 @@ final class MosaicView: NSView {
             guides = overlay
         }
         let target = drop(at:p,from:source)
-        overlay.update(zones: dropZones(), move: target?.move, preview: target?.rect)
+        overlay.update(move: target?.move, preview: target?.rect)
     }
 
     func hideDrop() { guides?.removeFromSuperview(); guides = nil }
@@ -303,13 +334,14 @@ final class MosaicView: NSView {
         return rows
     }
 
-    private var vertical: Bool { edge?.vertical == true }
+    private var vertical: Bool { customLayout?.vertical ?? (edge?.vertical == true) }
     private var width: CGFloat { vertical ? bounds.height:bounds.width }
     private var height: CGFloat { vertical ? bounds.width:bounds.height }
     private func physical(_ rect:NSRect) -> NSRect {
         vertical ? NSRect(x:rect.minY,y:rect.minX,width:rect.height,height:rect.width):rect
     }
     private var shape: (rows:Int,inRow:[Int]) {
+        if let customLayout { return (customLayout.counts.count, customLayout.counts) }
         // Keep both terminals readable when the sidebar leaves too little room for two columns.
         if edge == nil, tiles.count == 2, width < 2 * 120 + 3 * Self.gap,
            height >= 2 * minSide + 3 * Self.gap {
@@ -333,7 +365,6 @@ final class MosaicView: NSView {
 
     override func layout() {
         super.layout()
-        cachedZones = nil
         gutters = []
         guard !tiles.isEmpty else { return }
         let s = shape, f = fitted(), g = Self.gap

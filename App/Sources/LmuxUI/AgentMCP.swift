@@ -14,6 +14,16 @@ extension LmuxController {
         return p
     }
 
+    /// Only rewrite app launches and resumes. Leave arbitrary shell input untouched.
+    static func codexMCPInput(_ input: String) -> String {
+        let line = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ClaudeCommand.hasControlCharacter(line),
+              let words = ClaudeCommand.shellWords(line), words.first == "codex",
+              words.count == 1 || words[1] == "resume" || words[1].hasPrefix("-"),
+              !words.contains(where: { $0 == "--remote" || $0.hasPrefix("--remote=") }) else { return input }
+        return " fsterm " + line + (input.hasSuffix("\n") ? "\n" : "")
+    }
+
     static let mcpScript = """
     export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.bun/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
     add="$1"; done=""

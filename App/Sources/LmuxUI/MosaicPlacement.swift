@@ -18,9 +18,41 @@ enum MosaicEdge: String, Codable, CaseIterable {
 
 enum MosaicMove: Equatable {
     case swap(String)
+    case insert(band: Int, slot: Int?)
+    case columns(Int)
     case dock(MosaicEdge)
     case unpin
     case reset
+}
+
+/// Each band holds a row of terminals, or a column when transposed.
+struct MosaicArrangement: Codable, Equatable {
+    var vertical: Bool
+    var counts: [Int]
+
+    var sizeKey: String {
+        (vertical ? "columns-" : "rows-") + counts.map(String.init).joined(separator: "-")
+    }
+
+    // Retain each surviving terminal's band. New terminals join the shortest band.
+    func resolved(order: [String], live: [String]) -> (order: [String], layout: Self)? {
+        guard !counts.isEmpty, counts.allSatisfy({ $0 > 0 && $0 <= order.count }),
+              counts.reduce(0,+) == order.count else { return nil }
+        var remaining = Set(live)
+        var offset = 0
+        var groups = counts.map { count -> [String] in
+            defer { offset += count }
+            return order[offset..<(offset + count)].filter { remaining.remove($0) != nil }
+        }
+        groups.removeAll(where: { $0.isEmpty })
+        guard !groups.isEmpty else { return nil }
+        for id in live where remaining.contains(id) {
+            if let index = groups.indices.min(by: { groups[$0].count < groups[$1].count }) {
+                groups[index].append(id)
+            }
+        }
+        return (groups.flatMap { $0 }, Self(vertical: vertical, counts: groups.map(\.count)))
+    }
 }
 
 /// Persist workspace IDs independently of the agent running in each terminal.
@@ -30,6 +62,7 @@ struct MosaicPlacement: Codable, Equatable {
     var edge: MosaicEdge?
 
     var byWorkspace: Bool? = true
+    var layout: MosaicArrangement?
 
     /// Layouts saved before per-terminal tiles used CLI names. Keep each
     /// original slot for the first matching terminal and append the others.
@@ -74,6 +107,18 @@ extension LmuxController {
         switch move {
         case .reset:
             clearMosaicLayout(project)
+        case .columns(let count):
+            guard (1...order.count).contains(count) else { return }
+            let counts = (0..<count).map { order.count / count + ($0 < order.count % count ? 1 : 0) }
+            current.layout = MosaicArrangement(vertical: true, counts: counts)
+            current.pinned = nil
+            current.edge = nil
+        case .insert(let band, let slot):
+            guard let result = view.inserting(source: source, band: band, slot: slot) else { return }
+            order = result.order
+            current.layout = result.layout
+            current.pinned = nil
+            current.edge = nil
         case .unpin:
             guard current.pinned == id else { return }
             current.pinned = nil
@@ -81,10 +126,12 @@ extension LmuxController {
         case .swap(let target):
             guard let destination = order.firstIndex(of:target), destination != source else { return }
             order.swapAt(source,destination)
+            if view.edge == nil { current.layout = view.customLayout }
             if current.pinned == id { current.pinned = target }
             else if current.pinned == target { current.pinned = id }
         case .dock(let edge):
             guard order.count > 1 else { return }
+            current.layout = nil
             current.pinned = id
             current.edge = edge
         }
@@ -102,7 +149,7 @@ extension LmuxController {
 struct MosaicHandle: NSViewRepresentable {
     func makeNSView(context: Context) -> MosaicHandleView {
         let view = MosaicHandleView()
-        view.toolTip = "Drag to move this terminal. Drop on another to swap, or on an edge to dock. Right-click for more."
+        view.toolTip = "Drag between terminals to insert, or onto one to swap. Right-click for columns."
         return view
     }
     func updateNSView(_ view: MosaicHandleView, context: Context) {}
@@ -128,7 +175,7 @@ final class MosaicHandleView: NSView {
             if let candidate = current as? MosaicView { grid = candidate; break }
             node = current.superview
         }
-        toolTip = "Drag to swap, drop at an edge to fill a row or column. Double-click to reset."
+        toolTip = "Drag between terminals to insert, onto a terminal to swap, or to an outer edge to dock. Right-click for columns."
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -179,6 +226,12 @@ final class MosaicHandleView: NSView {
             menu.addItem(withTitle: "Return to Grid", action: #selector(unpin(_:)), keyEquivalent: "").target = self
             menu.addItem(.separator())
         }
+        for count in 2...min(4, grid.tiles.count) {
+            let item = menu.addItem(withTitle: "\(count) Columns", action: #selector(columns(_:)), keyEquivalent: "")
+            item.tag = count
+            item.target = self
+        }
+        menu.addItem(.separator())
         for edge in MosaicEdge.allCases {
             let item = menu.addItem(withTitle:edge.title,action:#selector(choose(_:)),keyEquivalent:"")
             item.representedObject = edge.rawValue
@@ -202,6 +255,11 @@ final class MosaicHandleView: NSView {
         return menu
     }
 
+    @objc private func columns(_ item: NSMenuItem) {
+        guard let tile else { return }
+        grid?.onMove?(tile.shownID, .columns(item.tag))
+    }
+
     @objc private func unpin(_ item: NSMenuItem) {
         guard let tile else { return }
         grid?.onMove?(tile.shownID, .unpin)
@@ -221,67 +279,33 @@ final class MosaicHandleView: NSView {
 
 /// One non-interactive overlay for the duration of a drag. Only redraw on a change of target.
 final class MosaicDropGuides: NSView {
-    private var zones: [(MosaicEdge, NSRect)] = []
     private(set) var move: MosaicMove?
     private var preview: NSRect?
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func update(zones: [(MosaicEdge, NSRect)], move: MosaicMove?, preview: NSRect?) {
-        guard self.move != move || self.preview != preview ||
-              !self.zones.elementsEqual(zones, by: { $0.1 == $1.1 }) else { return }
-        self.zones = zones
+    func update(move: MosaicMove?, preview: NSRect?) {
+        guard self.move != move || self.preview != preview else { return }
         self.move = move
         self.preview = preview
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard let preview, let move else { return }
         let accent = NSColor.controlAccentColor
-        if let preview {
-            let outline = NSBezierPath(roundedRect: preview.insetBy(dx: 1, dy: 1), xRadius: 8, yRadius: 8)
-            accent.withAlphaComponent(0.22).setFill()
-            outline.fill()
-            accent.setStroke()
-            outline.lineWidth = 2
-            outline.stroke()
+        if case .insert = move {
+            let line = NSBezierPath(roundedRect: preview, xRadius: 2, yRadius: 2)
+            accent.setFill()
+            line.fill()
+            return
         }
-        for (edge, rect) in zones where rect.width > 8 && rect.height > 8 {
-            let active = move == .dock(edge)
-            let zone = NSBezierPath(roundedRect: rect.insetBy(dx: 3, dy: 3), xRadius: 8, yRadius: 8)
-            (active ? accent : NSColor.black).withAlphaComponent(active ? 0.32 : 0.24).setFill()
-            zone.fill()
-            NSColor.white.withAlphaComponent(active ? 0.95 : 0.5).setStroke()
-            zone.lineWidth = active ? 2 : 1
-            zone.stroke()
-            label(edge.vertical ? "↕  Full column" : "↔  Full row", in: rect, active: active, rotate: edge.vertical)
-        }
-        if case .swap = move, let preview {
-            label("⇄  Swap", in: preview, active: true, rotate: false)
-        }
-    }
-
-    private func label(_ text: String, in rect: NSRect, active: Bool, rotate: Bool) {
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
-            .foregroundColor: active ? NSColor.black : NSColor.white
-        ]
-        let length = rotate ? rect.height : rect.width
-        let thickness = rotate ? rect.width : rect.height
-        let title = text.size(withAttributes: attributes).width + 28 <= length ? text : String(text.prefix(1))
-        let size = title.size(withAttributes: attributes)
-        guard thickness >= size.height + 6, length >= size.width + 12 else { return }
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        let transform = NSAffineTransform()
-        transform.translateX(by: rect.midX, yBy: rect.midY)
-        if rotate { transform.rotate(byDegrees: -90) }
-        transform.concat()
-        let box = NSRect(x: -size.width/2, y: -size.height/2, width: size.width, height: size.height)
-        let pill = box.insetBy(dx: -min(11, (length-size.width)/2-2), dy: -min(5, (thickness-size.height)/2-2))
-        (active ? NSColor.white : NSColor.black.withAlphaComponent(0.85)).setFill()
-        NSBezierPath(roundedRect: pill, xRadius: 7, yRadius: 7).fill()
-        title.draw(at: box.origin, withAttributes: attributes)
+        let outline = NSBezierPath(roundedRect: preview.insetBy(dx: 1, dy: 1), xRadius: 6, yRadius: 6)
+        accent.withAlphaComponent(0.08).setFill()
+        outline.fill()
+        accent.setStroke()
+        outline.lineWidth = 2
+        outline.stroke()
     }
 }

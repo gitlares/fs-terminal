@@ -81,9 +81,11 @@ extension LmuxController {
 
     /// A terminal can move or close while the other agent is working.
     func scopedReply(from caller: Pane, to target: Pane, reply: @escaping ([String:Any]) -> Void) -> ([String:Any]) -> Void {
-        { [weak self, weak caller, weak target] answer in
+        let projectID = caller.workspace?.projectID
+        return { [weak self, weak caller, weak target] answer in
             guard let self, let caller, let target, self.pane(id: caller.id) === caller,
-                  self.pane(id: target.id) === target, self.sameTerminalProject(caller, target),
+                  caller.workspace?.projectID == projectID, self.pane(id: target.id) === target,
+                  self.sameTerminalProject(caller, target),
                   caller === target || self.allowCrossPaneSend else {
                 reply(["ok": false, "error": "Terminal unavailable in this project."])
                 return
@@ -139,11 +141,13 @@ extension LmuxController {
         let sentAt = Date()
         p.lastSentAt = sentAt
         if p.needsInput, p.programApp != nil { p.programAnswered = true }
+        let projectID = caller.workspace?.projectID
         p.surface.pasteText(message)
         // Return on its own, a moment later: a TUI that times keys (paste bursts) takes it as Enter.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak caller, weak p] in
             MainActor.assumeIsolated {
-                guard let self, let caller, let p, self.allowCrossPaneSend, self.sameTerminalProject(caller, p),
+                guard let self, let caller, let p, self.allowCrossPaneSend,
+                      caller.workspace?.projectID == projectID, self.sameTerminalProject(caller, p),
                       self.pane(id: caller.id) === caller, self.pane(id: p.id) === p else { return }
                 p.surface.sendText("\r")
             }

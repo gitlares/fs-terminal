@@ -291,6 +291,20 @@ extension LmuxController {
     @objc func menuNewTab(_ s: Any?) { if let p = focusedPane { newTab(p) } }
     @objc func menuNextTab(_ s: Any?) { selectTabRelative(1) }
     @objc func menuPreviousTab(_ s: Any?) { selectTabRelative(-1) }
+    /// Option-only keys can go straight to the terminal without a menu lookup.
+    /// Match the physical Tab key, including the back-tab produced by Shift.
+    func handleTerminalRotation(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.keyCode == 48,
+              let pane = focusedPane, window.firstResponder === pane.surface,
+              window.attachedSheet == nil, model.workspaces.count > 1 else { return false }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard mods == .option || mods == [.option, .shift] else { return false }
+        let backwards = mods.contains(.shift)
+        guard settings.shortcuts[backwards ? "previousWorkspace" : "nextWorkspace"] == nil else { return false }
+        selectRelative(backwards ? -1 : 1)
+        return true
+    }
+
     /// AppKit normalizes shifted brackets to braces in the menu. Match the defaults
     /// before Ghostty handles them, leaving custom bindings to the normal menu path.
     func handleBracketShortcut(_ event: NSEvent) -> Bool {

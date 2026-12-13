@@ -248,6 +248,39 @@ private func checkTerminalScope(_ c: LmuxController, _ r: Report, _ a: Workspace
     answer = [:]
     _ = c.startWait(["token":token,"target":other.id]) { answer = $0 }
     r.check("cross-project CLI workspace wait denied", answer["ok"] as? Bool == false)
+    let env = ["LMUX_CONTROL_SOCKET":paths.controlSocket, "LMUX_PANE_NONCE":token, "LMUX_PANE_ID":sender.id]
+    let cli = paths.binDir!.appendingPathComponent("lmux").path
+    let detached = await runProcess(cli, ["mcp"],
+        env:["LMUX_CONTROL_SOCKET":paths.controlSocket, "LMUX_PANE_NONCE":"", "LMUX_PANE_TOKEN":"", "LMUX_PANE_ID":sender.id],
+        stdin:Data((rpc + "\n").utf8))
+    r.check("detached MCP cannot use a pane ID and tells the agent to stop",
+            detached.out.contains("Never fall back to Computer Use") && !detached.out.contains(target.id), detached.out)
+    let resume = " codex resume --model test " + UUID().uuidString + "\n"
+    r.check("Codex launches and restores use the isolated MCP client",
+            LmuxController.codexMCPInput("codex\n") == " fsterm codex\n"
+            && LmuxController.codexMCPInput(resume) == " fsterm" + resume)
+    r.check("explicit remote and unrelated commands stay untouched",
+            ["codex --remote x", "echo codex", "codex mcp list", "codex && echo test", "fsterm codex"].allSatisfy {
+                LmuxController.codexMCPInput($0) == $0
+            })
+    let blocked = await runProcess(cli, ["send", "--pane", stranger.id, "blocked"], env: env)
+    let allowed = await runProcess(cli, ["send", "--pane", target.id, "local"], env: env)
+    r.check("CLI send only reaches the same project", blocked.status != 0 && allowed.status == 0, allowed.err)
+    let read = #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"terminal_read","arguments":{"pane":"PLACEHOLDER"}}}"#
+        .replacingOccurrences(of:"PLACEHOLDER", with:stranger.id)
+    let refused = await runProcess(cli, ["mcp"], env:env, stdin:Data((read + "\n").utf8))
+    r.check("MCP refuses a foreign pane ID", refused.out.contains("No matching terminal in this project"), refused.out)
+    c.select(other)
+    let created = c.handleControl(["cmd":"new-workspace","token":token,"background":true])
+    let child = c.model.workspaces.first { $0.id == created["workspace"] as? String }
+    r.check("new terminal follows caller even with another project selected", child?.projectID == a.projectID)
+    if let child { c.closeWorkspace(child) }
+    r.check("cannot launch in another project folder", c.handleControl(["cmd":"new-workspace","token":token,
+            "cwd":otherProject.path,"command":"blocked"])["ok"] as? Bool == false)
+    r.check("stale token cannot fall back to external access", ["new-tab","new-workspace","send","notify"].allSatisfy {
+        c.handleControl(["cmd":$0,"token":"expired","pane":stranger.id,"text":"blocked"])["ok"] as? Bool == false
+    })
+    c.select(b)
     other.customTitle = b.customTitle
     r.check("same name in another project ignored", (try? c.resolveTerminal("migracion db", caller:sender).get()) === target)
     r.check("named terminal can be read", !denied("read_pane","migracion db"))
@@ -256,10 +289,15 @@ private func checkTerminalScope(_ c: LmuxController, _ r: Report, _ a: Workspace
     r.check("ambiguous local name refused", denied("resolve_pane","Migración DB"))
     other.projectID = otherProject.id
     let id = b.projectID
+    let pending = c.scopedReply(from:sender, to:target) { answer = $0 }
     b.projectID = otherProject.id
     answer = [:]
     deliver(["ok":true,"reply":"private"])
     r.check("moving while waiting blocks answer",answer["ok"] as? Bool == false && answer["reply"] == nil)
+    a.projectID = otherProject.id
+    answer = [:]
+    pending(["ok":true,"reply":"private"])
+    r.check("moving both panes cannot carry over a private reply", answer["ok"] as? Bool == false && answer["reply"] == nil)
     b.projectID = nil
     a.projectID = nil
     r.check("loose terminals cannot talk",denied("resolve_pane",target.id) && list().count == 1)

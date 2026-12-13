@@ -26,6 +26,7 @@ func usage() -> Never {
            fsterm read [--pane] ID|NAME [--lines N]   (what another terminal shows)
            fsterm wait PANE|TERMINAL [--until idle|done|needs-you|any] [--timeout SECS] [--json]
            fsterm browser …          (built-in browser for agents; `fsterm browser` for help)
+           fsterm codex [ARGS…]     (run Codex with this terminal’s MCP identity)
            fsterm mcp                (MCP server on stdio: browser_* and terminal_* tools)
 
     """.utf8))
@@ -236,6 +237,26 @@ if (CommandLine.arguments[0] as NSString).lastPathComponent == "fsterm-open" { o
 guard let cmd = args.first else { usage() }
 var req: [String: Any]
 switch cmd {
+case "codex":
+    // Codex's shared daemon has a different environment and no controlling terminal.
+    // Forward only variable names, never the nonce itself, in argv or saved config.
+    guard paneToken() != nil, env["LMUX_PANE_ID"]?.isEmpty == false else {
+        fail("Start this command in a new FS Terminal pane.")
+    }
+    let executable = Bundle.main.executableURL?.path ?? CommandLine.arguments[0]
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .withoutEscapingSlashes
+    let quoted = String(decoding: try encoder.encode(executable), as: UTF8.self)
+    let options = Array(args.dropFirst())
+    var launch = ["codex"]
+    if !options.contains("--no-daemon") { launch.append("--no-daemon") }
+    launch += ["-c", "mcp_servers.fsterm.command=\(quoted)",
+               "-c", #"mcp_servers.fsterm.args=["mcp"]"#,
+               "-c", #"mcp_servers.fsterm.env_vars=["LMUX_PANE_ID","LMUX_PANE_NONCE","LMUX_CONTROL_SOCKET"]"#]
+    launch += options
+    var argv = launch.map { strdup($0) } + [nil]
+    execvp("codex", &argv)
+    fail("Cannot launch codex: " + String(cString: strerror(errno)))
 case "new-terminal", "new-workspace":
     let (o, rest) = parse(args.dropFirst(), options: ["--cwd", "--cmd"])
     guard rest.allSatisfy({ $0 == "--background" }) else { usage() }

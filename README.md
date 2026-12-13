@@ -56,7 +56,7 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 |---|---|
 | Start a terminal | `⌘N` or `fsterm new-terminal` |
 | Switch to an open terminal | `⌘P` |
-| Cycle through visible tiles | `⌥Tab` / `⇧⌥Tab` |
+| Cycle through terminals in this project | `⌥Tab` / `⇧⌥Tab` |
 | Open a tab or split right / down | `⌘T` · `⌘D` / `⇧⌘D` |
 | Search closed sessions | `⇧⌘H` |
 | Toggle the project browser | `⇧⌘B` |
@@ -137,7 +137,11 @@ latest model reported in the session when available. Double-click a row or right
 
 ### History and open terminals
 
-Use `⌥Tab` and `⇧⌥Tab` to cycle through tiles in their on-screen order. To resume a closed
+Use `⌥Tab` and `⇧⌥Tab` to cycle within the active project in either view. Mosaic follows the
+tile order. Single view follows the project’s terminal list. Ungrouped terminals cycle only
+among themselves. Use `⌘P` to switch across projects.
+
+To resume a closed
 Claude Code or Codex chat, press `⇧⌘H` (**View → Search History**). Each result shows the agent
 icon, chat title and project when available. Search for a phrase, select a result and press
 Return to reopen that session.
@@ -175,11 +179,13 @@ These captures use the native app with scripted sample sessions.
 
 - **One tile per terminal.** Open multiple sessions of the same agent or several shells side by side.
   Each can be moved, expanded and closed independently. Each tile's header shows the agent's state (Working, Needs you, Done).
-- **Drag the grip or title.** Release over **Swap** in another tile to trade places. Use **Full row**
-  at the top or bottom, or **Full column** on either side. The outline previews the new position.
-  Press Escape to cancel.
-- Right-click the title for **Swap With** or choose **Return to Grid** on a pinned terminal
-  to release it without resetting the other tiles.
+- **Drag the grip or title.** A thin line between two terminals marks where a new tile
+  will fit. For example, drag a third terminal between two side-by-side tiles to make
+  three columns. Drop in the center of a tile to swap places. Press Escape to cancel.
+- **Right-click a title** and choose **2 Columns**, **3 Columns** or **4 Columns**.
+  The choices depend on how many terminals are open. Use **Swap With** to pick a terminal by name.
+- **Drop at an outer edge** to fill a row or column. Right-click the pinned title and
+  choose **Return to Grid** to release it.
 - **Drag dividers** to resize. Double-click a divider for equal sizes or a title to restore
   the automatic layout. Each project remembers its layout independently of the sidebar.
 - **Click a tile to work in it.** Its expand button, or `⇧⌘↩`, shows that terminal alone; the
@@ -295,6 +301,19 @@ Isolation:
 Enable **Settings → General → Agents can talk to each other** to let agents in the same project
 exchange messages using FS Terminal’s MCP server. This is off by default. An agent can list
 only its project’s terminals. Ungrouped terminals see only themselves.
+
+The sender’s project determines which terminals it can reach, even when another project
+is on screen. This applies to both MCP and the CLI. Pending replies are withheld if either
+terminal is outside the original project when the reply is ready.
+
+With MCP enabled, the project menu launches and resumes Codex with its own server
+(`--no-daemon`) so the MCP client receives the identity of that terminal. This requires a
+Codex CLI that supports `--no-daemon`. From an existing shell, use `fsterm codex` or
+`fsterm codex resume`. Sessions already running on a shared server need to be reopened.
+
+Use `terminal_read` to supervise work and `terminal_wait` for the result. If the connection
+fails or the other agent asks for permission, the MCP instructions tell the agent to stop
+and notify you. FS Terminal cannot disable desktop tools supplied by another application.
 
 Rename a terminal **Database review** and ask another agent in the same project to
 “Ask Database review to check the migration and return its findings.” Use the sidebar name

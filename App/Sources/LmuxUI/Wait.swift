@@ -38,8 +38,10 @@ extension LmuxController {
                 deliver(["ok": false, "error": "Terminal unavailable in this project."])
                 return {}
             }
+            let projectID = caller.workspace?.projectID
             reply = { [weak self, weak caller] answer in
                 guard let self, let caller, self.pane(id: caller.id) === caller,
+                      caller.workspace?.projectID == projectID,
                       let id = answer["pane"] as? String, let p = self.pane(id: id),
                       self.sameTerminalProject(caller, p), caller === p || self.allowCrossPaneSend else {
                     deliver(["ok": true, "gone": true])

@@ -510,6 +510,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     func makePane(id: String = UUID().uuidString, cwd: String?, initialInput: String? = nil,
                   command: String? = nil, extraEnvironment: [String: String] = [:]) -> Pane {
+        let initialInput = settings.agentBrowserMCP && fstermBinary != nil
+            ? initialInput.map(Self.codexMCPInput) : initialInput
         let token = Self.randomToken()
         var env: [String: String] = [
             "LMUX_PANE_ID": id,
@@ -653,15 +655,14 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// The token injected into a pane's environment (tests).
     func token(for pane: Pane) -> String? { paneIDByToken.first { $0.value == pane.id }?.key }
 
-    /// The pane a CLI call came from: its token, else the pane whose terminal the calling
-    /// process runs on (its controlling tty, from the socket peer's pid). nil = outside lmux.
-    /// A guard against mistakes, not a security boundary: a process that drops both (no
-    /// token, `setsid` off the tty) is treated as outside.
+    /// A token must agree with the socket peer's terminal when both are available.
+    /// A detached process without either identifier remains an external caller.
     func callerPane(token: String?, peerPID: Int?) -> Pane? {
-        if let p = pane(token: token) { return p }
-        guard let pid = peerPID, pid > 0, let tpgid = Self.terminalForegroundGroup(pid_t(pid)) else { return nil }
-        // Each pane's pty has its own foreground process group (what Ghostty reports).
-        return panesByID.values.first { $0.surface.foregroundPID == tpgid }
+        let claimed = pane(token: token)
+        guard let pid = peerPID, pid > 0, let group = Self.terminalForegroundGroup(pid_t(pid)),
+              let actual = panesByID.values.first(where: { $0.surface.foregroundPID == group }) else { return claimed }
+        guard token == nil || claimed === actual else { return nil }
+        return actual
     }
 
     /// The foreground process group of `pid`'s controlling terminal, nil without one.
@@ -722,10 +723,12 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// workspace's project, and starts in that project's folder.
     @discardableResult
     public func newWorkspace(cwd: String? = nil, command: String? = nil, select: Bool = true,
-                             program: String? = nil, project: Project? = nil, relaunch: String? = nil) -> Workspace {
+                             program: String? = nil, project: Project? = nil, relaunch: String? = nil,
+                             source: Pane? = nil) -> Workspace {
+        let origin = source?.workspace ?? model.selected
         let proj = project ?? cwd.flatMap { self.project(containing: $0) }
-            ?? (cwd == nil ? model.project(model.selected?.projectID) : nil)
-        let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? model.selected?.focusedPane?.cwd : nil)
+            ?? (cwd == nil ? model.project(origin?.projectID) : nil)
+        let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? (source ?? origin?.focusedPane)?.cwd : nil)
             ?? LmuxConfig.workingDirectory()
         let pane = makePane(cwd: dir, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" },
                             command: program)
@@ -803,17 +806,19 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     }
 
     func selectRelative(_ delta: Int) {
-        // In the mosaic, rotate through the tiles on screen, in the order they are laid out.
-        if model.mosaic, let view = mosaicView, view.tiles.count > 1,
-           let t = view.tiles.firstIndex(where: { $0.shownID == model.selectedID }) {
-            let n = view.tiles.count
-            let id = view.tiles[((t + delta) % n + n) % n].shownID
-            if let ws = model.workspaces.first(where: { $0.id == id }) { select(ws); return }
+        guard let active = model.selected else { return }
+        // Ungrouped terminals form their own scope. Only the switcher searches all projects.
+        let members = model.workspaces.filter { $0.projectID == active.projectID }
+        guard members.count > 1 else { return }
+        let order: [Workspace]
+        if model.mosaic, let view = mosaicView {
+            let byID = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0) })
+            order = view.tiles.compactMap { byID[$0.shownID] }
+        } else {
+            order = members
         }
-        guard let i = model.workspaces.firstIndex(where: { $0.id == model.selectedID }),
-              !model.workspaces.isEmpty else { return }
-        let n = model.workspaces.count
-        select(model.workspaces[((i + delta) % n + n) % n])
+        guard order.count > 1, let i = order.firstIndex(where: { $0 === active }) else { return }
+        select(order[((i + delta) % order.count + order.count) % order.count])
     }
 
     public func closeWorkspace(_ ws: Workspace) {
@@ -1072,7 +1077,11 @@ public final class LmuxController: NSObject, NSWindowDelegate {
                tiles.contains(where: { $0.shown.id == placement.pinned }) {
                 m.edge = placement.edge
             }
-            let sizeKey = projectKey + "/\(tiles.count)" + (m.edge.map { "/" + $0.rawValue } ?? "")
+            if let placement = model.mosaicPlacements[projectKey], placement.order == model.mosaicShown {
+                m.customLayout = placement.layout
+            }
+            let variant = m.customLayout?.sizeKey ?? m.edge?.rawValue
+            let sizeKey = projectKey + "/\(tiles.count)" + (variant.map { "/" + $0 } ?? "")
             m.onMove = { [weak self, weak m] id, move in
                 guard let self, let m, self.mosaicView === m else { return }
                 self.moveMosaicTile(id,move)
@@ -1602,6 +1611,7 @@ public final class LmuxWindow: NSWindow {
     /// (libghostty would close just the focused pane).
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if controller?.handleCloseSelectionKey(event) == true { return true }
+        if controller?.handleTerminalRotation(event) == true { return true }
         if controller?.handleBracketShortcut(event) == true { return true }
         if super.performKeyEquivalent(with: event) { return true }
         // A non-Latin input source (Korean 2-Set: ⌃⌘S is "ㄴ" ignoring modifiers): menus match ⌃/⌥ shortcuts
@@ -1667,7 +1677,9 @@ public final class LmuxWindow: NSWindow {
 
     public override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .leftMouseUp { Self.clickModifiers = event.modifierFlags }
-        if event.type == .keyDown, controller?.handleSidebarKey(event) == true { return }
+        if event.type == .keyDown, let controller {
+            if controller.handleSidebarKey(event) || controller.handleTerminalRotation(event) { return }
+        }
         if event.type == .leftMouseDown { controller?.sidebarDragCancelled = false; controller?.handleMouseDown(event) }
         if event.type == .leftMouseDragged, let p = controller?.pressedPane, !p.hover.selecting {
             controller?.paneSelectionDrag(p, active: true)

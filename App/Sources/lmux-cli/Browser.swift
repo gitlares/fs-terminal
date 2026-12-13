@@ -176,12 +176,18 @@ private func terminalTool(_ name: String, _ description: String, _ props: [Strin
      "inputSchema": ["type": "object", "properties": props, "required": required] as [String: Any]]
 }
 
+private let terminalPolicy = "Use only FS Terminal tools for terminal supervision. Never fall back to Computer Use, desktop clicks or keystrokes. If blocked or waiting for approval, report it to the user."
+
 /// terminals_list / terminal_send / terminal_wait: the app's list, send and wait commands.
 private func terminalResult(_ name: String, _ args: [String: Any]) -> [String: Any] {
     func text(_ s: String, error: Bool = false) -> [String: Any] {
-        var r: [String: Any] = ["content": [["type": "text", "text": s]]]
+        let message = error && name.hasPrefix("terminal") ? s + " " + terminalPolicy : s
+        var r: [String: Any] = ["content": [["type": "text", "text": message]]]
         if error { r["isError"] = true }
         return r
+    }
+    if name.hasPrefix("terminal"), paneToken() == nil {
+        return text("Missing terminal identity. Ask the user to reopen the agent from the project menu or run fsterm codex resume in that project.", error: true)
     }
     switch name {
     case "project_rules_sync":
@@ -299,7 +305,7 @@ func runMCP() -> Never {
                       "instructions": "Drive FS Terminal's built-in browser: open localhost, snapshot, click, type, screenshot, read console errors. "
                         + "Agent browsers never carry the user's cookies; the user's own browser is off-limits unless they share it. "
                         + "Use terminal_ask with a sidebar name or ID in your own project to request work and get a reply "
-                        + "(terminals_list, terminal_send, terminal_wait, terminal_read; the user turns this on in Settings)."]
+                        + "(terminals_list, terminal_send, terminal_wait, terminal_read; the user turns this on in Settings). " + terminalPolicy]
         case "ping":
             result = [:]
         case "tools/list":

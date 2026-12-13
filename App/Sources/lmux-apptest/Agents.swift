@@ -427,7 +427,7 @@ func runAgents() async -> Int32 {
     let bgWS = c.pane(id: bgPane)?.workspace
     r.check("--background: the row appears, the selection and focus stay, it prints the new pane id",
             bg.status == 0 && bgWS != nil && c.model.selectedID == selected0 && c.model.selected?.focusedPane?.id == focused0
-            && bg.out.hasPrefix("workspace \(bgWS?.id ?? "?") pane "), bg.out + bg.err)
+            && bg.out.hasPrefix("terminal \(bgWS?.id ?? "?") pane "), bg.out + bg.err)
     r.check("…its command runs there", await sinks.wait(bgPane, contains: "echo bg"), sinks.text(bgPane))
     let fg = await runProcess(cli, ["new-workspace"], env: cliEnv)
     r.check("…without it, unchanged: the new workspace is selected", fg.status == 0

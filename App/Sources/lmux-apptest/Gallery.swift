@@ -112,7 +112,7 @@ import AppKit
             if let source {
                 let guides = MosaicDropGuides(frame: grid.bounds)
                 let drop = grid.drop(at: point, from: source)
-                guides.update(zones: grid.dropZones(), move: drop?.move, preview: drop?.rect)
+                guides.update(move: drop?.move, preview: drop?.rect)
                 let rect = grid.convert(grid.bounds, to: nil)
                 ctx.saveGState()
                 ctx.translateBy(x: rect.minX, y: rect.maxY)

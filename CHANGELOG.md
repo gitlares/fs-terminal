@@ -3,6 +3,13 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.21 — 2026-12-12
+
+- Codex sessions started or resumed from the project menu now use a separate server for each terminal when MCP is enabled. This keeps terminal supervision connected to the correct project. Use `fsterm codex` from a shell.
+- Terminal messages and pending replies stay in the sender’s original project. Opening a terminal from the CLI without a folder follows the calling terminal’s project even when another project is on screen.
+- Drag a terminal between two others to insert it. A single line marks the insertion point. The title menu also offers two, three or four columns.
+- Fixed ⌥Tab and ⇧⌥Tab when the terminal receives the key directly. Both shortcuts stay in the active project in Mosaic and Single views. Use ⌘P to switch across projects.
+
 ## 0.1.0-beta.20 — 2026-12-12
 
 - Mosaic shows wider drop zones for full rows and columns, highlights the destination before you drop and lets you return a pinned terminal to the grid from its title menu.
