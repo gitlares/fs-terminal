@@ -50,6 +50,10 @@ public final class HistoryModel {
     @ObservationIgnored let queue = DispatchQueue(label: "lmux.history", qos: .utility)
     @ObservationIgnored private let box = IndexBox()
     @ObservationIgnored weak var controller: LmuxController?
+    /// Project label per folder, so a row redraw (hover, scroll) doesn't walk the projects again.
+    /// Dropped on every refresh and whenever the number of projects changes.
+    @ObservationIgnored private var labelCache: [String: String] = [:]
+    @ObservationIgnored private var labelCacheProjects = -1
     @ObservationIgnored let databaseURL: URL
     @ObservationIgnored public let projectsRoot: URL
     /// Codex CLI's home: its sessions are in History too.
@@ -148,8 +152,19 @@ public final class HistoryModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.refreshDebounce, execute: work)
     }
 
+    /// The registered project `cwd` belongs to, else its folder's name.
+    func projectLabel(for cwd: String) -> String {
+        let count = controller?.model.projects.count ?? 0
+        if count != labelCacheProjects { labelCache.removeAll(); labelCacheProjects = count }
+        if let hit = labelCache[cwd] { return hit }
+        let name = controller?.project(containing: cwd)?.name ?? URL(fileURLWithPath: cwd).lastPathComponent
+        labelCache[cwd] = name
+        return name
+    }
+
     func refreshNow(completion: (@MainActor () -> Void)? = nil) {
         started = true
+        labelCache.removeAll()
         indexing = true
         let box = box, db = databaseURL, root = projectsRoot, archive = archiveDirectory, helper = helper, codex = codexHome
         queue.async { [weak self] in
@@ -598,7 +613,7 @@ struct HistoryRow: View {
     /// The registered project the session ran in, else its folder's name.
     private var projectName: String? {
         guard let cwd = item.record.cwd, !cwd.isEmpty else { return nil }
-        return history.controller?.project(containing: cwd)?.name ?? URL(fileURLWithPath: cwd).lastPathComponent
+        return history.projectLabel(for: cwd)
     }
 
     private var rowHeight: CGFloat { Self.height(compact: compact) }
