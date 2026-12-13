@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FS Terminal: your agents, your projects, one lightweight terminal</title>
+<title>FS Terminal for Mac | Run coding agents side by side</title>
 <link rel="canonical" href="https://gitlares.github.io/fs-terminal/">
-<meta name="description" content="A native macOS terminal for Claude Code, Codex, Gemini and other agent CLIs: organized by project, with a WebKit side browser, your Claude artifacts and agents that work together. Open source for Apple silicon.">
+<meta name="description" content="Run Claude Code, Codex and Gemini side by side on macOS. Arrange terminals in a mosaic, resume chats and check usage by project. Open source for Apple silicon.">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gitlares.github.io/fs-terminal/">
-<meta property="og:title" content="FS Terminal: your agents, your projects, one lightweight terminal">
+<meta property="og:title" content="FS Terminal for Mac | Run coding agents side by side">
 <meta property="og:description" content="A native macOS terminal for agent CLIs, organized by project, with a side browser and agents that work together.">
 <meta property="og:image" content="https://gitlares.github.io/fs-terminal/atlas-dark.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,8 +19,8 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FS Terminal",
 "operatingSystem":"macOS 14 or later (Apple silicon)","applicationCategory":"DeveloperApplication","license":"https://opensource.org/licenses/MIT",
 "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://gitlares.github.io/fs-terminal/",
-"downloadUrl":"https://github.com/gitlares/fs-terminal/releases","image":"https://gitlares.github.io/fs-terminal/atlas-dark.png",
-"softwareVersion":"0.1.0-beta.19",
+"downloadUrl":"https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.20/FS-Terminal-0.1.0-beta.20.dmg","image":"https://gitlares.github.io/fs-terminal/atlas-dark.png",
+"softwareVersion":"0.1.0-beta.20",
 "description":"A native macOS terminal for agent CLIs, organized by project, with a WebKit side browser and agents that work together."}</script>
 <style>
   :root {
@@ -53,21 +53,17 @@
           padding: 5px 14px; font-size: 13px; font-weight: 500; transition: transform 100ms ease-out, background 200ms; }
   .pill:hover { text-decoration: none; background: #81caff; }
   .pill:active { transform: scale(.97); }
-  @media (max-width: 720px) { nav .links { display: none; } nav .pill { margin-left: auto; } }
+  @media (max-width: 840px) { nav .links { display: none; } nav .pill { margin-left: auto; } }
 
   /* Hero */
-  .hero { position: relative; text-align: center; padding: 52px 0 0; }
-  .hero::before { content: ""; position: absolute; inset: -10% 0 auto; height: 900px; pointer-events: none;
-                  background: radial-gradient(60% 50% at 50% 20%, rgba(41,151,255,.22), transparent 70%),
-                              radial-gradient(40% 40% at 75% 45%, rgba(167,139,250,.16), transparent 70%),
-                              radial-gradient(40% 40% at 25% 50%, rgba(94,234,212,.10), transparent 70%); }
-  .hero > * { position: relative; }
-  .hero .icon { width: 74px; height: 74px; filter: drop-shadow(0 18px 40px rgba(41,151,255,.35)); }
-  .eyebrow { color: var(--orange); font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin: 18px 0 10px; }
+  .hero { position: relative; text-align: center; padding: 36px 0 0; }
+  .hero .icon { width: 60px; height: 60px; margin-bottom: 18px; }
+  h1, h2, h3 { text-wrap: balance; }
+  ::selection { background: var(--blue); color: var(--bg); }
+  :focus-visible { scroll-margin-block: 70px; }
   h1 { font-size: clamp(2rem, 6vw, 4.7rem); line-height: 1.04; letter-spacing: -.04em; font-weight: 700; margin: 0 auto; }
   h1 .ln { display: block; width: fit-content; margin: 0 auto; padding-bottom: .06em; }
-  .grad { background: linear-gradient(100deg, #fff 10%, #9ad0ff 45%, #c4b5fd 75%, #fff 100%);
-          -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .grad { color: #9ad0ff; }
   .lede { font-size: clamp(1.1rem, 1.9vw, 1.45rem); line-height: 1.4; letter-spacing: -.01em; color: var(--muted);
           max-width: min(34em, calc(100% - 40px)); margin: 24px auto 0; font-weight: 500; }
   a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
@@ -85,7 +81,7 @@
 
   .stage { padding-block: 0; margin: 32px auto 0; max-width: 1160px; padding: 0 22px; scroll-margin-top: 76px; }
   .shot { position: relative; border-radius: 14px; overflow: hidden;
-          box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 24px 80px rgba(41,151,255,.14); }
+          border: 1px solid var(--line); }
   .shot video { width: 100%; display: block; aspect-ratio: 61/36; }
   .shot [hidden] { display: none; }
   .gallery-tools { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 0 10px; }
@@ -101,7 +97,8 @@
     .gallery-tools { font-size: 14px; }
     .stage { padding: 0 12px; }
     .shot { border-radius: 7px; }
-    .hero { padding-top: 32px; }
+    .hero { padding-top: 26px; }
+    .hero .ctas { padding-inline: 16px; gap: 4px 10px; }
     .hero .icon { width: 60px; height: 60px; }
     .preview button { padding-inline: 10px !important; }
   }
@@ -116,19 +113,14 @@
   .preview button:focus-visible { outline: 2px solid var(--blue); border-radius: 6px; }
   .shot img { display: block; width: 100%; height: auto; }
 
-  /* Stats */
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 96px auto 0; max-width: 980px;
-           border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .stats div { padding: 30px 16px; text-align: center; }
-  .stats div + div { border-left: 1px solid var(--line); }
-  .stats b { display: block; font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.04em; line-height: 1.05; font-weight: 700; }
-  .stats span { color: var(--muted); font-size: 14px; }
-  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); }
-    .stats div:nth-child(3) { border-left: 0; } .stats div:nth-child(n+3) { border-top: 1px solid var(--line); } }
-
+  .demo-notes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 24px;
+                margin: 20px 0 0; color: var(--muted); line-height: 1.6; }
+  .demo-notes p { margin: 0; max-width: 72ch; }
+  .demo-notes b { color: var(--ink); white-space: nowrap; }
+  .demo-notes a { margin-left: auto; }
+  @media (max-width: 720px) { .demo-notes a { margin-left: 0; } }
   /* Sections */
-  section { padding: 140px 0 0; }
-  .kicker { color: var(--violet); font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 10px; }
+  section { padding: clamp(72px, 8vw, 112px) 0 0; }
   h2 { font-size: clamp(2.25rem, 5.2vw, 4rem); line-height: 1.06; letter-spacing: -.04em; font-weight: 700; margin: 0; max-width: 20ch; }
   .intro { font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.45; color: var(--muted); max-width: 36em; margin: 20px 0 0; font-weight: 500; letter-spacing: -.01em; }
   .intro b { color: var(--ink); font-weight: 600; }
@@ -144,7 +136,7 @@
   .term header .state { margin-left: auto; font-style: normal; font-size: 11px; padding: 2px 9px; border-radius: 980px; background: #1c1c1f; color: var(--dim); transition: background 300ms, color 300ms; }
   .term header .state.run { background: rgba(255,159,67,.15); color: var(--orange); }
   .term header .state.done { background: rgba(94,234,212,.12); color: var(--teal); }
-  .term pre { margin: 0; padding: 16px 16px 20px; font: 12.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; color: #d1d1d6; white-space: pre-wrap; }
+  .term pre { overflow-wrap: anywhere; margin: 0; padding: 16px 16px 20px; font: 12.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; color: #d1d1d6; white-space: pre-wrap; }
   .term .line { display: block; opacity: 0; transform: translateY(6px); transition: opacity 400ms var(--ease), transform 400ms var(--ease); }
   .term .line.on { opacity: 1; transform: none; }
   .c-you { color: #fff; } .c-tool { color: var(--violet); } .c-ok { color: var(--teal); } .c-dim { color: var(--dim); } .c-blue { color: #9ad0ff; }
@@ -161,14 +153,12 @@
   .tile.wide { grid-column: span 3; } .tile.full { grid-column: span 6; min-height: 0; }
   @media (max-width: 900px) { .tile, .tile.wide { grid-column: span 3; } }
   @media (max-width: 620px) { .tile, .tile.wide, .tile.full { grid-column: span 6; } }
-  .tile h3 { font-size: 24px; line-height: 1.15; letter-spacing: -.025em; margin: 14px 0 8px; font-weight: 700; }
+  .tile h3 { display: flex; align-items: flex-start; gap: 10px; font-size: 22px; line-height: 1.15; letter-spacing: -.025em; margin: 0 0 12px; font-weight: 700; }
   .tile p { color: var(--muted); margin: 0; font-size: 16px; line-height: 1.5; }
   .tile p b { color: var(--ink); font-weight: 600; }
-  .glyph { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
-  .g-blue { background: rgba(41,151,255,.14); color: var(--blue); }
-  .g-violet { background: rgba(167,139,250,.14); color: var(--violet); }
-  .g-teal { background: rgba(94,234,212,.12); color: var(--teal); }
-  .g-orange { background: rgba(255,159,67,.14); color: var(--orange); }
+  .glyph { display: inline-flex; flex: none; margin-top: 2px; }
+  .g-blue { color: var(--blue); } .g-violet { color: var(--violet); }
+  .g-teal { color: var(--teal); } .g-orange { color: var(--orange); }
   .tile::before { content: ""; position: absolute; width: 320px; height: 320px; right: -120px; top: -140px; border-radius: 50%;
                   background: radial-gradient(closest-side, var(--halo, rgba(41,151,255,.12)), transparent); pointer-events: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
@@ -183,6 +173,7 @@
   .track { height: 14px; border-radius: 980px; background: #1c1c1f; overflow: hidden; }
   .fill { height: 100%; width: 0; border-radius: inherit; transition: width 1.2s var(--ease); }
   .in .fill { width: var(--w); }
+  @media (prefers-reduced-motion: reduce) { .fill { width: var(--w); } }
   .fill.us { background: linear-gradient(90deg, var(--blue), var(--violet)); }
   .fill.them { background: #48484a; }
   .bar .val { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
@@ -209,16 +200,12 @@
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }
   footer a { color: var(--muted); }
 
-  /* Scroll reveal: rise and fade, no overshoot. Without JS everything simply shows. */
-  .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
-  .js .reveal.in { opacity: 1; transform: none; }
-  .js .reveal.d1 { transition-delay: .08s; } .js .reveal.d2 { transition-delay: .16s; } .js .reveal.d3 { transition-delay: .24s; }
   html:not(.js) .term .line { opacity: 1; transform: none; }
   html:not(.js) .fill { width: var(--w); }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    .js .reveal, .term .line { opacity: 1 !important; transform: none !important; transition: none !important; }
+    .term .line { opacity: 1 !important; transform: none !important; transition: none !important; }
     .shot { transform: none !important; }
     .fill { transition: none; }
   }
@@ -232,29 +219,30 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="icon.png" alt="">FS Terminal</a>
     <div class="links">
+      <a href="#demo">Mosaic</a>
+      <a href="#usage">Usage</a>
       <a href="#agents">Agents</a>
       <a href="#features">Features</a>
-      <a href="#light">Performance</a>
+      <a href="#install">Install</a>
       <a href="https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md">What's new</a>
       <a href="https://github.com/gitlares/fs-terminal">GitHub</a>
     </div>
-    <a class="pill" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.19/FS-Terminal-0.1.0-beta.19.dmg">Download</a>
+    <a class="pill" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.20/FS-Terminal-0.1.0-beta.20.dmg">Download</a>
   </div>
 </nav>
 
 <main id="top">
   <header class="hero wrap">
-    <img class="icon reveal" src="icon.png" alt="FS Terminal icon" width="108" height="108">
-    <p class="eyebrow reveal d1">FS Terminal 0.1.0-beta.19</p>
-    <h1 class="reveal d1"><span class="ln">One project.</span> <span class="ln grad">Every agent in view.</span></h1>
-    <p class="lede reveal d2">Run <b>Claude Code, Codex and Gemini</b> side by side in a native Mac terminal. Arrange their panes and share rules, skills and MCP servers by project.</p>
-    <div class="ctas reveal d3">
-      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.19/FS-Terminal-0.1.0-beta.19.dmg">
+    <img class="icon" src="icon.png" alt="FS Terminal icon" width="108" height="108">
+    <h1><span class="ln">One project.</span> <span class="ln grad">Every agent in view.</span></h1>
+    <p class="lede">Run <b>Claude Code, Codex and Gemini</b> side by side in a native Mac terminal. Give each session its own tile, share a browser and check usage by project.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.20/FS-Terminal-0.1.0-beta.20.dmg">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
         Download for Mac</a>
       <a class="btn link" href="https://github.com/gitlares/fs-terminal">View on GitHub ›</a>
     </div>
-    <p class="fine reveal d3">Free and open source · macOS 14 or later · Apple silicon</p>
+    <p class="fine"><a href="https://github.com/gitlares/fs-terminal/releases/tag/v0.1.0-beta.20">FS Terminal 0.1.0-beta.20</a> · Free and open source<br>macOS 14 or later · Apple silicon</p>
   </header>
 
   <section class="stage" id="demo" aria-label="Mosaic demonstration">
@@ -271,28 +259,22 @@
       </a>
       <video hidden muted playsinline controls preload="none" poster="atlas-dark.png" aria-label="Gemini and Codex swap places. Codex fills the top row, then Claude fills the left column. Project Usage opens beside Codex." src="mosaic.mp4"></video>
     </div>
-  </section>
-
-  <div class="wrap">
-    <div class="stats reveal">
-      <div><b>21 MB</b><span>app on disk</span></div>
-      <div><b>10</b><span>agent CLI shortcuts</span></div>
-      <div><b>⌘P</b><span>switch terminals</span></div>
-      <div><b>MIT</b><span>open source</span></div>
+    <div class="demo-notes">
+      <p>Drag a title to <b>Swap</b> two terminals. Choose <b>Full row</b> at the top or bottom, or <b>Full column</b> on either side. The outline shows where the terminal will land.</p>
+      <a href="https://github.com/gitlares/fs-terminal#mosaic-view">Mosaic controls ›</a>
     </div>
-  </div>
+  </section>
 
   <section id="agents">
     <div class="wrap">
-      <p class="kicker reveal">Agents that work together</p>
-      <h2 class="reveal d1">Ask Codex. Right from Claude.</h2>
-      <p class="intro reveal d2">Use a terminal’s sidebar name to ask another agent in the same project for help and get its answer in one call. <b>Review what the other one did, split the work, get a second opinion</b>, without copying and pasting between windows.</p>
+      <h2>Ask Codex to review Claude’s work.</h2>
+      <p class="intro">Name a terminal <b>Backend</b> and ask another agent in the same project to send it a review request. The reply comes back to the original chat.</p>
 
-      <div class="talk reveal d2" id="talk">
+      <div class="talk" id="talk">
         <div class="term">
           <header><i></i><i></i><i></i><span>claude · review</span><em class="state" id="s1">idle</em></header>
-          <pre><span class="line c-you">› Ask codex to check the backend changes, then summarize.</span>
-<span class="line c-tool">⏺ fsterm · terminal_ask(pane: "codex", text: "Review git diff in backend/ …")</span>
+          <pre><span class="line c-you">› Ask Backend to check the changes, then summarize.</span>
+<span class="line c-tool">⏺ fsterm · terminal_ask(pane: "Backend", text: "Review git diff in backend/ …")</span>
 <span class="line c-dim">  ⎿ waiting for codex…</span>
 <span class="line c-ok">  ⎿ codex: done · 2 s</span>
 <span class="line">⏺ Codex found one issue: a missing index on <span class="c-blue">sales.client_id</span>.
@@ -308,25 +290,23 @@
         </div>
       </div>
 
-      <div class="guard reveal">
+      <div class="guard">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-        <div><b>You stay in charge.</b> It's off until you turn it on in Settings. An agent never types into another one while it's
-          working, and never answers a permission or folder-trust prompt meant for you: it's told to wait, or to ask you.</div>
+        <div><b>Messaging is off by default.</b> Enable it in Settings → General → Agents can talk to each other. Agents can only reach terminals in their project. Permission prompts still need your answer.</div>
       </div>
     </div>
   </section>
 
   <section id="usage">
     <div class="wrap workspace">
-      <div class="reveal">
-        <p class="kicker">Project Usage</p>
-        <h2>How much is left?</h2>
-        <p class="intro">Switch between one project and all open agents. See Claude Code and Codex token counts alongside the latest Gemini and Kimi sessions saved per folder.</p>
-        <p class="intro">See how much is left and when each limit resets. The tab refreshes active agents every two minutes while open. Close it to stop checking.</p>
+      <div>
+        <h2>Project Usage</h2>
+        <p class="intro">Click the gauge or choose <b>View → Project Usage</b>. Switch between one project and all open agents. See Claude Code and Codex tokens, plus the latest saved Gemini and Kimi sessions separately.</p>
+        <p class="intro">Account limits apply across projects. The gauge shows what remains and when each limit resets. Checks repeat every two minutes while the tab is visible.</p>
         <a href="https://github.com/gitlares/fs-terminal/blob/main/docs/agent-usage-design.md">See what each CLI reports ›</a>
       </div>
-      <div class="reveal">
-        <a id="usage-shot" href="usage-dark.png"><img loading="lazy" src="usage-dark.png" width="2440" height="1440" alt="Example Atlas sessions with the Usage tab showing Codex context, five-hour and weekly limits"></a>
+      <div>
+        <a id="usage-shot" href="usage-dark.png"><img loading="lazy" src="usage-dark.png" width="2440" height="1440" alt="Example Atlas sessions with the Usage tab showing Codex context and Claude Code account limits"></a>
         <div><a href="usage-dark.png">Dark</a> · <a href="usage-light.png">Light</a> · Sample sessions</div>
       </div>
     </div>
@@ -334,60 +314,50 @@
 
   <section id="configuration">
     <div class="wrap workspace">
-      <div class="reveal">
-        <p class="kicker">Project Configuration</p>
-        <h2>Set up the project once.</h2>
+      <div>
+        <h2>Share rules, skills and MCP servers.</h2>
         <p class="intro">Choose which agents discover each skill, review changed files and preview native rules and MCP settings before you sync. Each agent shows whether it is really restricted or only receives instructions.</p>
-        <p class="intro">Agents can draft rules for you, but nothing is written until you approve the review.</p>
+        <p class="intro">Right-click a project and open <b>Project Configuration…</b>. An agent can draft rules in the project. Review the changes before syncing them to each CLI.</p>
         <p class="intro">The optional Rulesync adapter runs on demand. Setup requires Node.js 22.22+ and npm.</p>
         <a href="https://github.com/gitlares/fs-terminal/blob/main/docs/project-configuration.md">Check CLI compatibility ›</a>
       </div>
-      <a class="reveal" href="project-skills.png"><img loading="lazy" src="project-skills.png" width="1900" height="1530" alt="Project Configuration showing a skill enabled for Claude, Codex and Gemini, with Restriction enforced marks"></a>
+      <a href="project-skills.png"><img loading="lazy" src="project-skills.png" width="1900" height="1530" alt="Project Configuration showing a skill enabled for Claude, Codex and Gemini, with Restriction enforced marks"></a>
     </div>
   </section>
 
   <section id="features">
     <div class="wrap">
-      <p class="kicker reveal">Everything in one window</p>
-      <h2 class="reveal d1">Built for how you work with agents.</h2>
+      <h2>From an open terminal to a past chat.</h2>
 
       <div class="bento">
-        <div class="tile wide reveal" style="--halo: rgba(41,151,255,.14)">
-          <div class="glyph g-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></div>
-          <h3>Jump to any terminal.</h3>
-          <p>Press <kbd>⌘P</kbd> and Return to switch back. Find a terminal by project, agent, title or number, even in a collapsed project.</p>
+        <div class="tile wide" style="--halo: rgba(41,151,255,.14)">
+          <h3><span class="glyph g-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></span>Switch or resume.</h3>
+          <p>Use <kbd>⌘P</kbd> to find an open terminal. Press <kbd>⇧⌘H</kbd> to search closed Claude Code and Codex chats. History shows the agent icon, chat title and project when available. Press Return to resume.</p>
         </div>
-        <div class="tile wide reveal d1" style="--halo: rgba(167,139,250,.14)">
-          <div class="glyph g-violet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg></div>
-          <h3>Spot your agents by logo.</h3>
-          <p>Each CLI has its own icon in the sidebar and mosaic. Open the project’s + menu to launch or install an agent.</p>
+        <div class="tile wide" style="--halo: rgba(167,139,250,.14)">
+          <h3><span class="glyph g-violet" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span>Start an agent.</h3>
+          <p>Launch or install a CLI from the project’s <b>+</b> menu. Check <b>FS Terminal → Agent Hooks</b> to see which integrations are installed.</p>
           <div class="chips"><span>Claude Code</span><span>Codex</span><span>Gemini</span><span>Copilot</span><span>Cursor</span><span>OpenCode</span><span>Qwen</span><span>Kimi</span><span>MiniMax</span><span>Antigravity</span></div>
         </div>
-        <div class="tile full reveal" style="--halo: rgba(41,151,255,.12)">
-          <div class="glyph g-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></div>
-          <h3>Every terminal of a project, at a glance.</h3>
-          <p>Each terminal gets its own tile, even when several run the same agent. Drag a title onto another to swap tiles, or to an edge to fill a row or column. The other terminals adapt. Double-click a title to reset the layout or press <kbd>⇧⌘↩</kbd> to focus on one terminal.</p>
+        <div class="tile full" style="--halo: rgba(41,151,255,.12)">
+          <h3><span class="glyph g-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg></span>Keep your own tile order.</h3>
+          <p>Every session gets a tile, even if you run the same agent twice. Use <kbd>⌥Tab</kbd> and <kbd>⇧⌥Tab</kbd> to move in screen order. Right-click a title for <b>Swap With</b>, or choose <b>Return to Grid</b> on a pinned tile to keep the rest of your layout.</p>
         </div>
-        <div class="tile reveal" style="--halo: rgba(94,234,212,.12)">
-          <div class="glyph g-teal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg></div>
-          <h3>Tabs for the whole project.</h3>
-          <p>Keep a page open while switching terminals. Open a Markdown file alongside it, preview your edits and save with <kbd>⌘S</kbd>.</p>
+        <div class="tile" style="--halo: rgba(94,234,212,.12)">
+          <h3><span class="glyph g-teal" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg></span>Tabs for the whole project.</h3>
+          <p>Press <kbd>⇧⌘B</kbd> to open the browser. Choose <b>+ → Use This Page as Project Home</b> to reopen a specific page. Markdown drafts stay with the project as you switch terminals. Save with <kbd>⌘S</kbd>.</p>
         </div>
-        <div class="tile reveal d1" style="--halo: rgba(255,159,67,.12)">
-          <div class="glyph g-orange"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
-          <h3>Your Claude artifacts.</h3>
-          <p>Connect a Claude session in the project to browse its artifacts. Search by title and open the result in the side browser.</p>
+        <div class="tile" style="--halo: rgba(255,159,67,.12)">
+          <h3><span class="glyph g-orange" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>Your Claude artifacts.</h3>
+          <p>Connect a Claude session to browse your account’s artifacts. Search by title and open the result in the side browser.</p>
         </div>
-        <div class="tile reveal d2" style="--halo: rgba(41,151,255,.12)">
-          <div class="glyph g-blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6h5l-8 12 1-8H6l3-10Z"/></svg></div>
-          <h3>A browser for agents.</h3>
+        <div class="tile" style="--halo: rgba(41,151,255,.12)">
+          <h3><span class="glyph g-blue" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6h5l-8 12 1-8H6l3-10Z"/></svg></span>A browser for agents.</h3>
           <p>Ask Claude to open localhost in an agent tab. Switch to Codex and ask it to click a button or read console errors on the same page.</p>
         </div>
-        <div class="tile full reveal" style="--halo: rgba(94,234,212,.10)">
-          <div class="glyph g-teal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-          <h3>Private by design.</h3>
-          <p>Your sign-ins stay yours: agents get their own cookies, never yours, and FS Terminal never reads or imports another browser's.
-            No AI model of its own, no account, no telemetry. <b>Updates arrive signed</b>, from the FS Terminal menu.</p>
+        <div class="tile full" style="--halo: rgba(94,234,212,.10)">
+          <h3><span class="glyph g-teal" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Private by design.</h3>
+          <p>Agent tabs use a separate cookie store. Your personal tabs stay private unless you grant read-only access with the key button. Agents can see visible page content while sharing is on. You decide whether agents can read or edit a Markdown draft, and only you can save it.</p>
         </div>
       </div>
     </div>
@@ -395,33 +365,32 @@
 
   <section id="light">
     <div class="wrap">
-      <p class="kicker reveal">Performance</p>
-      <h2 class="reveal d1">Native Swift and libghostty.</h2>
-      <p class="intro reveal d2">Eight idle terminals used 13 MB more than one in our test. The side browser uses the WebKit built into macOS.</p>
-      <div class="bars reveal d2">
+      <h2>Native Swift and libghostty.</h2>
+      <p class="intro">In an earlier benchmark, eight idle terminals used 13 MB more than one. The side browser uses the WebKit built into macOS.</p>
+      <div class="bars">
         <div class="bar"><span class="name"><b>FS Terminal</b> · 1 shell</span><div class="track"><div class="fill us" style="--w: 93%"></div></div><span class="val">172 MB</span></div>
         <div class="bar"><span class="name"><b>FS Terminal</b> · 8 shells</span><div class="track"><div class="fill us" style="--w: 100%"></div></div><span class="val">185 MB</span></div>
       </div>
-      <p class="footnote reveal">Main process physical footprint on an M3 Pro, macOS 27.0.1. Median of three headless runs with the browser closed. Agent processes use additional memory. <a href="https://github.com/gitlares/fs-terminal#performance">Measurement details</a></p>
+      <p class="footnote">Main process physical footprint on an M3 Pro, macOS 27.0.1. Median of three headless runs with the browser closed. Agent processes use additional memory. <a href="https://github.com/gitlares/fs-terminal#performance">Measurement details</a></p>
     </div>
   </section>
 
   <section id="install">
     <div class="wrap">
-      <p class="kicker reveal">Get started</p>
-      <h2 class="reveal d1">Up and running in a minute.</h2>
+      <h2>Install FS Terminal.</h2>
       <div class="steps">
-        <div class="step reveal"><h3>Download</h3><p>Open the DMG and drag FS Terminal to Applications.</p></div>
-        <div class="step reveal d1"><h3>Open it once</h3><p>This beta is signed but not notarized yet: the first time, choose <b>Open Anyway</b> in System Settings → Privacy &amp; Security.</p></div>
-        <div class="step reveal d2"><h3>Add a project</h3><p>Pick a folder and start an agent from its + menu. Updates come from <b>FS Terminal → Check for Updates…</b></p></div>
+        <div class="step"><h3>Download</h3><p>Open the DMG and drag FS Terminal to Applications.</p></div>
+        <div class="step"><h3>Open it once</h3><p>This beta is signed with Developer ID and is not notarized. If macOS blocks it, verify the download before choosing <b>Open Anyway</b> in System Settings → Privacy &amp; Security.</p></div>
+        <div class="step"><h3>Add a project</h3><p>Choose <b>Projects → New Project…</b>, pick a folder and start an agent from its <b>+</b> menu.</p></div>
       </div>
     </div>
   </section>
 
   <div class="closing">
-    <h2 class="reveal"><span class="grad">Less juggling. More shipping.</span></h2>
-    <div class="ctas reveal d1">
-      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.19/FS-Terminal-0.1.0-beta.19.dmg">Download for Mac</a>
+    <h2><span class="grad">Already using FS Terminal?</span></h2>
+    <p class="fine">Choose FS Terminal → Check for Updates… to install the latest beta.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.20/FS-Terminal-0.1.0-beta.20.dmg">Download for Mac</a>
       <a class="btn link" href="https://github.com/gitlares/fs-terminal/blob/main/CHANGELOG.md">What's new ›</a>
     </div>
   </div>
@@ -438,7 +407,7 @@
 (function () {
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Reveal on scroll, once.
+  // Start the sample exchange and benchmark bars when they enter view.
   var io = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
       if (!e.isIntersecting) return;
@@ -447,7 +416,7 @@
       if (e.target.id === 'talk') play(e.target);
     });
   }, { threshold: 0.15 });
-  document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  document.querySelectorAll('#talk, .bars').forEach(function (el) { io.observe(el); });
 
   const shot = document.getElementById('shot');
   const video = shot.querySelector('video'), link = shot.querySelector('a');
