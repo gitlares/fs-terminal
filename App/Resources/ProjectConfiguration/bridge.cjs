@@ -74,13 +74,19 @@ function safe(root, rel) {
   }
   return p
 }
+const skippedLinks = new Set()
 function files(root, rel, list=[]) {
   const p = safe(root,rel)
   const st = fs.statSync(p,{throwIfNoEntry:false})
   if (!st) return list
   if (st.isDirectory()) {
     check(rel.split('/').length < 24,'Folder too deep')
-    for (const child of fs.readdirSync(p).sort()) files(root,rel+'/'+child,list)
+    for (const child of fs.readdirSync(p).sort()) {
+      // A link inside a folder FS Terminal reads (a skill symlinked from elsewhere) is not ours:
+      // leave it alone. Writing through a link is still refused by safe().
+      if (fs.lstatSync(join(p,child),{throwIfNoEntry:false})?.isSymbolicLink()) { skippedLinks.add(rel+'/'+child); continue }
+      files(root,rel+'/'+child,list)
+    }
   } else {
     check(st.size<=16*1024*1024 && list.length<3000,'Configuration too large: '+rel)
     list.push(rel)
@@ -181,6 +187,7 @@ function run(q) {
     const changed=!same(hashes(sources),old.sources)
     const inventoryNames = (id) => Object.keys(inventory[id]).filter(p=>!old.owned[p]?.agents.includes(id))
     const revision=hash(json([hashes(sources),inventory,exists(db)?hash(read(db)):null]))
+    for(const l of [...skippedLinks].sort()) notices.push('Linked, not managed • '+l)
     const result={revision,changed,configured:!!sources[route],backup:exists(backup),warnings,notices,agents:targets.map(id=>({
       id,files:Object.keys(inventory[id]),drift:exists(db)?drift[id]:[],unmanaged:inventoryNames(id),missing:excluded[id]||[],issues:old.issues?.[id]||[]
     }))}

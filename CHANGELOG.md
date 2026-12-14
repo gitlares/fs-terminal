@@ -5,6 +5,8 @@ Updates…**; downloads are on the [releases page](https://github.com/gitlares/f
 
 ## Unreleased
 
+- **ssh to a server without Ghostty's terminfo works.** `htop`, `nano` and other ncurses tools no longer stop with "cannot initialize terminal type": the connection falls back to `xterm-256color`. Nothing is installed on the server, and a `shell-integration-features` value in your Ghostty config wins.
+- **Project Configuration opens projects with symlinked skills.** A link inside a skills folder (a skill that lives elsewhere in the repo) is left alone and listed as "Linked, not managed" instead of blocking the whole preview. FS Terminal never writes through a link.
 - **⌘↩ no longer leaves full screen.** Ghostty binds it to full screen; it now goes to the terminal instead. **View → Enter Full Screen** (⌃⌘F) is unchanged, and you can bind ⌘↩ again in your Ghostty config.
 - Drag a terminal onto the left or right half of another tile to insert beside it. The other terminals keep their relative order. The title menu no longer offers a swap action.
 
