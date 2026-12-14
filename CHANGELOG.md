@@ -3,7 +3,7 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
-## Unreleased
+## 0.1.0-beta.24 — 2026-12-14
 
 - **ssh to a server without Ghostty's terminfo works.** `htop`, `nano` and other ncurses tools no longer stop with "cannot initialize terminal type": the connection falls back to `xterm-256color`. Nothing is installed on the server, and a `shell-integration-features` value in your Ghostty config wins.
 - **Project Configuration opens projects with symlinked skills.** A link inside a skills folder (a skill that lives elsewhere in the repo) is left alone and listed as "Linked, not managed" instead of blocking the whole preview. FS Terminal never writes through a link.
