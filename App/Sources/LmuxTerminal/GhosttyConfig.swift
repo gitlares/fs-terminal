@@ -99,6 +99,9 @@ public enum LmuxConfig {
         // ⇧⌘J is lmux's "next pane that needs input"; Ghostty's default binds it to
         // write_screen_file:paste. Unbound here, before the user's config, so a user binding still wins.
         before.append("keybind = super+shift+j=unbind")
+        // ⌘↩ is Ghostty's toggle_fullscreen: pressing Return with ⌘ (agent CLIs use it) threw the
+        // window out of full screen. The View menu's Enter Full Screen (⌃⌘F) stays.
+        before.append("keybind = super+enter=unbind")
         if hasKoreanFont { before += hangulRanges.map { "font-codepoint-map = \($0)=\(defaultFontFamily)" } }
         var after: [String] = []
         if fontProfile == .korean && hasKoreanFont && !userSets("font-family") {

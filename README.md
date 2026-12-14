@@ -189,10 +189,10 @@ Checks repeat every two minutes while visible and stop on closing or switching a
 
 ### Mosaic view
 
-Watch Gemini swap places with Codex, give Codex a full row and Claude a full column, then open Usage.
+Watch how to give Codex a full row and Claude a full column, then open Usage.
 These captures use the native app with scripted sample sessions.
 
-![Swapping and docking four terminals in FS Terminal](docs/mosaic.gif)
+![Arranging four terminals in FS Terminal](docs/mosaic.gif)
 
 [Replay the demo with playback controls](https://gitlares.github.io/fs-terminal/#demo)
 
@@ -200,9 +200,10 @@ These captures use the native app with scripted sample sessions.
   Each can be moved, expanded and closed independently. Each tile's header shows the agent's state (Working, Needs you, Done).
 - **Drag the grip or title.** A thin line between two terminals marks where a new tile
   will fit. For example, drag a third terminal between two side-by-side tiles to make
-  three columns. Drop in the center of a tile to swap places. Press Escape to cancel.
+  three columns. Drop on the left or right half of a tile to insert beside it.
+  The other terminals keep their relative order. Press Escape to cancel.
 - **Right-click a title** and choose **2 Columns**, **3 Columns** or **4 Columns**.
-  The choices depend on how many terminals are open. Use **Swap With** to pick a terminal by name.
+  The choices depend on how many terminals are open.
 - **Drop at an outer edge** to fill a row or column. Right-click the pinned title and
   choose **Return to Grid** to release it.
 - **Drag dividers** to resize. Double-click a divider for equal sizes or a title to restore

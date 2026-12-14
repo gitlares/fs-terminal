@@ -17,7 +17,6 @@ enum MosaicEdge: String, Codable, CaseIterable {
 }
 
 enum MosaicMove: Equatable {
-    case swap(String)
     case insert(band: Int, slot: Int?)
     case columns(Int)
     case dock(MosaicEdge)
@@ -123,12 +122,6 @@ extension LmuxController {
             guard current.pinned == id else { return }
             current.pinned = nil
             current.edge = nil
-        case .swap(let target):
-            guard let destination = order.firstIndex(of:target), destination != source else { return }
-            order.swapAt(source,destination)
-            if view.edge == nil { current.layout = view.customLayout }
-            if current.pinned == id { current.pinned = target }
-            else if current.pinned == target { current.pinned = id }
         case .dock(let edge):
             guard order.count > 1 else { return }
             current.layout = nil
@@ -149,7 +142,6 @@ extension LmuxController {
 struct MosaicHandle: NSViewRepresentable {
     func makeNSView(context: Context) -> MosaicHandleView {
         let view = MosaicHandleView()
-        view.toolTip = "Drag between terminals to insert, or onto one to swap. Right-click for columns."
         return view
     }
     func updateNSView(_ view: MosaicHandleView, context: Context) {}
@@ -175,7 +167,7 @@ final class MosaicHandleView: NSView {
             if let candidate = current as? MosaicView { grid = candidate; break }
             node = current.superview
         }
-        toolTip = "Drag between terminals to insert, onto a terminal to swap, or to an outer edge to dock. Right-click for columns."
+        toolTip = "Drag onto the left or right half of a terminal to insert beside it. Right-click to arrange columns."
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -237,19 +229,6 @@ final class MosaicHandleView: NSView {
             item.representedObject = edge.rawValue
             item.target = self
         }
-        let others = grid.tiles.filter { $0 !== tile }
-        if !others.isEmpty {
-            menu.addItem(.separator())
-            let swap = NSMenuItem(title:"Swap With",action:nil,keyEquivalent:"")
-            let sub = NSMenu()
-            for other in others {
-                let item = sub.addItem(withTitle:other.header.rootView.tile.name,action:#selector(swapWith(_:)),keyEquivalent:"")
-                item.representedObject = other.shownID
-                item.target = self
-            }
-            swap.submenu = sub
-            menu.addItem(swap)
-        }
         menu.addItem(.separator())
         menu.addItem(withTitle:"Reset Mosaic",action:#selector(choose(_:)),keyEquivalent:"").target = self
         return menu
@@ -263,11 +242,6 @@ final class MosaicHandleView: NSView {
     @objc private func unpin(_ item: NSMenuItem) {
         guard let tile else { return }
         grid?.onMove?(tile.shownID, .unpin)
-    }
-
-    @objc private func swapWith(_ item: NSMenuItem) {
-        guard let tile, let target = item.representedObject as? String else { return }
-        grid?.onMove?(tile.shownID,.swap(target))
     }
 
     @objc private func choose(_ item: NSMenuItem) {

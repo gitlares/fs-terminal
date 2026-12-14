@@ -188,9 +188,9 @@ final class MosaicView: NSView {
             defer { offset += count }
             return Array(offset..<(offset + count))
         }
-        guard tiles.indices.contains(source), groups.indices.contains(band) else { return nil }
+        guard tiles.indices.contains(source), (0...groups.count).contains(band) else { return nil }
         if let slot {
-            guard groups[band].indices.contains(slot) else { return nil }
+            guard groups.indices.contains(band), (0...groups[band].count).contains(slot) else { return nil }
             groups[band].insert(-1, at: slot)
         } else {
             groups.insert([-1], at: band)
@@ -245,11 +245,26 @@ final class MosaicView: NSView {
             return (.dock(side),frame)
         }
         if let insert = insertion(at: p, source: source) { return insert }
-        // Dropping beside the source on its own divider should not unexpectedly swap it.
-        if gutters.contains(where: { $0.1.contains(p) }) { return nil }
-        guard let target = tiles.first(where: { $0.frame.contains(p) }),
-              target !== source else { return nil }
-        return (.swap(target.shownID),target.frame)
+        guard let index = tiles.firstIndex(where: { $0 === source }),
+              let target = tiles.firstIndex(where: { $0.frame.contains(p) }), target != index else { return nil }
+
+        // The two halves of a tile select the gap on its left or right.
+        // In a column layout the gap spans the entire column.
+        let frame = tiles[target].frame
+        let after = p.x >= frame.midX
+        var offset = 0
+        for (row, count) in shape.inRow.enumerated() {
+            defer { offset += count }
+            guard target < offset + count else { continue }
+            let band = vertical && after ? row + 1 : row
+            let slot = vertical ? nil : target - offset + (after ? 1 : 0)
+            guard inserting(source: index, band: band, slot: slot) != nil else { return nil }
+            let x = after ? frame.maxX + Self.gap / 2 : frame.minX - Self.gap / 2
+            let line = NSRect(x: x - 1.5, y: vertical ? Self.gap : frame.minY,
+                              width: 3, height: vertical ? bounds.height - 2 * Self.gap : frame.height)
+            return (.insert(band: band, slot: slot), line)
+        }
+        return nil
     }
 
     var dockSizes: ((MosaicEdge) -> MosaicSizes?)?

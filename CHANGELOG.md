@@ -3,6 +3,11 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## Unreleased
+
+- **⌘↩ no longer leaves full screen.** Ghostty binds it to full screen; it now goes to the terminal instead. **View → Enter Full Screen** (⌃⌘F) is unchanged, and you can bind ⌘↩ again in your Ghostty config.
+- Drag a terminal onto the left or right half of another tile to insert beside it. The other terminals keep their relative order. The title menu no longer offers a swap action.
+
 ## 0.1.0-beta.23 — 2026-12-12
 
 - Collapsed projects can now release idle Codex and MCode launch screens and their recognized MCP helpers. Submitted prompts, pending approvals and background jobs keep terminals awake.

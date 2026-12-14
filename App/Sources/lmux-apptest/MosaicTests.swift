@@ -53,8 +53,8 @@ func runMosaicTests() async -> Int32 {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "/" + name + ".png"))
     }
     let guides = first.subviews.compactMap { $0 as? MosaicDropGuides }.first
-    r.check("drop target highlighted", guides?.move == .swap(first.tiles[1].shownID))
-    capture(first, "swap")
+    r.check("right half previews insertion at row end", guides?.move == .insert(band: 0, slot: 2))
+    capture(first, "row-end")
     for side in MosaicEdge.allCases {
         let point = NSPoint(x: side.vertical ? (side.first ? 24 : first.bounds.width-24) : first.bounds.midX,
                             y: side.vertical ? first.bounds.midY : (side.first ? 24 : first.bounds.height-24))
@@ -65,7 +65,7 @@ func runMosaicTests() async -> Int32 {
         capture(first, "drag-" + side.rawValue)
     }
     await mouseUp(first, at: center, type: .leftMouseDragged)
-    r.check("moving back restores swap", guides?.move == .swap(first.tiles[1].shownID))
+    r.check("moving back restores insertion", guides?.move == .insert(band: 0, slot: 2))
     r.check("dropping next to the original slot does nothing", first.drop(at: NSPoint(x:dest.minX-1, y:dest.midY), from:first.tiles[0]) == nil)
     let esc = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,
         windowNumber:c.window.windowNumber,context:nil,characters:"\u{1b}",charactersIgnoringModifiers:"\u{1b}",isARepeat:false,keyCode:53)!
@@ -77,14 +77,14 @@ func runMosaicTests() async -> Int32 {
     r.check("outside drop ignored",c.mosaicView === first)
     await click(first,at:origin,dragTo:center)
     await settle()
-    r.check("header drag swaps terminals",c.mosaicView?.tiles.map(\.cli) == [order[1],order[0],order[2],order[3]])
+    r.check("header drag reorders neighbors",c.mosaicView?.tiles.map(\.cli) == [order[1],order[0],order[2],order[3]])
     if let m = c.mosaicView {
         func focused(_ index: Int) -> Bool {
             firstResponderPane(c)?.workspace?.id == m.tiles[index].shownID && c.model.selectedID == m.tiles[index].shownID
         }
         c.select(workspaces[3])
         await rotate()
-        r.check("⌥Tab wraps and focuses first visible tile after swap", focused(0))
+        r.check("⌥Tab wraps and focuses first visible tile after insertion", focused(0))
         c.select(workspaces[1])
         await rotate(backwards: true)
         r.check("⇧⌥Tab focuses last tile", focused(3))
@@ -142,6 +142,7 @@ func runMosaicTests() async -> Int32 {
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.window.windowNumber,
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         if let menu = handle?.menu(for: event), let item = menu.item(withTitle: "Return to Grid") {
+            r.check("layout menu has no swap submenu", menu.items.allSatisfy { !$0.hasSubmenu })
             menu.performActionForItem(at: menu.index(of: item))
         }
         await settle()
@@ -172,10 +173,14 @@ func runMosaicTests() async -> Int32 {
     r.check("custom title in header", c.mosaicView?.tiles.first { $0.shownID == duplicate.id }?.header.rootView.tile.name == "Review")
     if let grid = c.mosaicView, let source = grid.tiles.first(where: { $0.shownID == duplicate.id }),
        let target = grid.tiles.first(where: { $0.shownID == original.id }) {
-        await click(grid, at: start(source), dragTo: NSPoint(x: target.frame.midX, y: target.frame.midY))
+        let point = NSPoint(x: target.frame.midX + 10, y: target.frame.midY)
+        r.check("drop beside the last column adds a column", grid.drop(at: point, from: source)?.move == .insert(band: 3, slot: nil))
+        await click(grid, at: start(source), dragTo: point)
         await settle()
     }
-    r.check("drag swaps same-agent tiles independently", c.mosaicView?.tiles.last?.shownID == duplicate.id && c.model.mosaicPlacements[project.id]?.pinned == duplicate.id)
+    r.check("inserting a duplicate keeps all other tiles in order",
+            c.mosaicView?.tiles.map(\.shownID) == ids.filter { $0 != duplicate.id } + [duplicate.id]
+            && c.model.mosaicPlacements[project.id]?.pinned == nil)
     c.moveMosaicTile(original.id, .dock(.right))
     c.model.mosaicPlacements = [:]
     c.loadMosaicSizes()
@@ -200,11 +205,17 @@ func runMosaicTests() async -> Int32 {
         let a = grid.tiles[0].frame, b = grid.tiles[1].frame
         let seam = NSPoint(x: (a.maxX+b.minX)/2+12, y: a.midY)
         let source = grid.tiles[2]
+        func beside(_ frame: NSRect, _ dx: CGFloat) -> MosaicMove? {
+            grid.drop(at: NSPoint(x: frame.midX + dx, y: frame.midY), from: source)?.move
+        }
+        r.check("tile halves select all three row positions",
+                beside(a, -10) == .insert(band: 0, slot: 0) && beside(a, 10) == .insert(band: 0, slot: 1)
+                && beside(b, -10) == .insert(band: 0, slot: 1) && beside(b, 10) == .insert(band: 0, slot: 2))
         await dragBegin(grid, from: start(source), to: seam)
         capture(grid, "insert")
         let drop = grid.drop(at: seam, from: source)
         r.check("insert preview is a single thin line", drop?.move == .insert(band: 0, slot: 1) && drop?.rect.width == 3)
-        await mouseUp(grid, at: seam)
+        await mouseUp(grid, at: NSPoint(x: a.midX + 10, y: a.midY))
         await settle()
         let expected = [before[0],before[2],before[1]]
         r.check("three columns by inserting between two terminals", c.mosaicView?.tiles.map(\.shownID) == expected &&
@@ -216,6 +227,10 @@ func runMosaicTests() async -> Int32 {
         r.check("restore insertion and three columns", c.mosaicView?.tiles.map(\.shownID) == expected && c.mosaicView?.customLayout?.counts == [3])
         if let m = c.mosaicView {
             capture(m, "three-columns")
+            let end = NSPoint(x: m.tiles[2].frame.midX + 10, y: m.bounds.midY)
+            r.check("moving first to last preserves the middle tiles in order",
+                    m.drop(at: end, from: m.tiles[0])?.move == .insert(band: 0, slot: 3)
+                    && m.inserting(source: 0, band: 0, slot: 3)?.order == [expected[1],expected[2],expected[0]])
             let target = NSPoint(x: m.tiles[2].frame.minX-2, y: m.bounds.midY)
             await click(m, at: start(m.tiles[0]), dragTo: target)
             await settle()
@@ -233,6 +248,7 @@ func runMosaicTests() async -> Int32 {
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.window.windowNumber,
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         if let menu = handle?.menu(for: event), let item = menu.item(withTitle: "3 Columns") {
+            r.check("layout menu has no swap submenu", menu.items.allSatisfy { !$0.hasSubmenu })
             menu.performActionForItem(at: menu.index(of: item))
         }
         await settle()
