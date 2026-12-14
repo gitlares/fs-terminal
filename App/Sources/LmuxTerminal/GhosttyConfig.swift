@@ -102,6 +102,10 @@ public enum LmuxConfig {
         // ⌘↩ is Ghostty's toggle_fullscreen: pressing Return with ⌘ (agent CLIs use it) threw the
         // window out of full screen. The View menu's Enter Full Screen (⌃⌘F) stays.
         before.append("keybind = super+enter=unbind")
+        // ssh to a server without xterm-ghostty's terminfo ("cannot initialize terminal type" in htop,
+        // nano, ...): ssh-env falls TERM back to xterm-256color for that connection only. It writes
+        // nothing to the server. A user value wins; ssh-terminfo (installs the entry) is theirs to opt in.
+        if !userSets("shell-integration-features") { before.append("shell-integration-features = ssh-env") }
         if hasKoreanFont { before += hangulRanges.map { "font-codepoint-map = \($0)=\(defaultFontFamily)" } }
         var after: [String] = []
         if fontProfile == .korean && hasKoreanFont && !userSets("font-family") {

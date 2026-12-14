@@ -41,6 +41,8 @@ enum ShortcutCheck {
     case actionOrKey(UInt8)
     /// CSI <ASCII>;<mods>u in every mode (⌃⇧ letters: fixterms in legacy mode too).
     case csi(UInt8)
+    /// Ghostty's own ⌘↩ = toggle_fullscreen is unbound: it must not reach the host.
+    case noFullScreen
     /// Reported only (⌥ letters with option-as-alt off): just no jamo leak, nothing lost.
     case observe
 }
@@ -122,6 +124,7 @@ func shortcutTable() -> [Shortcut] {
         Shortcut(name: "⇧⌘Z redo", keys: [K("z", sc)], ghostty: [GHOSTTY_ACTION_REDO]),
         Shortcut(name: "⇧⌘T undo (reopen)", keys: [K("t", sc)], ghostty: [GHOSTTY_ACTION_UNDO]),
         Shortcut(name: "⌃⌘F full screen", keys: [K("f", [.command, .control])], ghostty: [GHOSTTY_ACTION_TOGGLE_FULLSCREEN], menu: "Enter Full Screen"),
+        Shortcut(name: "⌘↩ does not toggle full screen", keys: [Key(keyCode: KC.returnKey, chars: "\r", mods: [.command])], check: .noFullScreen),
         Shortcut(name: "⇧⌘P command palette", keys: [K("p", sc)], ghostty: [GHOSTTY_ACTION_TOGGLE_COMMAND_PALETTE]),
         Shortcut(name: "⌥⌘I inspector", keys: [K("i", [.command, .option])], ghostty: [GHOSTTY_ACTION_INSPECTOR]),
         Shortcut(name: "⌘Q quit", keys: [K("q", cmd)], ghostty: [GHOSTTY_ACTION_QUIT], menu: "Quit lmux"),
@@ -336,6 +339,8 @@ func runShortcutMatrix(runtime: GhosttyRuntime, real: Bool, attach: @escaping (S
                 switch sc.check {
                 case .action:
                     ok = (ghosttyFired || menuFired) && body.isEmpty
+                case .noFullScreen:
+                    ok = !tags.contains(GHOSTTY_ACTION_TOGGLE_FULLSCREEN.rawValue)
                 case .closeSurface:
                     ok = (closes == 1 || menuFired) && body.isEmpty
                 case .control(let a):
