@@ -29,8 +29,6 @@ public final class ControlServer {
     /// FS Terminal: `agent_message`, answered once the message is typed (or, with wait, answered).
     var handleAgentMessage: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
     var handleAgentWait: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
-    /// `project_sync`: an agent asks the user to approve syncing `.rulesync/`; answered on their decision.
-    var handleProjectSync: (([String: Any], @escaping ([String: Any]) -> Void) -> () -> Void)?
     private var listenFD: Int32 = -1
     private var listenSource: DispatchSourceRead?
     private var clients: [Int32: (DispatchSourceRead, Data)] = [:]
@@ -246,7 +244,7 @@ public final class ControlServer {
                 obj["_peerpid"] = getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &len) == 0 ? Int(pid) : 0
                 let cmd = obj["cmd"] as? String ?? ""
                 let deferred = cmd == "wait" ? handleWait : cmd == "agent_message" ? handleAgentMessage
-                    : cmd == "agent_wait" ? handleAgentWait : cmd == "project_sync" ? handleProjectSync
+                    : cmd == "agent_wait" ? handleAgentWait
                     : cmd.hasPrefix("browser_") ? handleBrowser : nil
                 if let deferred {
                     clients[fd] = nil
@@ -295,9 +293,6 @@ extension LmuxController {
         }
         server.handleAgentWait = { [weak self] req, reply in
             MainActor.assumeIsolated { self?.startAgentWait(req, reply: reply) ?? {} }
-        }
-        server.handleProjectSync = { [weak self] req, reply in
-            MainActor.assumeIsolated { self?.startProjectSync(req, reply: reply) ?? {} }
         }
         server.handleBrowser = { [weak self] req, reply in
             MainActor.assumeIsolated { self?.handleBrowser(req, reply: reply) ?? {} }

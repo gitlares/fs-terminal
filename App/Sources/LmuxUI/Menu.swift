@@ -39,19 +39,16 @@ extension LmuxController {
         appMenu.addItem(.separator())
         add(appMenu, "Settings…", #selector(openSettings), ghostty: "open_config", fallback: (",", .command))
         appMenu.addItem(.separator())
-        // Every agent, listed the same way: a check when its hooks are in place, "Install … Hooks…"
-        // when not. Claude Code and Codex live in your user's files; the others in the selected
-        // project's (the tooltip says which).
+        // A check when the agent's hooks are in place, "Install … Hooks…" when not. Both live in
+        // your user's files.
         let hooksItem = NSMenuItem(title: "Agent Hooks", action: nil, keyEquivalent: "")
         let hooks = NSMenu(title: "Agent Hooks")
-        for cli in AgentCLI.catalog {
-            let global = cli.command == "claude" || cli.command == "codex"
+        for cli in AgentCLI.catalog where cli.command == "claude" || cli.command == "codex" {
             let item = add(hooks, "Install \(cli.name) Hooks…",
-                           cli.command == "claude" ? #selector(toggleClaudeHooksMenu(_:))
-                           : cli.command == "codex" ? #selector(toggleCodexHooksMenu(_:)) : #selector(setUpProjectHooksMenu(_:)))
+                           cli.command == "claude" ? #selector(toggleClaudeHooksMenu(_:)) : #selector(toggleCodexHooksMenu(_:)))
             item.representedObject = cli.command
             item.image = AgentLogo.menuImage(for: cli.command)
-            item.toolTip = global ? "Installed once for your user." : "Set up in the selected project's configuration."
+            item.toolTip = "Installed once for your user."
         }
         hooksItem.submenu = hooks
         appMenu.addItem(hooksItem)

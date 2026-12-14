@@ -192,7 +192,7 @@ extension LmuxController {
             let ws = self.model.workspaces.first { $0.projectID == project.id } ?? self.newWorkspace(project: project)
             self.openUsage(in: ws)
         }))
-        items.append(ProjectMenuItem(title: "Project Configuration…", symbol: "slider.horizontal.3", run: { [weak self] in self?.configureProject(project) }))
+        items.append(ProjectMenuItem(title: "Agent Instructions…", symbol: "doc.text", run: { [weak self] in self?.showInstructions(project) }))
         items.append(ProjectMenuItem(title: "Organize", symbol: "folder", children: [
             ProjectMenuItem(title: "Rename Project…", symbol: "pencil", run: { [weak self] in self?.promptRenameProject(project) }),
             ProjectMenuItem(title: "Reveal in Finder", symbol: "magnifyingglass", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }),

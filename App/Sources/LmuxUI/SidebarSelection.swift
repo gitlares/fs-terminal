@@ -198,18 +198,6 @@ extension LmuxController: NSMenuItemValidation {
             case .notInstalled: item.state = .off; item.title = "Install Codex Hooks…"
             }
         }
-        if item.action == #selector(setUpProjectHooksMenu(_:)), let cli = item.representedObject as? String {
-            let name = AgentCLI.named(cli)?.name ?? cli
-            guard model.project(model.selected?.projectID) != nil else {
-                item.state = .off
-                item.title = "Install \(name) Hooks…"
-                return false
-            }
-            let on = projectHooksActive(cli)
-            item.state = on ? .on : .off
-            item.title = on ? "\(name) Hooks" : "Install \(name) Hooks…"
-            return true
-        }
         if item.action == #selector(menuForkSession(_:)) { return model.selected?.focusedPane.flatMap(Self.forkCommand) != nil }
         return true
     }

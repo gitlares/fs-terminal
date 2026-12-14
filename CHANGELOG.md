@@ -3,6 +3,11 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.25 — 2026-12-14
+
+- **One shared file for every agent.** Project Configuration is replaced by **Agent Instructions…**, which shares `AGENTS.md`: agents that read it use it as it is, and Claude Code, Gemini CLI and Qwen Code get a one-line `@AGENTS.md` file. No copies, no sync state, no prompt on every launch. A file with instructions keeps them, links are never written through, and each change is shown before it is written.
+- **Removed:** the Rulesync engine and its Node.js setup, skills, MCP, hooks and permission sync, the `project_rules_sync` tool, and project hooks for agents other than Claude Code and Codex. Existing `.rulesync/` folders are untouched. The app is smaller.
+
 ## 0.1.0-beta.24 — 2026-12-14
 
 - **ssh to a server without Ghostty's terminfo works.** `htop`, `nano` and other ncurses tools no longer stop with "cannot initialize terminal type": the connection falls back to `xterm-256color`. Nothing is installed on the server, and a `shell-integration-features` value in your Ghostty config wins.

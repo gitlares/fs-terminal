@@ -30,7 +30,7 @@
 <p align="center">
   <a href="https://gitlares.github.io/fs-terminal/#demo">Watch the 19-second demo</a> ·
   <a href="docs/atlas-dark.png">Dark</a> · <a href="docs/atlas-light.png">Light</a> ·
-  <a href="docs/project-configuration.md">Configure your agents</a>
+  <a href="#agent-instructions">Share instructions with your agents</a>
 </p>
 
 ---
@@ -46,7 +46,7 @@
 3. Use **+** beside the project to start a shell or an agent. Add another terminal to try
    [Mosaic](#mosaic-view). Sign in to each agent through its own CLI.
 4. Check **FS Terminal → Agent Hooks** for installed integrations. Claude Code and Codex hooks
-   apply to your macOS user. Other agents use the selected project's configuration.
+   apply to your macOS user.
 
 Already installed? Choose **FS Terminal → Check for Updates…**.
 
@@ -61,7 +61,7 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 | Search closed sessions | `⇧⌘H` |
 | Toggle the project browser | `⇧⌘B` |
 | Check tokens and account limits | **View → Project Usage** |
-| Configure rules, skills and MCP servers | Right-click a project → **Project Configuration…** |
+| Share one set of instructions with every agent | Right-click a project → **Agent Instructions…** |
 
 ## Working with projects
 
@@ -110,38 +110,29 @@ A shell starts fresh in its folder. In-memory variables and shell functions are 
 Saved output follows the scrollback setting. In **Settings → General**, change the
 delay or choose **Never** to keep terminals running.
 
-### Project Configuration
+### Agent Instructions
 
-Right-click a project and choose **Project Configuration…**. Under **Agents**, choose activity
-hooks or inspect the MiniMax and Kimi profile templates.
+Every agent in a project can follow the same instructions, kept in one file: `AGENTS.md`.
 
-Pick a folder, import existing files and review the proposed changes. **Rules & Guardrails**
-separates project instructions from native permissions and hooks. **Skills** keeps scripts
-and references with each skill. **MCP** manages stdio and HTTP servers. Expand **Agents**
-to inspect files and changes per CLI. Restore the last sync from the same window.
+Right-click a project and choose **Agent Instructions…**. The window lists each agent and how it
+gets the file:
 
-Every selected agent is marked **Restriction enforced**, **Restriction pending sync** or **Instruction only**,
-so you can see at a glance which agents are really blocked and which only receive instructions
-(Antigravity and GitHub Copilot cannot enforce project permissions). A banner offers
-**Preview & Sync…** whenever the shared source and the native files drift apart.
+- **Codex, Antigravity, GitHub Copilot, Cursor, OpenCode, Kimi and MiniMax** read `AGENTS.md` as it is.
+- **Claude Code, Gemini CLI and Qwen Code** read their own file (`CLAUDE.md`, `GEMINI.md`,
+  `QWEN.md`). **Sync** gives that file one line, `@AGENTS.md`, which each CLI expands. Nothing is
+  copied, so editing `AGENTS.md` is enough: there is nothing to sync again.
 
-**Draft with Agent** asks an agent that is already open in the project to write rules into
-`.rulesync/`. It can then request a sync with the `project_rules_sync` MCP tool: you review the
-proposed changes and approve before the sync updates native agent files, and the other open agents can be told to
-re-read the rules.
+A file that already has instructions keeps them: the line goes on top and the rest stays. A link
+to another file, or a file too large to read, is left alone. Nothing is written until you press
+**Sync**, and the window shows each change first. Turn on **Link new agents automatically** and an
+agent that starts in the project gets its missing file; a file with content is never edited
+without you.
 
-The optional Rulesync adapter requires Node.js 22.22+ and npm for setup. Its private
-installation uses about 93 MiB on disk. No extra service runs in the background.
-[Check compatibility, shared paths and native approvals](docs/project-configuration.md).
+This is an instruction, not a lock: an agent can ignore it, and FS Terminal does not enforce
+permissions. What the window shows comes from the files on disk, so it never goes out of date.
 
-<details>
-<summary>See how to choose which agents can discover a skill</summary>
-
-![Project Configuration showing the review-notes skill, three enabled agents and their enforcement marks](docs/project-skills.png)
-
-![Rules & Guardrails warning that a Markdown instruction does not block anything](docs/project-rules.png)
-
-</details>
+Projects that used the earlier Project Configuration keep their `.rulesync/` folder untouched;
+FS Terminal no longer reads it.
 
 ### Switch terminals with ⌘P
 
@@ -304,7 +295,7 @@ MCP (stdio) works with any agent that speaks MCP. **Settings → General → Bro
 turn the switch off. Other agents can add `fsterm mcp` themselves or use the CLI above. Its tools are `browser_open`, `browser_navigate`,
 `browser_snapshot`, `browser_screenshot` (returned as an image), `browser_click`,
 `browser_type`, `browser_scroll`, `browser_evaluate`, `browser_console`, `browser_close` and
-`browser_list`, plus `project_rules_sync` (an agent asks you to approve syncing `.rulesync/`).
+`browser_list`.
 
 Isolation:
 

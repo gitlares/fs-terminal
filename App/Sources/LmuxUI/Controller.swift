@@ -55,7 +55,6 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var saveWork: DispatchWorkItem?
     var sleepCheck: DispatchWorkItem?
     // Concurrent restored panes in the same project share a single hash check.
-    var launchChecks: [String:[@MainActor (Bool) -> Void]] = [:]
     /// Persistence is off until restore finished (so restore doesn't save half a layout).
     var persistenceEnabled = false
 
@@ -537,30 +536,18 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         let replay = extraEnvironment.filter { HookClient.replayable($0.key) }
         env.merge(replay) { $1 }
         let validCwd = cwd.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
-        let managed = initialInput == nil ? nil : validCwd.flatMap { project(containing: $0) }
-            .flatMap { RulesyncAdapter.active($0.path) ? $0 : nil }
+        // An agent starting in a project that shares AGENTS.md gets its link file, if it has none.
+        if initialInput != nil, let p = validCwd.flatMap({ project(containing: $0) }), p.sharesInstructions {
+            InstructionSync(root: URL(fileURLWithPath: p.path)).createMissing()
+        }
         let opts = SurfaceOptions(command: command ?? paths.paneCommand, workingDirectory: validCwd,
-                                  environment: env, initialInput: managed == nil ? initialInput : nil)
+                                  environment: env, initialInput: initialInput)
         let surface = waking?.surface ?? SurfaceView(app: runtime.app!, options: opts, deferred: deferred)
         if waking != nil { surface.start(app: runtime.app!, options: opts) }
         surface.focusDidChange(false)
         let pane = waking ?? Pane(id: id, surface: surface)
         pane.customProgram = command != nil
         pane.sleeping = deferred || surface.surface == nil
-        if !pane.sleeping, let managed, let initialInput {
-            surface.inputHeld = true
-            prepareProject(managed) { [weak self, weak pane] proceed in
-                guard let self, let pane, self.pane(id: pane.id) === pane else { return }
-                pane.surface.inputHeld = false
-                if proceed {
-                    pane.surface.sendText(initialInput, initialLaunch: true)
-                } else {
-                    pane.launchCommand = nil
-                    pane.relaunchingSessionID = nil
-                    self.resetAfterClaude(pane)
-                }
-            }
-        }
         pane.cwd = validCwd
         if !pane.sleeping, let c = validCwd { pane.branch = GitBranch.read(cwd: c) }
         surface.onProgramStatus = { [weak self, weak pane] status in

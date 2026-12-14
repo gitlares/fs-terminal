@@ -991,6 +991,8 @@ public final class Project: Identifiable {
     public var expanded = true
     /// The page the browser opens on for this project (its dev site), unless another is chosen.
     public var home: URL?
+    /// AGENTS.md is shared with every agent that does not read it: missing links are created on launch.
+    public var sharesInstructions = false
 
     public init(id: String = UUID().uuidString, name: String, path: String, expanded: Bool = true) {
         self.id = id
