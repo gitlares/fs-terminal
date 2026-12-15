@@ -30,6 +30,9 @@ final class RootView: FlippedView {
     let strip = SidebarBackdrop()
     let stripEdge = ColorView(T.Colors.separator.nsColor)
     let resizeHandle = SidebarResizeHandle()
+    /// The sidebar hidden: one icon per project, and a panel of its terminals on hover (SidebarRail.swift).
+    let railHost: SidebarHostingView<SidebarRail>
+    let flyoutHost: SidebarHostingView<SidebarFlyout>
     let cluster: SidebarHostingView<TitlebarCluster>
     /// FS Terminal: the titlebar's right end, Mosaic / Single and the browser (Mosaic.swift).
     let viewCluster: SidebarHostingView<ViewCluster>
@@ -44,6 +47,8 @@ final class RootView: FlippedView {
         sidebarHost = SidebarHostingView(rootView: SidebarView(model: model, controller: controller))
         cluster = SidebarHostingView(rootView: TitlebarCluster(model: model, controller: controller))
         viewCluster = SidebarHostingView(rootView: ViewCluster(model: model, controller: controller))
+        railHost = SidebarHostingView(rootView: SidebarRail(model: model, controller: controller))
+        flyoutHost = SidebarHostingView(rootView: SidebarFlyout(model: model, controller: controller))
         super.init(frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
         // SwiftUI hosting views size themselves to content by default; lmux lays them out.
         sidebarHost.sizingOptions = []
@@ -55,7 +60,9 @@ final class RootView: FlippedView {
         // lmux places these views itself, so no safe-area insets.
         sidebarHost.safeAreaRegions = []
         cluster.safeAreaRegions = []
-        for v in [content, strip, stripEdge, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, cluster, viewCluster] as [NSView] {
+        railHost.sizingOptions = []; railHost.safeAreaRegions = []; railHost.isHidden = true
+        flyoutHost.sizingOptions = []; flyoutHost.safeAreaRegions = []; flyoutHost.isHidden = true
+        for v in [content, strip, stripEdge, header, sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle, railHost, flyoutHost, cluster, viewCluster] as [NSView] {
             addSubview(v)
         }
         resizeHandle.onDrag = { [weak self] x in
@@ -77,6 +84,9 @@ final class RootView: FlippedView {
         withObservationTracking {
             _ = model.sidebarVisible
             _ = model.sidebarWidth
+            _ = model.railHoverKey
+            _ = model.railHoverY
+            _ = model.projects.count
         } onChange: { [weak self] in
             DispatchQueue.main.async {
                 self?.sidebarStateChanged()
@@ -131,6 +141,8 @@ final class RootView: FlippedView {
     }
 
     var sidebarWidth: CGFloat { model.sidebarVisible ? model.sidebarWidth : 0 }
+    /// What the content starts after: the sidebar, or the rail that stays when it is hidden.
+    var contentInset: CGFloat { model.sidebarVisible ? model.sidebarWidth : SidebarRailMetrics.width }
 
     /// Move the titlebar buttons into the window's titlebar view (see `titlebarHost`).
     func attachTitlebar(_ host: NSView) {
@@ -209,14 +221,28 @@ final class RootView: FlippedView {
         let W = bounds.width, H = bounds.height, tb = titlebarHeight
         let sw = sidebarWidth
         let visible = model.sidebarVisible
+        let rail = SidebarRailMetrics.width
         if !sidebarAnimating {
-            for v in [sidebarBackdrop, sidebarTitlebar, sidebarHost, sidebarEdge, resizeHandle] as [NSView] { v.isHidden = !visible }
+            for v in [sidebarTitlebar, sidebarHost, resizeHandle] as [NSView] { v.isHidden = !visible }
+            for v in [sidebarBackdrop, sidebarEdge] as [NSView] { v.isHidden = false }
+            railHost.isHidden = visible
+            let hover = model.railHoverKey.map(model.railMembers)
+            flyoutHost.isHidden = visible || hover == nil
         }
         updateClusterAppearance()
 
         strip.frame = NSRect(x: 0, y: 0, width: W, height: tb)
         stripEdge.frame = NSRect(x: 0, y: tb - 1, width: W, height: 1)
-        if !sidebarAnimating {
+        if !sidebarAnimating && !visible {
+            sidebarBackdrop.frame = NSRect(x: 0, y: tb, width: rail - 1, height: H - tb)
+            sidebarEdge.frame = NSRect(x: rail - 1, y: tb, width: 1, height: H - tb)
+            railHost.frame = NSRect(x: 0, y: tb, width: rail - 1, height: H - tb)
+            let count = model.railHoverKey.map { model.railMembers($0).count } ?? 0
+            let fh = min(SidebarFlyout.height(count: count), H - tb - 8)
+            let fy = min(max(tb + model.railHoverY - 18, tb + 4), tb + H - tb - fh - 4)
+            flyoutHost.frame = NSRect(x: rail, y: fy, width: SidebarRailMetrics.flyoutWidth, height: fh)
+        }
+        if !sidebarAnimating && visible {
             sidebarBackdrop.frame = NSRect(x: 0, y: tb, width: max(0, sw - 1), height: H - tb)
             sidebarTitlebar.frame = NSRect(x: 0, y: 0, width: sw, height: tb)
             sidebarHost.frame = NSRect(x: 0, y: tb, width: max(0, sw - 1), height: H - tb)
@@ -252,7 +278,7 @@ final class RootView: FlippedView {
             viewCluster.frame = NSRect(x: W - vw - rightPad, y: (tb - bs) / 2, width: vw, height: bs)
         }
         header.frame = NSRect(x: contentX, y: 0, width: W - contentX, height: tb)
-        content.frame = NSRect(x: sw, y: tb, width: W - sw, height: H - tb)
+        content.frame = NSRect(x: contentInset, y: tb, width: W - contentInset, height: H - tb)
     }
 
     /// The titlebar buttons sit on the sidebar, or on the content header when it's hidden: they read

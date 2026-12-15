@@ -823,6 +823,11 @@ public final class AppModel {
     public var selectionAnchorID: String?
     /// The sidebar row under the pointer (shows the ×).
     public var hoveredRowID: String?
+    /// The project (or `-`, the loose terminals) whose terminals the rail's panel shows; nil: closed.
+    public var railHoverKey: String?
+    /// The hovered icon's vertical center within the rail (where the panel opens).
+    public var railHoverY: CGFloat = 0
+    @ObservationIgnored var railCloseTask: Task<Void, Never>?
     /// A sidebar row drag-to-reorder in progress (press-and-drag past a small threshold).
     public struct SidebarDrag: Equatable {
         /// Workspace ids moving (the dragged row, or the selection it's part of), in sidebar order.

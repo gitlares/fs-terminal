@@ -3,6 +3,10 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.26 — 2026-12-15
+
+- **A rail of projects when the sidebar is hidden.** Hiding the sidebar (⌃⌘S) now leaves a narrow strip with one icon per project. The active project is outlined, and a dot shows an agent that is working (green) or waiting for you (orange). Hover an icon to list that project's terminals and click one to switch to it; click the icon to jump to the project.
+
 ## 0.1.0-beta.25 — 2026-12-14
 
 - **One shared file for every agent.** Project Configuration is replaced by **Agent Instructions…**, which shares `AGENTS.md`: agents that read it use it as it is, and Claude Code, Gemini CLI and Qwen Code get a one-line `@AGENTS.md` file. No copies, no sync state, no prompt on every launch. A file with instructions keeps them, links are never written through, and each change is shown before it is written.
