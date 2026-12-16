@@ -82,9 +82,9 @@ public enum LmuxConfig {
         if !userSets("theme") {
             before.append("theme = \(defaultTheme)")
         }
-        // Breathing room around the grid (the mockup's 14 x 10pt); user value wins.
-        if !userSets("window-padding-x") { before.append("window-padding-x = 14") }
-        if !userSets("window-padding-y") { before.append("window-padding-y = 10") }
+        // A thin margin around the grid: the text stays off the edge, the rest is work surface. User value wins.
+        if !userSets("window-padding-x") { before.append("window-padding-x = 6") }
+        if !userSets("window-padding-y") { before.append("window-padding-y = 4") }
         // Text the theme pair makes unreadable is drawn black or white instead: Claude Code's default
         // (dark) theme in a light terminal draws plain code #f8f8f2 and inline code #b1b9f9 on Nord
         // Light's #e5e9f0 (1.1 and 1.5:1). At 2, everything Claude's default theme draws is >= 2:1 on

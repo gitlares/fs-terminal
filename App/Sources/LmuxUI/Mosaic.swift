@@ -134,7 +134,7 @@ extension LmuxController {
 /// past that. A short last row stretches across.
 final class MosaicView: NSView {
     private(set) var tiles: [MosaicTileView] = []
-    static let gap: CGFloat = 5
+    static let gap: CGFloat = 2
 
     override var isFlipped: Bool { true }
 
@@ -220,7 +220,10 @@ final class MosaicView: NSView {
                   upright ? (rect.minY...rect.maxY).contains(p.y) : (rect.minX...rect.maxX).contains(p.x),
                   inserting(source: index, band: band, slot: slot) != nil else { continue }
             nearest = distance
-            best = (.insert(band: band, slot: slot), rect.insetBy(dx: upright ? 1 : 0, dy: upright ? 0 : 1))
+            // A 3pt line centered on the gutter, whatever its width.
+            let line = upright ? NSRect(x: rect.midX - 1.5, y: rect.minY, width: 3, height: rect.height)
+                : NSRect(x: rect.minX, y: rect.midY - 1.5, width: rect.width, height: 3)
+            best = (.insert(band: band, slot: slot), line)
         }
         return best
     }
