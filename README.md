@@ -37,7 +37,7 @@
 
 ## Get started
 
-[Download FS Terminal 0.1.0-beta.26 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.26/FS-Terminal-0.1.0-beta.26.dmg) · macOS 14 or later
+[Download FS Terminal 0.1.0-beta.27 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.27/FS-Terminal-0.1.0-beta.27.dmg) · macOS 14 or later
 
 1. Open the DMG and drag **FS Terminal** to Applications. This beta is signed with Developer ID
    and is not notarized. If macOS blocks the first launch, verify the download before choosing

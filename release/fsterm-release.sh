@@ -54,6 +54,7 @@ sign "$SPK/Versions/B/Updater.app"
 sign "$SPK"
 sign "$APP/Contents/Resources/bin/lmux-hook"
 sign "$APP/Contents/Resources/bin/lmux"
+sign "$APP/Contents/MacOS/ghostty"   # the ssh stand-in script: nested code is signed before the app
 sign --entitlements "$ROOT/release/entitlements.plist" "$APP"
 codesign --verify --deep --strict "$APP"
 
