@@ -657,6 +657,9 @@ struct ViewCluster: View {
 
     var body: some View {
         HStack(spacing: 2) {
+            if model.hasActiveClaude {
+                ArtifactsMenuButton(model: model, controller: controller).id(model.selected?.projectID ?? model.selectedID)
+            }
             HStack(spacing: 0) {
                 ViewModeButton(symbol: "square.grid.2x2", on: model.mosaic,
                                help: "Mosaic: every terminal of the project (⇧⌘↩)") { controller.setMosaic(true) }
@@ -670,10 +673,11 @@ struct ViewCluster: View {
             }
             IconButton(symbol: "globe", help: "Browser (⇧⌘B)") { controller.toggleBrowser() }
         }
-        .frame(height: T.Layout.titlebarButtonSize)
+        .frame(width: Self.width, height: T.Layout.titlebarButtonSize, alignment: .trailing)
     }
 
-    static let width: CGFloat = 2 * 26 + 4 + 2 + T.Layout.titlebarButtonSize + 2 + T.Layout.titlebarButtonSize
+    /// Room for the Artifacts button too (Claude only); the rest stays at the right edge without it.
+    static let width: CGFloat = 2 * 26 + 4 + 2 + T.Layout.titlebarButtonSize + 2 + T.Layout.titlebarButtonSize + 2 + T.Layout.titlebarButtonSize
 }
 
 private struct ViewModeButton: View {

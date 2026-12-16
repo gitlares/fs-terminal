@@ -41,6 +41,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/ghostty/themes" "$OUT/Contents/Resources/Fonts" \
          "$OUT/Contents/Resources/bin"
 cp "$BIN" "$OUT/Contents/MacOS/lmux"
+# GHOSTTY_BIN_DIR is this folder: the ssh wrapper of the shell integration calls `ghostty +ssh` here.
+cp "$APP_DIR/Resources/ghostty-shim.sh" "$OUT/Contents/MacOS/ghostty"
 # Helpers on PATH inside panes: `lmux` (CLI) and `lmux-hook` (installed into Claude Code settings).
 cp "$BINDIR/lmux-cli" "$OUT/Contents/Resources/bin/lmux"
 # FS Terminal: the same CLI under its own name (`fsterm browser …`, `fsterm mcp`).

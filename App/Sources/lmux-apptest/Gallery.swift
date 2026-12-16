@@ -224,6 +224,12 @@ import AppKit
             await sleepMs(1000)
             try c.snapshotPNG(to: dir.appendingPathComponent("usage-\(mode).png"), scale: 2)
         }
+        for n in 1...9 {
+            let t = c.attachBrowser(to: b, profile: .personal, url: URL(string: "https://example.com/page\(n)")!)
+            t.title = "Page number \(n) title"
+        }
+        await sleepMs(800)
+        try c.snapshotPNG(to: dir.appendingPathComponent("tabs-many-light.png"), scale: 2)
         return 0
     } catch { print(error); return 1 }
 }

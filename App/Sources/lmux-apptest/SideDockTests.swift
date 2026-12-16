@@ -52,6 +52,18 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         b.dock.remove(blank)
         c.closeBrowser(b)
         r.check("Closing releases usage", !usage.hasView && b.dock.tabs.isEmpty)
+        let art = c.attachBrowser(to: b, profile: .personal, url: URL(string: "https://claude.ai/artifact/abc")!)
+        let site = c.attachBrowser(to: b, profile: .personal, url: URL(string: "https://example.com/")!)
+        c.openUsage(in: b)
+        let stats = b.browser!
+        for tab in [art, site, stats, art, stats, site] {
+            c.activateTab(tab, in: b)
+            _ = tab.view
+        }
+        r.check("Switching between artifact, page and usage keeps every tab", b.dock.tabs.count == 3 && b.dock.active === site)
+        c.activateTab(stats, in: b)
+        r.check("Usage tab shows again after switching", stats.hasView && b.browser === stats)
+        for t in b.dock.tabs { b.dock.remove(t) }
         let gemini = dir.appendingPathComponent(".gemini/tmp/atlas")
         try FileManager.default.createDirectory(at: gemini.appendingPathComponent("chats"), withIntermediateDirectories: true)
         try Data(#"{"projects":{"/Atlas":"atlas"}}"#.utf8).write(to: dir.appendingPathComponent(".gemini/projects.json"))

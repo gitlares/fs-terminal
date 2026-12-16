@@ -934,12 +934,48 @@ public final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
         }
         if authorized == true { send(); return }
-        center.requestAuthorization(options: [.alert, .badge]) { ok, _ in
+        center.requestAuthorization(options: [.alert, .badge, .sound]) { ok, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.authorized = ok }
                 if ok { send() }
             }
         }
+    }
+
+    /// Ask macOS at launch (it lists the app in System Settings → Notifications and shows its prompt
+    /// once) instead of at the first notification, which may come while nobody is looking.
+    func requestAccessIfNeeded() {
+        guard postToSystem else { return }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .notDetermined else {
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.authorized = settings.authorizationStatus == .authorized } }
+                return
+            }
+            center.requestAuthorization(options: [.alert, .badge, .sound]) { ok, _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.authorized = ok } }
+            }
+        }
+    }
+
+    /// What macOS lets this app do: for Settings.
+    func accessStatus(_ done: @escaping @MainActor (String) -> Void) {
+        guard postToSystem else { done("Not available in this run."); return }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let text: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral:
+                text = settings.alertSetting == .disabled ? "Allowed, but banners are off in System Settings." : "Allowed."
+            case .denied: text = "Blocked in System Settings → Notifications."
+            default: text = "Not asked yet."
+            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(text) } }
+        }
+    }
+
+    /// A real notification through the normal path; clicking it goes to `paneID`.
+    func sendTest(paneID: String?) {
+        post(title: "FS Terminal", body: "Test notification. Click it to come back to this terminal.", paneID: paneID, kind: "test")
     }
 
     public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

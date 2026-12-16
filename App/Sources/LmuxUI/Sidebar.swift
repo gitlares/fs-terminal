@@ -638,14 +638,11 @@ struct TitlebarCluster: View {
             }
             IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
             IconButton(symbol: "plus", help: "New Terminal (⌘N)") { controller.newWorkspace() }
-            if model.hasActiveClaude {
-                ArtifactsMenuButton(model: model, controller: controller).id(model.selected?.projectID ?? model.selectedID)
-            }
         }
         .frame(width: Self.width, height: T.Layout.titlebarButtonSize, alignment: .leading)
     }
 
-    static let width: CGFloat = 5 * T.Layout.titlebarButtonSize + 4 * 2
+    static let width: CGFloat = 4 * T.Layout.titlebarButtonSize + 3 * 2
 }
 
 struct IconButton: View {

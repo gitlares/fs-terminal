@@ -122,6 +122,12 @@ gets the file:
   `QWEN.md`). **Sync** gives that file one line, `@AGENTS.md`, which each CLI expands. Nothing is
   copied, so editing `AGENTS.md` is enough: there is nothing to sync again.
 
+The **All projects** tab edits `FS_AGENTS.md`, one file in `~/.fsterminal` that every agent inherits
+before its own instructions. Claude Code imports it with a single `@` line in `~/.claude/CLAUDE.md`;
+Codex, Gemini, Qwen and OpenCode get a block with its text, rewritten each time you save (what you
+wrote outside the block is never touched). Agents already open read the change on their next
+session. **What an agent reads** shows the files a chosen agent uses for itself.
+
 A file that already has instructions keeps them: the line goes on top and the rest stays. A link
 to another file, or a file too large to read, is left alone. Nothing is written until you press
 **Sync**, and the window shows each change first. Turn on **Link new agents automatically** and an
@@ -265,7 +271,7 @@ re-rendered locally.
   minutes or with ↻. Artifacts you opened here are listed too; signed out, it offers claude.ai's
   sign-in. FS Terminal never reads Claude's cookies or tokens and calls no claude.ai API.
 - **An artifact opens alone:** in the side browser the artifact fills the panel, without
-  claude.ai's bars, still signed in as you (Settings → My Claude artifacts turns both off).
+  claude.ai's bars or an address bar, still signed in as you (Settings → My Claude artifacts turns both off).
 - You sign in to claude.ai inside the browser yourself, once. FS Terminal never reads, imports or
   copies cookies from other browsers, and uses no private APIs. The user agent is WebKit's own
   plus `FSTerminal/0.1`, with no impersonation.

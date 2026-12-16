@@ -80,6 +80,8 @@ public final class SettingsModel {
     public var unreadRing = true
     public var remindAfter = 3
     public var remindNotification = false
+    /// What macOS lets the app do for notifications (read when the tab opens).
+    var notificationStatus = ""
     public var warnBeforeQuit = true
     public var restoreScrollback = true
     public var removeAction: LmuxSettings.RemoveAction = .ask
@@ -200,6 +202,14 @@ public final class SettingsModel {
     func setDockBadge(_ on: Bool) { dockBadge = on; controller?.settings.dockBadge = on; controller?.updateDockBadge() }
     func setUnreadRing(_ on: Bool) { unreadRing = on; controller?.settings.unreadRing = on; controller?.refreshPaneChrome() }
     func setRemindAfter(_ m: Int) { remindAfter = m; controller?.settings.remindAfterMinutes = m; controller?.updateAttention() }
+    func refreshNotificationStatus() { controller?.notifier.accessStatus { [weak self] in self?.notificationStatus = $0 } }
+    func sendTestNotification() {
+        controller?.notifier.sendTest(paneID: controller?.model.selected?.focusedPane?.id)
+        refreshNotificationStatus()
+    }
+    func openNotificationSettings() {
+        if let u = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(u) }
+    }
     func setRemindNotification(_ on: Bool) { remindNotification = on; controller?.settings.remindNotification = on }
     func setWarnBeforeQuit(_ on: Bool) { warnBeforeQuit = on; controller?.settings.warnBeforeQuit = on }
     func setRestoreScrollback(_ on: Bool) { restoreScrollback = on; controller?.settings.restoreScrollback = on }
@@ -320,7 +330,7 @@ enum SettingsTab: CaseIterable {
         switch self {
         case .appearance: return 650
         case .font: return 470
-        case .notifications: return 330
+        case .notifications: return 460
         case .general: return 370
         }
     }
@@ -555,6 +565,16 @@ struct NotificationsTab: View {
                 Toggle("Ring around a pane that needs you", isOn: Binding(get: { model.unreadRing }, set: { model.setUnreadRing($0) }))
             }
             Section {
+                LabeledContent("macOS") { Text(model.notificationStatus).foregroundStyle(.secondary) }
+                HStack {
+                    Button("Send Test Notification") { model.sendTestNotification() }
+                    Button("Open System Settings…") { model.openNotificationSettings() }
+                }
+            } footer: {
+                Text("Switch to another app first to see it: a pane you are looking at does not notify. Clicking it brings you to the terminal that finished.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Section {
                 Picker("Remind me after", selection: Binding(get: { model.remindAfter }, set: { model.setRemindAfter($0) })) {
                     Text("Off").tag(0)
                     ForEach([2, 3, 5, 10, 15], id: \.self) { Text("\($0) minutes").tag($0) }
@@ -566,6 +586,7 @@ struct NotificationsTab: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
+        .onAppear { model.refreshNotificationStatus() }
     }
 }
 

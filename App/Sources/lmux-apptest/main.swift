@@ -103,6 +103,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 code = await gallery(URL(fileURLWithPath:args[i+1]))
             } else if args.contains("--mosaic") {
                 code = await runMosaicTests()
+            } else if args.contains("--global-instructions") {
+                code = await runGlobalInstructions()
             } else if args.contains("--project-instructions") {
                 code = await runProjectInstructions()
             } else if args.contains("--project-sleep") || args.contains("--project-sleep-restore") {

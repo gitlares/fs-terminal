@@ -3,6 +3,15 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.27 — 2026-12-16
+
+- **FS_AGENTS.md: one file every agent inherits.** In **Agent Instructions…**, the *All projects* tab edits `~/.fsterminal/FS_AGENTS.md`. Claude Code imports it with one `@` line in its `CLAUDE.md`; Codex, Gemini, Qwen and OpenCode get a managed block that is rewritten on every save, and what you wrote outside it is never touched. *What an agent reads* shows the files a chosen agent reads for itself. Agents already open read the change on their next session.
+- **Browser tabs:** each tab has its own ✕ (the bottom bar's is gone), many tabs shrink to their icon with the title on hover, and the Artifacts button moved to the titlebar's right group.
+- **An artifact shows no address bar or navigation**, only the page.
+- **ssh works again.** The shell's `ssh` wrapper called a `ghostty` program the app did not include, so `ssh host` failed. It now falls back to `xterm-256color` for that connection.
+- **Notifications:** permission is requested at launch and the chosen sound plays. **Settings → Notifications** shows the status and has a test button.
+- A document button on each project row opens Agent Instructions.
+
 ## 0.1.0-beta.26 — 2026-12-15
 
 - **A rail of projects when the sidebar is hidden.** Hiding the sidebar (⌃⌘S) now leaves a narrow strip with one icon per project. The active project is outlined, and a dot shows an agent that is working (green) or waiting for you (orange). Hover an icon to list that project's terminals and click one to switch to it; click the icon to jump to the project.

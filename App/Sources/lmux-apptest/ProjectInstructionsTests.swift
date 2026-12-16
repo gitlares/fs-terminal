@@ -104,19 +104,30 @@ func runProjectInstructions() async -> Int32 {
         write(d, "GEMINI.md", "# Gemini notes\nkeep tests green\n")
         let demo = c.addProject(path: d.path, openTerminal: false)
         demo.name = "Nuboo Marketplace"
-        let model = InstructionsModel(c, demo)
+        let home = fm.temporaryDirectory.appendingPathComponent("fs-instr-home-\(UUID().uuidString)")
+        for a in ["claude", "codex", "gemini"] { try? fm.createDirectory(at: home.appendingPathComponent(GlobalInstructions.targets[a]!.path).deletingLastPathComponent(), withIntermediateDirectories: true) }
+        let g = GlobalInstructions(home: home)
+        _ = g.save("# House rules\n\n- Answer in Spanish.\n- Run the tests before saying it is done.\n- Never commit secrets.\n")
+        try? "# Codex notes\nPrefer small diffs.\n".write(to: g.url("codex")!, atomically: true, encoding: .utf8)
+        _ = g.link(["claude"])
+        let model = InstructionsModel(c, demo, global: g)
         model.picked = ["claude", "gemini"]
+        model.pickedGlobal = ["codex", "gemini"]
+        model.view("codex")
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            let host = NSHostingView(rootView: InstructionsView(model: model).background(Color(nsColor: .windowBackgroundColor)))
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: appearance)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
-                host.cacheDisplay(in: host.bounds, to: rep)
-                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("instructions-\(name).png"))
+            for tab in InstructionsView.Tab.allCases {
+                let host = NSHostingView(rootView: InstructionsView(model: model, tab: tab).background(Color(nsColor: .windowBackgroundColor)))
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearance)
+                window.contentView = host
+                host.layoutSubtreeIfNeeded()
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("instructions-\(tab == .global ? "global" : tab == .project ? "project" : "reads")-\(name).png"))
+                }
             }
         }
+        try? fm.removeItem(at: home)
         try? fm.removeItem(at: d)
     }
     return finish(r, c)

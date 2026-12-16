@@ -237,6 +237,12 @@ struct ProjectHeaderRow: View {
                 }
                 Text("\(count)").font(.system(size: 10).monospacedDigit())
             }
+            Button { controller.showInstructions(project) } label: {
+                Image(systemName: "doc.text").font(.system(size: 11, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .opacity(hover ? 1 : 0)
+            .help("Agent Instructions: share AGENTS.md with every agent in \(project.name)")
             Menu {
                 ProjectMenuContent(items: controller.projectMenu(project, full: false))
             } label: {

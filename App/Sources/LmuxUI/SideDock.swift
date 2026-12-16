@@ -100,29 +100,30 @@ struct DockTabs: View {
     weak var controller: LmuxController?
     weak var dock: SideDock?
 
+    private static let gap: CGFloat = 4, full: CGFloat = 150, icon: CGFloat = 34, plus: CGFloat = 32
+
     var body: some View {
         if let dock, let controller, let ws = dock.active?.workspace {
             HStack(spacing: 5) {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach(dock.tabs, id: \.id) { tab in
-                                Button {
-                                    controller.activateTab(tab, in: ws)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: tab.isUsage ? "gauge.with.dots.needle.50percent" : tab.markdown != nil ? "doc.text" : tab.profile == .agent ? "cpu" : "globe")
-                                        Text(tab.title.isEmpty ? tab.url?.host ?? "New tab" : tab.title)
-                                            .lineLimit(1).truncationMode(.middle).frame(maxWidth: 130)
-                                        if tab.markdown?.dirty == true { Text("•") }
-                                    }.padding(.horizontal, 7).frame(height: 24)
-                                    .background(.primary.opacity(tab === dock.active ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 5))
-                                }.id(tab.id).help(tab.url?.absoluteString ?? (tab.isUsage ? "Usage" : "New tab"))
+                GeometryReader { geo in
+                    // Chrome's rule: tabs share the strip; past the point where a title fits they shrink
+                    // to the icon (the title is the tooltip), the active one keeping its ✕.
+                    let n = CGFloat(max(1, dock.tabs.count))
+                    let width = min(Self.full, max(Self.icon, (geo.size.width - (n - 1) * Self.gap) / n))
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Self.gap) {
+                                ForEach(dock.tabs, id: \.id) { tab in
+                                    DockTab(tab: tab, active: tab === dock.active, width: width,
+                                            select: { controller.activateTab(tab, in: ws) },
+                                            close: { controller.closeTab(tab) })
+                                        .id(tab.id)
+                                }
                             }
                         }
-                    }
-                    .onChange(of: dock.active?.id, initial: true) { _, id in
-                        if let id { proxy.scrollTo(id) }
+                        .onChange(of: dock.active?.id, initial: true) { _, id in
+                            if let id { proxy.scrollTo(id) }
+                        }
                     }
                 }
                 Menu {
@@ -145,5 +146,48 @@ struct DockTabs: View {
                 .help("New browser tab, project usage or Markdown document")
             }.buttonStyle(.plain).font(.system(size: 12)).padding(.horizontal, 8)
         }
+    }
+}
+
+/// One tab: icon, title and its own ✕ (Chrome). Narrow tabs keep the icon; the title is the tooltip.
+private struct DockTab: View {
+    let tab: BrowserPanel
+    let active: Bool
+    let width: CGFloat
+    let select: () -> Void
+    let close: () -> Void
+    @State private var hover = false
+
+    private var title: String { tab.title.isEmpty ? tab.url?.host ?? (tab.isUsage ? "Usage" : "New tab") : tab.title }
+    private var symbol: String {
+        tab.isUsage ? "gauge.with.dots.needle.50percent" : tab.markdown != nil ? "doc.text" : tab.profile == .agent ? "cpu" : "globe"
+    }
+    private var compact: Bool { width < 80 }
+    private var showsClose: Bool { active || hover }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+            if !compact {
+                Text(title).lineLimit(1).truncationMode(.middle)
+                if tab.markdown?.dirty == true { Text("•") }
+                Spacer(minLength: 0)
+            }
+            if showsClose && (!compact || active) {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
+                        .frame(width: 16, height: 16).contentShape(Rectangle())
+                }
+                .help("Close tab").accessibilityLabel("Close \(title)")
+            }
+        }
+        .padding(.horizontal, 7).frame(width: width, height: 24)
+        .background(.primary.opacity(active ? 0.13 : hover ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 5))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: select)
+        .onHover { hover = $0 }
+        .help(tab.url?.absoluteString ?? title)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

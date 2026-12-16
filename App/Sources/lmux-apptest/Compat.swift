@@ -606,6 +606,13 @@ func runCompat() async -> Int32 {
         let copied = pb.string(forType: .string) ?? ""
         r.check("the line really wraps (\(long.count) chars, \(cols) columns)", long.count > cols)
         r.check("copying it gives the line whole, no newline at the wrap", copied.contains(long + "\nnext line"), copied.debugDescription)
+        r.check("copying keeps the selection", p.surface.hasSelection)
+        // ⌘C through the responder chain (the menu's path) and a focus round-trip keep it too.
+        _ = p.surface.performBindingAction("select_all")
+        p.surface.copy(nil)
+        c.focusCurrent()
+        await sleepMs(300)
+        r.check("menu copy and refocus keep the selection", p.surface.hasSelection)
         pb.clearContents()
         c.closeWorkspace(ws)
     }

@@ -446,6 +446,10 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     let bar = FlippedView()
     private var strip: NSHostingView<DockTabs>?
     private var usage: NSView?
+    /// A single Claude artifact is showing: the page alone, no address bar or navigation (the tab
+    /// strip's row keeps share, maximize and close). Any other address brings the bar back.
+    private var artifactOnly = false
+    private var compact: Bool { usage != nil || artifactOnly }
     private var document: MarkdownView?
     private var editing = false
     private lazy var mode = button("pencil", "Edit / Preview") { [weak self] in
@@ -503,7 +507,6 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     private lazy var maximize = button("arrow.up.left.and.arrow.down.right", "Fill terminal") { [weak self] in
         self?.onToggleMaximize?()
     }
-    private lazy var close = button("xmark", "Close browser") { [weak self] in self?.onClose?() }
     private let badge = NSTextField(labelWithString: "agent")
     var onClose: (() -> Void)?
     var onToggleMaximize: (() -> Void)?
@@ -542,7 +545,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         badge.font = .systemFont(ofSize: 10, weight: .medium)
         badge.textColor = T.Colors.textTertiary.nsColor
         badge.toolTip = "Agents' browser: its own cookies, none of yours"
-        for v: NSView in [back, forward, reload, address, badge, more, share, maximize, close] { bar.addSubview(v) }
+        for v: NSView in [back, forward, reload, address, badge, more, share, maximize] { bar.addSubview(v) }
         badge.isHidden = panel.profile != .agent
         share.isHidden = panel.isUsage || panel.profile != .personal
         refresh()
@@ -575,6 +578,14 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
             mode.image = NSImage(systemSymbolName: editing ? "eye" : "pencil", accessibilityDescription: editing ? "Preview" : "Edit")
             mode.toolTip = editing ? "Preview Markdown" : "Edit Markdown"
         }
+        let alone = document == nil && usage == nil && p.profile == .personal
+            && (p.url.map { LmuxController.isClaudeArtifact($0) && LmuxController.isSingleArtifact($0) } ?? false)
+        if alone != artifactOnly {
+            artifactOnly = alone
+            for v: NSView in [back, forward, reload, address, more] { v.isHidden = alone }
+            needsLayout = true
+            needsDisplay = true
+        }
         back.isEnabled = p.canGoBack
         forward.isEnabled = p.canGoForward
         reload.image = NSImage(systemSymbolName: p.isLoading ? "xmark" : "arrow.clockwise", accessibilityDescription: "Reload")
@@ -597,9 +608,9 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let h = Self.barHeight
-        let top: CGFloat = usage == nil ? 30 : 0
-        let buttons: CGFloat = usage == nil ? bounds.width : 60
-        let stripWidth = usage == nil ? bounds.width : max(0, bounds.width - buttons)
+        let top: CGFloat = compact ? 0 : 30
+        let buttons: CGFloat = usage != nil ? 36 : artifactOnly ? 64 : bounds.width
+        let stripWidth = compact ? max(0, bounds.width - buttons) : bounds.width
         strip?.frame = NSRect(x: 0, y: 0, width: stripWidth, height: 30)
         bar.frame = NSRect(x: bounds.width - buttons, y: top, width: buttons, height: h)
         let content = NSRect(x: 0, y: top + h, width: bounds.width, height: max(0, bounds.height - h - top))
@@ -614,7 +625,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         var x: CGFloat = 6
         for b in [back, forward, reload] { b.frame = NSRect(x: x, y: y, width: s, height: s); x += s + 2 }
         var right = buttons - 6
-        for b in [close, maximize, share, more] where !b.isHidden {
+        for b in [maximize, share, more] where !b.isHidden {
             right -= s
             b.frame = NSRect(x: right, y: y, width: s, height: s)
             right -= 2
@@ -632,7 +643,7 @@ final class BrowserView: FlippedView, NSTextFieldDelegate {
         T.Colors.windowBackground.nsColor.setFill()
         bounds.intersection(dirtyRect).fill()
         T.Colors.separator.nsColor.setFill()
-        NSRect(x: 0, y: Self.barHeight + (usage == nil ? 29 : -1), width: bounds.width, height: 1).intersection(dirtyRect).fill()
+        NSRect(x: 0, y: Self.barHeight + (compact ? -1 : 29), width: bounds.width, height: 1).intersection(dirtyRect).fill()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

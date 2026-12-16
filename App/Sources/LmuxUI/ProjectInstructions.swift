@@ -112,14 +112,30 @@ final class InstructionsModel {
     var states: [String: InstructionSync.State] = [:]
     var picked: Set<String> = []
     var failure: String?
+    // FS_AGENTS.md: the global file every agent inherits.
+    let global: GlobalInstructions
+    var hasGlobal = false
+    var globalStates: [String: GlobalInstructions.State] = [:]
+    var pickedGlobal: Set<String> = []
+    var globalNote = ""
+    var viewing = "claude"
+    var sources: [GlobalInstructions.Source] = []
+    /// The editor's text; saved a moment after the last keystroke.
+    var globalText = "" { didSet { if globalText != oldValue, !loadingGlobal { scheduleGlobalSave() } } }
+    private var loadingGlobal = false
+    private var dirty = false
+    private var saveTask: Task<Void, Never>?
     var sharesInstructions: Bool { didSet { project.sharesInstructions = sharesInstructions; controller.scheduleSave() } }
     private var sync: InstructionSync { InstructionSync(root: URL(fileURLWithPath: project.path)) }
 
-    init(_ controller: LmuxController, _ project: Project) {
+    init(_ controller: LmuxController, _ project: Project, global: GlobalInstructions = GlobalInstructions()) {
         self.controller = controller
         self.project = project
+        self.global = global
         sharesInstructions = project.sharesInstructions
         refresh()
+        loadGlobal()
+        pickedGlobal = Set(globalTodo.filter { controller.model.installedCommands?.contains($0) ?? true })
         picked = Set(todo.filter { controller.model.installedCommands?.contains($0.command) ?? true }.map(\.command))
     }
 
@@ -130,7 +146,73 @@ final class InstructionsModel {
         hasShared = s.hasShared
         states = Dictionary(uniqueKeysWithValues: AgentCLI.catalog.map { ($0.command, s.state(for: $0.command)) })
         picked.formIntersection(todo.map(\.command))
+        // Edited elsewhere while this window was open: show it (never over text not saved yet).
+        if !dirty, global.hasGlobal, global.globalText() != globalText {
+            loadingGlobal = true
+            globalText = global.globalText()
+            loadingGlobal = false
+        }
+        refreshGlobal()
     }
+
+    var globalTodo: [String] { global.pending(Array(GlobalInstructions.targets.keys)) }
+
+    private func loadGlobal() {
+        loadingGlobal = true
+        hasGlobal = global.hasGlobal
+        globalText = hasGlobal ? global.globalText() : ""
+        loadingGlobal = false
+        refreshGlobal()
+    }
+
+    func refreshGlobal() {
+        hasGlobal = global.hasGlobal
+        globalStates = Dictionary(uniqueKeysWithValues: GlobalInstructions.targets.keys.map { ($0, global.state(for: $0)) })
+        pickedGlobal.formIntersection(globalTodo)
+        sources = global.sources(for: viewing, project: URL(fileURLWithPath: project.path))
+    }
+
+    func createGlobal() {
+        if !global.createGlobal() { failure = "Could not create FS_AGENTS.md." }
+        loadGlobal()
+    }
+
+    private func scheduleGlobalSave() {
+        dirty = true
+        saveTask?.cancel()
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let self else { return }
+            self.saveGlobalNow()
+        }
+    }
+
+    func saveGlobalNow() {
+        saveTask?.cancel()
+        dirty = false
+        guard hasGlobal else { return }
+        let before = Set(GlobalInstructions.targets.keys.filter { global.state(for: $0) == .linked })
+        guard global.save(globalText) else { failure = "Could not save FS_AGENTS.md."; return }
+        failure = nil
+        refreshGlobal()
+        globalNote = before.isEmpty ? "Saved." : "Saved. \(before.count) linked agent\(before.count == 1 ? "" : "s") updated; they read it at their next session."
+    }
+
+    func linkGlobal() {
+        saveGlobalNow()
+        let failed = global.link(Array(pickedGlobal))
+        failure = failed.isEmpty ? nil : "Could not write " + failed.joined(separator: ", ")
+        refreshGlobal()
+    }
+
+    func unlinkGlobal(_ command: String) {
+        let failed = global.unlink([command])
+        failure = failed.isEmpty ? nil : "Could not write " + failed.joined(separator: ", ")
+        refreshGlobal()
+    }
+
+    func openGlobal() { NSWorkspace.shared.open(global.file) }
+    func view(_ command: String) { viewing = command; refreshGlobal() }
 
     func create() {
         if !sync.createShared(projectName: project.name) { failure = "Could not create AGENTS.md." }
@@ -147,7 +229,10 @@ final class InstructionsModel {
 }
 
 struct InstructionsView: View {
+    enum Tab: String, CaseIterable { case global = "All projects", project = "This project", reads = "What an agent reads" }
     @Bindable var model: InstructionsModel
+    @State var tab: Tab
+    init(model: InstructionsModel, tab: Tab = .global) { self.model = model; _tab = State(initialValue: tab) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -155,15 +240,146 @@ struct InstructionsView: View {
                 Text("Agent Instructions").font(.title3.weight(.semibold))
                 Text(model.project.name).font(.callout).foregroundStyle(T.Colors.textSecondary.color)
             }
+            Picker("", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden()
+            switch tab {
+            case .global: globalTab
+            case .project: projectTab
+            case .reads: readsTab
+            }
+            if let failure = model.failure { Text(failure).font(.callout).foregroundStyle(.red) }
+        }
+        .padding(20)
+        .frame(width: 520)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in model.refresh() }
+    }
+
+    // MARK: All projects: FS_AGENTS.md
+
+    private var globalTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                Image(systemName: "globe").foregroundStyle(T.Colors.accent.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("FS_AGENTS.md").font(.body.weight(.medium))
+                    Text(model.hasGlobal ? "Every agent reads this first, in every project, then its own instructions."
+                         : "No global file yet. Create it to give every agent in every project the same starting instructions.")
+                        .font(.callout).foregroundStyle(T.Colors.textSecondary.color)
+                }
+                Spacer()
+                if model.hasGlobal { Button("Open") { model.openGlobal() } }
+                else { Button("Create FS_AGENTS.md") { model.createGlobal() } }
+            }
+            if model.hasGlobal {
+                TextEditor(text: $model.globalText)
+                    .font(.system(size: 12, design: .monospaced))
+                    .frame(height: 150)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(T.Colors.separator.color))
+                if !model.globalNote.isEmpty { Text(model.globalNote).font(.callout).foregroundStyle(T.Colors.textSecondary.color) }
+                Divider()
+                VStack(spacing: 0) { ForEach(AgentCLI.catalog, id: \.command) { globalRow($0) } }
+                globalFooter
+            }
+        }
+    }
+
+    private func globalRow(_ cli: AgentCLI) -> some View {
+        let state = model.globalStates[cli.command] ?? .none
+        let mode = GlobalInstructions.targets[cli.command]?.mode
+        return HStack(spacing: 8) {
+            if [.missing, .unlinked, .stale].contains(state) {
+                Toggle("", isOn: Binding(get: { model.pickedGlobal.contains(cli.command) },
+                                         set: { if $0 { model.pickedGlobal.insert(cli.command) } else { model.pickedGlobal.remove(cli.command) } }))
+                    .labelsHidden().toggleStyle(.checkbox).frame(width: 20)
+            } else { Color.clear.frame(width: 20, height: 1) }
+            AgentLogo(cli: cli.command)
+            Text(cli.name)
+            Spacer()
+            Text(globalDetail(state, mode)).font(.callout).foregroundStyle(globalColor(state))
+            if state == .linked || state == .stale {
+                Button("Unlink") { model.unlinkGlobal(cli.command) }.buttonStyle(.link).font(.callout)
+            }
+        }
+        .padding(.vertical, 5)
+    }
+
+    private func globalDetail(_ s: GlobalInstructions.State, _ mode: GlobalInstructions.Mode?) -> String {
+        switch s {
+        case .none: return "Project instructions only"
+        case .absent: return "Not set up on this Mac"
+        case .missing: return "No file of its own yet"
+        case .unlinked: return "Has its own instructions"
+        case .linked: return mode == .importLine ? "Imports FS_AGENTS.md" : "Up to date"
+        case .stale: return "Out of date"
+        case .blocked: return "Left alone"
+        }
+    }
+
+    private func globalColor(_ s: GlobalInstructions.State) -> Color {
+        switch s {
+        case .linked: return .green
+        case .missing, .unlinked, .stale: return .orange
+        case .none, .absent, .blocked: return T.Colors.textTertiary.color
+        }
+    }
+
+    private var globalFooter: some View {
+        let chosen = model.globalTodo.filter { model.pickedGlobal.contains($0) }
+        return HStack {
+            Text(chosen.isEmpty ? "Saving updates every linked agent's file." : "Adds FS_AGENTS.md to each agent's own file; what is already there stays.")
+                .font(.callout).foregroundStyle(T.Colors.textSecondary.color)
+            Spacer()
+            Button(chosen.isEmpty ? "Linked" : "Link \(chosen.count) agent\(chosen.count == 1 ? "" : "s")") { model.linkGlobal() }
+                .keyboardShortcut(.defaultAction)
+                .disabled(chosen.isEmpty)
+        }
+    }
+
+    // MARK: What an agent reads
+
+    private var readsTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Agent", selection: Binding(get: { model.viewing }, set: { model.view($0) })) {
+                ForEach(AgentCLI.catalog, id: \.command) { Text($0.name).tag($0.command) }
+            }
+            Text(model.hasGlobal ? "It reads FS_AGENTS.md first (once linked), then these files:" : "It reads these files:")
+                .font(.callout).foregroundStyle(T.Colors.textSecondary.color)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(model.sources, id: \.path) { src in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(src.label).font(.callout.weight(.medium))
+                                Spacer()
+                                if src.text != nil { Button("Open") { NSWorkspace.shared.open(URL(fileURLWithPath: src.path)) }.buttonStyle(.link).font(.callout) }
+                            }
+                            Text(src.text.map { $0.isEmpty ? "(empty)" : String($0.prefix(8000)) } ?? "No file.")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(src.text == nil ? T.Colors.textTertiary.color : T.Colors.textPrimary.color)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(8)
+                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+                        }
+                    }
+                }
+            }
+            .frame(height: 260)
+        }
+    }
+
+    // MARK: This project: AGENTS.md
+
+    private var projectTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
             shared
             Divider()
             VStack(spacing: 0) { ForEach(AgentCLI.catalog, id: \.command) { row($0) } }
-            if let failure = model.failure { Text(failure).font(.callout).foregroundStyle(.red) }
             footer
         }
-        .padding(20)
-        .frame(width: 480)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in model.refresh() }
     }
 
     private var shared: some View {

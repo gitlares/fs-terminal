@@ -267,6 +267,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         // lmux's own settings (Settings window). System appearance leaves NSApp's alone.
         if settings.appearance != .system { applyAppearance() }
         notifier.sound = settings.notificationSound
+        notifier.requestAccessIfNeeded()
         applySidebarLook()
         // A display unplugged, rearranged or woken can leave the window where no screen is.
         if !headless {
