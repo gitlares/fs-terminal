@@ -3,6 +3,11 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.28 — 2026-12-17
+
+- Terminal padding now defaults to 6 points horizontally and 4 vertically, down from 14 and 10. Custom padding settings still take precedence.
+- The gap between tiles shrinks from 5 points to 2. When you drag a terminal, the insertion line stays centered in the gap.
+
 ## 0.1.0-beta.27 — 2026-12-16
 
 - **FS_AGENTS.md: one file every agent inherits.** In **Agent Instructions…**, the *All projects* tab edits `~/.fsterminal/FS_AGENTS.md`. Claude Code imports it with one `@` line in its `CLAUDE.md`; Codex, Gemini, Qwen and OpenCode get a managed block that is rewritten on every save, and what you wrote outside it is never touched. *What an agent reads* shows the files a chosen agent reads for itself. Agents already open read the change on their next session.
