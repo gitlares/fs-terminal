@@ -283,19 +283,19 @@ extension LmuxController {
     /// False only when another lmux already serves this socket.
     func startControlServer() -> Bool {
         let server = ControlServer(path: paths.controlSocket) { [weak self] req in
-            MainActor.assumeIsolated { self?.handleControl(req) ?? ["ok": false, "error": "app is gone"] }
+            MainActor.assumeIsolated { (self?.projectWindows?.controller(for: req) ?? self)?.handleControl(req) ?? ["ok": false, "error": "app is gone"] }
         }
         server.handleWait = { [weak self] req, reply in
-            MainActor.assumeIsolated { self?.startWait(req, reply: reply) ?? {} }
+            MainActor.assumeIsolated { (self?.projectWindows?.controller(for: req) ?? self)?.startWait(req, reply: reply) ?? {} }
         }
         server.handleAgentMessage = { [weak self] req, reply in
-            MainActor.assumeIsolated { self?.startAgentMessage(req, reply: reply) ?? {} }
+            MainActor.assumeIsolated { (self?.projectWindows?.controller(for: req) ?? self)?.startAgentMessage(req, reply: reply) ?? {} }
         }
         server.handleAgentWait = { [weak self] req, reply in
-            MainActor.assumeIsolated { self?.startAgentWait(req, reply: reply) ?? {} }
+            MainActor.assumeIsolated { (self?.projectWindows?.controller(for: req) ?? self)?.startAgentWait(req, reply: reply) ?? {} }
         }
         server.handleBrowser = { [weak self] req, reply in
-            MainActor.assumeIsolated { self?.handleBrowser(req, reply: reply) ?? {} }
+            MainActor.assumeIsolated { (self?.projectWindows?.controller(for: req) ?? self)?.handleBrowser(req, reply: reply) ?? {} }
         }
         do {
             try server.start()
@@ -320,6 +320,7 @@ extension LmuxController {
         }
         switch req["cmd"] as? String {
         case "new-workspace":
+            guard !needsProject else { return ["ok": false, "error": "Open a project first."] }
             let cwd = (req["cwd"] as? String).map { ($0 as NSString).expandingTildeInPath }
             if let cwd, !FileManager.default.fileExists(atPath: cwd) {
                 return ["ok": false, "error": "no such directory: \(cwd)"]
@@ -328,7 +329,7 @@ extension LmuxController {
             if command != nil, pane(token: req["token"] as? String) == nil, !allowExternalSend {
                 return ["ok": false, "error": Self.externalSendOff]
             }
-            if let caller, let cwd, project(containing: cwd)?.id != caller.workspace?.projectID {
+            if let cwd, (projectWindows != nil && project(containing: cwd) == nil) || (caller != nil && project(containing: cwd)?.id != caller?.workspace?.projectID) {
                 return ["ok": false, "error": "Directory is outside the calling terminal’s project."]
             }
             // `background`: the row just appears; the user's view and focus stay where they are.

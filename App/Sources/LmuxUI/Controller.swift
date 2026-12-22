@@ -9,7 +9,7 @@ import SwiftUI
 
 private typealias T = LmuxTokens
 
-/// The single lmux window: sidebar of workspaces, each a split tree of
+/// One project window: sidebar of workspaces, each a split tree of
 /// libghostty surfaces. Owns agent awareness, persistence and the CLI socket.
 @MainActor
 public final class LmuxController: NSObject, NSWindowDelegate {
@@ -22,6 +22,10 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public private(set) var window: LmuxWindow!
     public let notifier: Notifier
     var root: RootView!
+    private var ownedWindows: ProjectWindows?
+    weak var projectWindows: ProjectWindows?
+    var needsProject: Bool { projectWindows != nil && model.projects.isEmpty }
+    var controllers: [LmuxController] { projectWindows?.all ?? [self] }
 
     /// Tests: treat the app as active/key (headless never is).
     public var assumeAppActive = false
@@ -170,7 +174,6 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     let notificationsPanel = NotificationsPanel()
     /// lmux's app settings (appearance, quit warning, notifications).
     public lazy var settings = LmuxSettings(url: paths.stateDir.appendingPathComponent("settings.plist"))
-    var dockBadgeShown: String?
     /// Config reloads done by lmux (Theme / Font / import), for tests.
     public internal(set) var configReloads = 0
     var settingsWindow: NSWindow?
@@ -185,26 +188,35 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// Closed sessions + search (R12).
     public private(set) var history: HistoryModel!
 
-    public init(runtime: GhosttyRuntime, paths: LmuxPaths = LmuxPaths(), headless: Bool) {
+    public init(runtime: GhosttyRuntime, paths: LmuxPaths = LmuxPaths(), headless: Bool, parent: LmuxController? = nil) {
         self.runtime = runtime
         self.paths = paths
         self.headless = headless
         if headless { GhosttyRuntime.headless = true }
-        self.notifier = Notifier(postToSystem: !headless)
+        self.notifier = parent?.notifier ?? Notifier(postToSystem: !headless)
         super.init()
         history = HistoryModel(paths: paths, controller: self)
+        if let parent {
+            projectWindows = parent.projectWindows
+            settings = parent.settings
+            defaults = parent.defaults
+            return
+        }
         notifier.onActivate = { [weak self] paneID in
-            guard let self, let p = self.panesByID[paneID] else { return }
+            guard let owner = self?.controllers.first(where: { $0.panesByID[paneID] != nil }), let p = owner.panesByID[paneID] else { return }
             // The window may be closed (red button) or minimized: bring it back first.
-            self.reopenWindow()
-            self.focus(p)
+            owner.reopenWindow()
+            owner.focus(p)
         }
         runtime.actionHandler = { [weak self] target, action, view in
-            self?.handleGhosttyAction(target: target, action: action, view: view)
+            guard let self else { return nil }
+            let owner = view.flatMap { v in self.controllers.first { $0.panesBySurface[ObjectIdentifier(v)] != nil } }
+            return (owner ?? self.projectWindows?.active ?? self).handleGhosttyAction(target: target, action: action, view: view)
         }
         runtime.onCloseSurface = { [weak self] view, processAlive in
-            guard let self, let pane = self.panesBySurface[ObjectIdentifier(view)] else { return }
-            if processAlive { self.requestClosePane(pane) } else { self.closePane(pane) }
+            guard let owner = self?.controllers.first(where: { $0.panesBySurface[ObjectIdentifier(view)] != nil }),
+                  let pane = owner.panesBySurface[ObjectIdentifier(view)] else { return }
+            if processAlive { owner.requestClosePane(pane) } else { owner.closePane(pane) }
         }
     }
 
@@ -219,7 +231,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// Build the window, restore the layout (or open one workspace), start sockets.
     /// Folders opened with the app become new workspaces without adding an idle default pane.
     public func start(windowFrame: NSRect = NSRect(x: 0, y: 0, width: 1280, height: 800),
-                      openingDirectories: [String] = []) {
+                      openingDirectories: [String] = [], singleProject: Bool? = nil) {
         try? FileManager.default.createDirectory(at: paths.stateDir, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
         // Its layout.json is replayed into shells and its sockets accept commands: it must be ours.
@@ -233,19 +245,27 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             alreadyRunning = true
             return
         }
+        if singleProject ?? !headless {
+            ownedWindows = ProjectWindows(self)
+            projectWindows = ownedWindows
+        }
         SplitNode.stripWithOneTab = settings.tabBarWithOneTab
         model.mosaic = defaults.object(forKey: "mosaicView") as? Bool ?? true
         model.onPaneAgentChange = { [weak self] p in self?.mosaicAgentChanged(p) }
         loadMosaicSizes()
         // FS Terminal: artifact links (⌘-click) and ⌥⌘-clicked web links open in the workspace's browser.
-        GhosttyRuntime.openWebInApp = { [weak self] url in self?.openTerminalLinkInApp(url) ?? false }
+        GhosttyRuntime.openWebInApp = { [weak self] url in (self?.projectWindows?.active ?? self)?.openTerminalLinkInApp(url) ?? false }
         buildWindow(frame: windowFrame)
         loadRetiredPaneTokens()
         startHookServer()
         loadRecentArtifacts()
         loadClaudeArtifacts()
-        if !restoreLayout(), openingDirectories.isEmpty { newWorkspace() }
-        for cwd in openingDirectories { newWorkspace(cwd: cwd) }
+        if let projectWindows {
+            projectWindows.launch(readLayout() ?? LayoutFile(), folders: openingDirectories)
+        } else {
+            if !restoreLayout(), openingDirectories.isEmpty { newWorkspace() }
+            for cwd in openingDirectories { newWorkspace(cwd: cwd) }
+        }
         removeSavedScrollback()
         persistenceEnabled = true
         scheduleProjectSleep()
@@ -284,13 +304,17 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     public func shutdown() {
         guard !didShutdown else { return }
         didShutdown = true
-        sleepCheck?.cancel()
-        saveScrollback()
         saveNow()
+        saveScrollback()
+        for controller in controllers {
+            controller.sleepCheck?.cancel()
+            controller.saveWork?.cancel()
+            controller.persistenceEnabled = false
+            retirePaneTokens(controller.paneIDByToken.filter { controller.pane(id: $0.value)?.ranCodex == true }.map { ($0.key, $0.value) })
+        }
         hookServer?.stop()
         controlServer?.stop()
-        retirePaneTokens(paneIDByToken.filter { pane(id: $0.value)?.ranCodex == true }.map { ($0.key, $0.value) })
-        for p in model.workspaces.flatMap(\.panes) {
+        for p in controllers.flatMap({ $0.model.workspaces }).flatMap(\.panes) {
             let fg = p.surface.foregroundPID
             if fg > 0 { killpg(fg, SIGHUP) }
             p.surface.close()
@@ -301,6 +325,23 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     var isAppActive: Bool { assumeAppActive || (NSApp.isActive && window.isKeyWindow) }
 
     // MARK: - Window
+
+    func startProjectWindow(relativeTo previous: NSWindow) {
+        model.mosaic = defaults.object(forKey: "mosaicView") as? Bool ?? true
+        model.onPaneAgentChange = { [weak self] p in self?.mosaicAgentChanged(p) }
+        loadMosaicSizes()
+        buildWindow(frame: previous.frame)
+        if !headless {
+            window.setFrame(previous.frame.offsetBy(dx: 24, dy: -24), display: true)
+            keepWindowOnScreen()
+            refreshInstalledAgents()
+            history.launch()
+        }
+        loadRecentArtifacts()
+        loadClaudeArtifacts()
+        applySidebarLook()
+        persistenceEnabled = true
+    }
 
     private func buildWindow(frame: NSRect) {
         let titled = !headless || Self.headlessTitled
@@ -343,13 +384,15 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             if titled, let titlebarView = w.standardWindowButton(.closeButton)?.superview { root.attachTitlebar(titlebarView) }
         } else {
             w.center()
-            w.setFrameAutosaveName("lmux.main")
+            if projectWindows?.primary === self || projectWindows == nil { w.setFrameAutosaveName("lmux.main") }
+            w.tabbingMode = .disallowed
             w.makeKeyAndOrderFront(nil)
             if let titlebarView = w.standardWindowButton(.closeButton)?.superview { root.attachTitlebar(titlebarView) }
         }
     }
 
     public func windowDidBecomeKey(_ notification: Notification) {
+        projectWindows?.activate(self)
         syncSurfaceFocus()
         refreshPaneChrome()
     }
@@ -480,7 +523,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         hideAfterFullScreen = false  // reopened while leaving full screen to close: it stays
         guard !headless else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
-        if !window.isVisible { window.makeKeyAndOrderFront(nil) }
+        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
         NSApp.activate(ignoringOtherApps: true)
         syncOcclusion()
         focusCurrent()
@@ -494,9 +537,9 @@ public final class LmuxController: NSObject, NSWindowDelegate {
 
     /// ⌘Q: like Ghostty, ask before killing running processes.
     public func shouldTerminate() -> NSApplication.TerminateReply {
-        guard allBrowsers.allSatisfy({ $0.markdown?.mayClose() ?? true }) else { return .terminateCancel }
+        guard controllers.flatMap({ $0.allBrowsers }).allSatisfy({ $0.markdown?.mayClose() ?? true }) else { return .terminateCancel }
         guard settings.warnBeforeQuit else { return .terminateNow }
-        let busy = panesNeedingQuitConfirmation
+        let busy = controllers.flatMap { $0.panesNeedingQuitConfirmation }
         guard !headless, !busy.isEmpty else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Quit FS Terminal?"
@@ -735,7 +778,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
                              program: String? = nil, project: Project? = nil, relaunch: String? = nil,
                              source: Pane? = nil) -> Workspace {
         let origin = source?.workspace ?? model.selected
-        let proj = project ?? cwd.flatMap { self.project(containing: $0) }
+        let proj = projectWindows != nil ? model.projects.first : project ?? cwd.flatMap { self.project(containing: $0) }
             ?? (cwd == nil ? model.project(origin?.projectID) : nil)
         let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? (source ?? origin?.focusedPane)?.cwd : nil)
             ?? LmuxConfig.workingDirectory()
@@ -844,7 +887,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         if model.hoveredRowID == ws.id { model.hoveredRowID = nil }
         if model.workspaces.isEmpty {
             model.selectedID = nil
-            newWorkspace()  // lmux always has one workspace
+            if needsProject { rebuildContent() } else { newWorkspace() }
         } else if wasSelected {
             // FS Terminal: the next terminal of the same project, so the mosaic stays on it.
             let all = model.workspaces
@@ -1069,6 +1112,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
         guard let ws = model.selected else {
             model.mosaicShown = []
             mosaicView = nil
+            if needsProject { showProjectWelcome(); return }
             if !model.workspaces.isEmpty {
                 let hint = NSTextField(labelWithString: "Expand a project or press ⌘P to open a terminal.")
                 hint.textColor = .secondaryLabelColor
@@ -1270,9 +1314,9 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     /// The unread count on the Dock icon (setting `dockBadge`).
     func updateDockBadge() {
         guard !headless else { return }
-        let n = model.totalUnread
+        let n = controllers.reduce(0) { $0 + $1.model.totalUnread }
         let label = settings.dockBadge && n > 0 ? "\(n)" : nil
-        if label != dockBadgeShown { dockBadgeShown = label; NSApp.dockTile.badgeLabel = label }
+        if label != NSApp.dockTile.badgeLabel { NSApp.dockTile.badgeLabel = label }
     }
 
     func refreshPaneChrome() {
@@ -1410,7 +1454,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             return true
         case GHOSTTY_ACTION_NEW_WINDOW:
             let cwd = LmuxConfig.newWorkspaceInherits() ? pane?.cwd : nil
-            onMain { self.newWorkspace(cwd: cwd) }
+            onMain { if self.needsProject { self.newProjectFromPanel() } else { self.newWorkspace(cwd: cwd) } }
             return true
         case GHOSTTY_ACTION_GOTO_TAB:
             let raw = action.action.goto_tab.rawValue

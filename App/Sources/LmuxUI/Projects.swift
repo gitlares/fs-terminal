@@ -24,7 +24,8 @@ extension LmuxController {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Add Project"
+        panel.canCreateDirectories = true
+        panel.prompt = needsProject ? "Create Project" : "Open Project"
         panel.message = "Choose a folder. FS Terminal only remembers its path; nothing in it is changed."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         addProject(path: url.path)
@@ -33,6 +34,9 @@ extension LmuxController {
     @discardableResult
     public func addProject(path: String, name: String? = nil, openTerminal: Bool = true) -> Project {
         let p = URL(fileURLWithPath: path).standardizedFileURL.path
+        if let projectWindows {
+            return projectWindows.open(p, name: name).model.projects[0]
+        }
         if let existing = model.projects.first(where: { $0.path == p }) {
             existing.expanded = true
             if let ws = model.workspaces.first(where: { $0.projectID == existing.id }) { select(ws) }
@@ -81,7 +85,7 @@ extension LmuxController {
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { project.name = name; scheduleSave() }
+        if !name.isEmpty { project.name = name; updateProjectTitle(); projectWindows?.activate(self); scheduleSave() }
     }
 
     public func moveProject(_ project: Project, by delta: Int) {
@@ -133,16 +137,16 @@ extension LmuxController {
             let alert = NSAlert()
             alert.messageText = "Remove “\(project.name)” from FS Terminal?"
             alert.informativeText = "Nothing in \(abbreviateHome(project.path)) is deleted or changed."
-                + (members.isEmpty ? "" : " Its \(members.count) terminal\(members.count == 1 ? "" : "s") can close or stay ungrouped.")
+                + (members.isEmpty || projectWindows != nil ? "" : " Its \(members.count) terminal\(members.count == 1 ? "" : "s") can close or stay ungrouped.")
             if members.isEmpty {
                 alert.addButton(withTitle: "Remove")
             } else {
                 alert.addButton(withTitle: "Remove and Close Terminals")
-                alert.addButton(withTitle: "Remove, Keep Terminals")
+                if projectWindows == nil { alert.addButton(withTitle: "Remove, Keep Terminals") }
             }
             alert.addButton(withTitle: "Cancel")
             let r = alert.runModal()
-            if members.isEmpty {
+            if members.isEmpty || projectWindows != nil {
                 guard r == .alertFirstButtonReturn else { return }
             } else {
                 guard r != .alertThirdButtonReturn else { return }
@@ -158,11 +162,15 @@ extension LmuxController {
         if close { for ws in members { closeWorkspace(ws) } }
         else { for ws in members { wakeProject(of: ws) } }
         model.normalizeWorkspaceOrder()
+        if let projectWindows {
+            updateProjectTitle()
+            projectWindows.activate(self)
+        }
         scheduleSave()
     }
 
     public func moveWorkspace(_ ws: Workspace, to project: Project?) {
-        guard ws.projectID != project?.id, detachDock(from: ws) else { return }
+        guard projectWindows == nil, ws.projectID != project?.id, detachDock(from: ws) else { return }
         ws.projectID = project?.id
         // Appended at the end of its new group.
         model.workspaces.removeAll { $0 === ws }
@@ -196,9 +204,10 @@ extension LmuxController {
         items.append(ProjectMenuItem(title: "Organize", symbol: "folder", children: [
             ProjectMenuItem(title: "Rename Project…", symbol: "pencil", run: { [weak self] in self?.promptRenameProject(project) }),
             ProjectMenuItem(title: "Reveal in Finder", symbol: "magnifyingglass", run: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: project.path)]) }),
+        ] + (projectWindows != nil ? [] : [
             ProjectMenuItem(title: "Move Up", symbol: "arrow.up", run: { [weak self] in self?.moveProject(project, by: -1) }),
             ProjectMenuItem(title: "Move Down", symbol: "arrow.down", run: { [weak self] in self?.moveProject(project, by: 1) }),
-        ]))
+        ])))
         items.append(nil)
         items.append(ProjectMenuItem(title: "Remove Project…", symbol: "trash", run: { [weak self] in self?.requestRemoveProject(project) }))
         return items

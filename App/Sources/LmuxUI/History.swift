@@ -86,13 +86,18 @@ public final class HistoryModel {
     /// Sessions not open in any pane: what the list shows (search hits: one per session).
     public var items: [Item] {
         let open = controller?.openClaudeSessions() ?? []
+        func belongs(_ session: SessionRecord) -> Bool {
+            guard let controller, controller.projectWindows != nil else { return true }
+            guard let cwd = session.cwd else { return false }
+            return controller.project(containing: cwd) != nil
+        }
         if searchedQuery.isEmpty || query.isEmpty {
-            return sessions.lazy.filter { !open.contains($0.id) }.prefix(200)
+            return sessions.lazy.filter { !open.contains($0.id) && belongs($0) }.prefix(200)
                 .map { Item(record: $0, snippet: nil, highlights: []) }
         }
         var seen = Set<String>()
         var out: [Item] = []
-        for h in hits where !open.contains(h.session.id) && seen.insert(h.session.id).inserted {
+        for h in hits where belongs(h.session) && !open.contains(h.session.id) && seen.insert(h.session.id).inserted {
             out.append(Item(record: h.session, snippet: h.snippet, highlights: h.highlights))
         }
         return out
@@ -396,7 +401,7 @@ extension LmuxController {
             focus(p)
             return p.workspace
         }
-        guard ClaudeCommand.isSessionID(id) else { return nil }
+        guard ClaudeCommand.isSessionID(id), projectWindows == nil || project(containing: info.cwd) != nil else { return nil }
         // ` claude --resume <id>` or ` codex resume <id>`: the CLI the session belongs to (leading
         // space: kept out of shell history).
         let cmd = " " + info.arguments.map(ClaudeCommand.shellQuote).joined(separator: " ")

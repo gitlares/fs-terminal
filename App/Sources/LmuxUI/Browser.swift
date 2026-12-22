@@ -207,6 +207,7 @@ extension LmuxController {
             reply(["ok": true, "browsers": (caller?.dock.tabs ?? allBrowsers).filter { !$0.isUsage }.map(browserInfo)])
             return {}
         case "browser_open":
+            guard !needsProject else { fail("Open a project first."); return {} }
             guard let raw = req["url"] as? String, let url = BrowserPanel.url(from: raw) else { fail("browser_open needs url"); return {} }
             var project = model.project(caller?.projectID)
             if let name = req["project"] as? String, !name.isEmpty {

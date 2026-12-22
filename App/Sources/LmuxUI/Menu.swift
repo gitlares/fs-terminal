@@ -25,6 +25,7 @@ extension LmuxController {
     public static var updateCheck: (AnyObject, Selector)?
 
     public func buildMainMenu() {
+        if let active = projectWindows?.active, active !== self { return active.buildMainMenu() }
         let main = NSMenu()
 
         let appItem = NSMenuItem()
@@ -80,6 +81,10 @@ extension LmuxController {
         add(file, "Rename Terminal…", #selector(menuRename(_:)), id: "renameWorkspace")
         file.addItem(.separator())
         add(file, "New Project…", #selector(menuNewProject(_:)), fallback: ("n", [.command, .shift]), id: "newProject")
+        if projectWindows != nil {
+            add(file, "Open Project in New Window…", #selector(menuNewProject(_:)), fallback: ("o", .command))
+            add(file, "Switch Project…", #selector(showProjectPicker(_:)), fallback: ("o", [.command, .shift]))
+        }
         fileItem.submenu = file
         main.addItem(fileItem)
 
@@ -282,6 +287,7 @@ extension LmuxController {
     }
 
     @objc func menuNewWorkspace(_ s: Any?) {
+        if needsProject { newProjectFromPanel(); return }
         newWorkspace()
         if !headless, !window.isVisible || window.isMiniaturized { reopenWindow() }
     }

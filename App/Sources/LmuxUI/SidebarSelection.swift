@@ -162,7 +162,7 @@ extension LmuxController {
         for p in model.projects where p.id != ws.projectID {
             items.append(("Move to \(p.name)", { [weak self] in self?.moveWorkspace(ws, to: p) }))
         }
-        if ws.projectID != nil {
+        if projectWindows == nil && ws.projectID != nil {
             items.append(("Remove from Project", { [weak self] in self?.moveWorkspace(ws, to: nil) }))
         }
         return items

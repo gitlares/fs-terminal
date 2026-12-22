@@ -25,6 +25,7 @@ public struct LayoutFile: Codable, Equatable {
         public var selectedTab: String?
         public var home: String?
         public var sharesInstructions: Bool?
+        public var lastTerminal: String? = nil
     }
 
     /// FS Terminal: a workspace's browser: what it showed, never its cookies or page state.
@@ -197,7 +198,8 @@ extension LmuxController {
             let tabs = $0.dock.tabs.filter { !$0.isUsage }
             return .init(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ? nil : false,
                   tabs: tabs.isEmpty ? nil : tabs.map(state), selectedTab: $0.dock.active?.isUsage == true ? tabs.first?.id : $0.dock.active?.id,
-                  home: $0.home?.absoluteString, sharesInstructions: $0.sharesInstructions ? true : nil)
+                  home: $0.home?.absoluteString, sharesInstructions: $0.sharesInstructions ? true : nil,
+                  lastTerminal: projectWindows == nil ? nil : model.selectedID)
         }
         f.selected = model.selectedID
         f.sidebarVisible = model.sidebarVisible
@@ -211,7 +213,7 @@ extension LmuxController {
         guard persistenceEnabled else { return false }
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? enc.encode(snapshotLayout()) else { return false }
+        guard let data = try? enc.encode(projectWindows?.snapshot() ?? snapshotLayout()) else { return false }
         do {
             try FileManager.default.createDirectory(at: paths.stateDir, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
@@ -271,28 +273,39 @@ extension LmuxController {
     }
 
     /// Returns false when there was nothing (valid) to restore.
-    func restoreLayout() -> Bool {
-        guard let data = try? Data(contentsOf: paths.layoutFile) else { return false }
-        // Unreadable (corrupt, or a format this lmux doesn't know), whole or in part: kept aside
-        // before the fresh layout is saved over it, so nothing the user had is lost silently.
-        func keepAside() {
-            let bad = paths.stateDir.appendingPathComponent("layout.json.bad-\(Int(Date().timeIntervalSince1970))")
-            try? FileManager.default.removeItem(at: bad)
-            if (try? FileManager.default.copyItem(at: paths.layoutFile, to: bad)) != nil {
-                chmod(bad.path, 0o600)
-                NSLog("lmux: layout.json could not be read; kept as %@", bad.lastPathComponent)
-            }
-        }
+    func readLayout() -> LayoutFile? {
+        guard let data = try? Data(contentsOf: paths.layoutFile) else { return nil }
         guard let file = try? JSONDecoder().decode(LayoutFile.self, from: data) else {
             keepAside()
-            return false
+            return nil
         }
-        guard !file.workspaces.isEmpty else { return false }
-        model.sidebarVisible = file.sidebarVisible
-        model.sidebarWidth = min(max(CGFloat(file.sidebarWidth), LmuxTokens.Layout.sidebarWidthMin),
-                                 LmuxTokens.Layout.sidebarWidthMax)
+        return file
+    }
 
-        model.projects = file.projects.map { Project(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ?? true) }
+    private func keepAside() {
+        // Unreadable (corrupt, or a format this lmux doesn't know), whole or in part: kept aside
+        // before the fresh layout is saved over it, so nothing the user had is lost silently.
+        let bad = paths.stateDir.appendingPathComponent("layout.json.bad-\(Int(Date().timeIntervalSince1970))")
+        try? FileManager.default.removeItem(at: bad)
+        if (try? FileManager.default.copyItem(at: paths.layoutFile, to: bad)) != nil {
+            chmod(bad.path, 0o600)
+            NSLog("lmux: layout.json could not be read; kept as %@", bad.lastPathComponent)
+        }
+    }
+
+    func restoreLayout() -> Bool {
+        guard let file = readLayout() else { return false }
+        return restoreLayout(file)
+    }
+
+    func restoreLayout(_ file: LayoutFile, importing: Bool = false) -> Bool {
+        guard !file.workspaces.isEmpty || !file.projects.isEmpty else { return false }
+        if !importing {
+            model.sidebarVisible = file.sidebarVisible
+            model.sidebarWidth = min(max(CGFloat(file.sidebarWidth), LmuxTokens.Layout.sidebarWidthMin),
+                                     LmuxTokens.Layout.sidebarWidthMax)
+            model.projects = file.projects.map { Project(id: $0.id, name: $0.name, path: $0.path, expanded: $0.expanded ?? true) }
+        }
 
         var dropped = false
         defer { if dropped { keepAside() } }
@@ -313,7 +326,6 @@ extension LmuxController {
             }
             model.workspaces.append(ws)
         }
-        guard !model.workspaces.isEmpty else { return false }
         model.normalizeWorkspaceOrder()
         func restore(_ states: [LayoutFile.BrowserState], _ selected: String?, in ws: Workspace?, project: Project? = nil) {
             guard let dock = project?.dock ?? ws?.dock else { return }
@@ -347,16 +359,17 @@ extension LmuxController {
         }
         for w in file.workspaces {
             if let b = w.browser, let ws = model.workspaces.first(where: { $0.id == w.id }) {
-                restore([b] + (b.otherTabs ?? []), b.id, in: ws)
+                restore([b] + (b.otherTabs ?? []), b.id, in: ws, project: model.project(ws.projectID))
             }
         }
+        guard !model.workspaces.isEmpty else { return false }
         let open = model.workspaces.filter { !$0.panes.allSatisfy(\.sleeping) }
         if let ws = open.first(where: { $0.id == file.selected }) ?? open.first { select(ws) }
         else { rebuildContent() }
         // Restored unattended rows breathe right away when overdue.
         updatePulseMotion()
         updateAttention()
-        return true
+        return !importing || !dropped
     }
 
     /// A pane, or a split with an axis and exactly two well-formed children.

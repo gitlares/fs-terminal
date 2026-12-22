@@ -13,7 +13,7 @@ private let hookLog = Logger(subsystem: "dev.lmux.app", category: "hooks")
 extension LmuxController {
     func startHookServer() {
         let server = HookSocketServer(path: paths.hookSocket, onEvent: { [weak self] event in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.handleSocketHook(event) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { (self?.controllers.first { $0.pane(id: event.paneID) != nil } ?? self)?.handleSocketHook(event) } }
         }, onError: { msg in
             // Sizes and parse errors only (HookSocketServer never puts line content in `msg`).
             hookLog.error("hook socket: \(msg, privacy: .private)")
@@ -786,6 +786,7 @@ extension LmuxController {
     /// Kept (0600, the last 256) for a shared app-server started from a pane that is gone: only
     /// panes that ran codex (the server's environment is that codex's).
     func retirePaneTokens(_ tokens: [(token: String, paneID: String)]) {
+        if let primary = projectWindows?.primary, primary !== self { return primary.retirePaneTokens(tokens) }
         guard !tokens.isEmpty else { return }
         let new = Set(tokens.map(\.token))
         retiredPaneTokens = Array((retiredPaneTokens.filter { !new.contains($0.token) } + tokens).suffix(256))

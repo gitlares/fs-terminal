@@ -93,6 +93,11 @@ extension LmuxController {
     }
 
     func saveMosaicSizes() {
+        // All windows persist the same dictionaries. Keep each copy current before the next write.
+        for other in controllers where other !== self {
+            other.model.mosaicPlacements = model.mosaicPlacements
+            other.model.mosaicSizes = model.mosaicSizes
+        }
         if let data = try? JSONEncoder().encode(model.mosaicPlacements) {
             defaults.set(data,forKey:"mosaicPlacements")
         }

@@ -41,6 +41,24 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if controller.projectWindows != nil {
+                Button { controller.showProjectPicker(nil) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder")
+                        Text("Projects")
+                        Spacer()
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 10))
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, T.Layout.rowPaddingX)
+                    .frame(height: 28)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, T.Layout.rowInsetX)
+                .padding(.top, T.Spacing.s)
+                .help("Switch Project (⇧⌘O)")
+            }
             ScrollViewReader { proxy in
                 GeometryReader { viewport in
                     ScrollView(.vertical) {
@@ -637,7 +655,7 @@ struct TitlebarCluster: View {
                 }
             }
             IconButton(symbol: "folder.badge.plus", help: "New Project (⇧⌘N)") { controller.newProjectFromPanel() }
-            IconButton(symbol: "plus", help: "New Terminal (⌘N)") { controller.newWorkspace() }
+            IconButton(symbol: "plus", help: "New Terminal (⌘N)") { controller.menuNewWorkspace(nil) }
         }
         .frame(width: Self.width, height: T.Layout.titlebarButtonSize, alignment: .leading)
     }

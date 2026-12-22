@@ -146,11 +146,12 @@ extension LmuxController {
 
     /// While on and lmux is the active app, macOS keeps other apps from reading keystrokes.
     public var secureKeyboardEntry: Bool {
-        get { secureInputWanted }
+        get { (projectWindows?.primary ?? self).secureInputWanted }
         set {
-            secureInputWanted = newValue
+            let owner = projectWindows?.primary ?? self
+            owner.secureInputWanted = newValue
             if !headless { UserDefaults.standard.set(newValue, forKey: "secureKeyboardEntry") }
-            applySecureInput()
+            owner.applySecureInput()
             secureInputMenuItem?.state = newValue ? .on : .off
         }
     }

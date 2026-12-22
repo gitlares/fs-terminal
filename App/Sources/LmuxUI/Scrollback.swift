@@ -97,7 +97,7 @@ extension LmuxController {
         guard settings.restoreScrollback else { return }
         let dir = scrollbackDir
         var made = false
-        for p in model.workspaces.flatMap(\.panes) where savesScrollback(p) {
+        for p in controllers.flatMap({ $0.model.workspaces }).flatMap(\.panes) where savesScrollback(p) {
             let text = Scrollback.trim(Scrollback.sanitize(p.surface.screenText(rows: Scrollback.maxLines)))
             guard !text.isEmpty, let name = Scrollback.fileName(p.id) else { continue }
             if !made {
@@ -131,7 +131,14 @@ extension LmuxController {
 
     /// The saved output, all of it (after a restore: what no pane took; before a save).
     func removeSavedScrollback() {
-        let keep = Set(model.workspaces.flatMap(\.panes).filter { $0.sleeping }.compactMap { Scrollback.fileName($0.id) })
+        var keep = Set(controllers.flatMap { $0.model.workspaces }.flatMap(\.panes).filter { $0.sleeping }.compactMap { Scrollback.fileName($0.id) })
+        func retain(_ node: LayoutFile.NodeState) {
+            for pane in node.leafPanes {
+                if let name = Scrollback.fileName(pane.id) { keep.insert(name) }
+            }
+            node.children?.forEach(retain)
+        }
+        for ws in projectWindows?.parked.workspaces ?? [] { retain(ws.root) }
         if !settings.restoreScrollback || keep.isEmpty {
             try? FileManager.default.removeItem(at: scrollbackDir)
         } else if ensureScrollbackDirectory(), let names = try? FileManager.default.contentsOfDirectory(atPath: scrollbackDir.path) {

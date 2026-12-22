@@ -1,4 +1,4 @@
-// lmux: one window, a sidebar of workspaces, each a split tree of Ghostty surfaces.
+// FS Terminal: one window per project, one split tree per terminal.
 //
 // LMUX_HEADLESS=1: never show anything or take focus —
 // prohibited activation policy (no Dock / app switcher), borderless window far
@@ -108,8 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let controller, !pendingDirectories.isEmpty else { return }
         let directories = pendingDirectories
         pendingDirectories = []
-        for cwd in directories { controller.newWorkspace(cwd: cwd) }
-        if !headless { controller.reopenWindow() }
+        for cwd in directories { controller.addProject(path: cwd) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -120,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        controller?.reopenWindow()
+        controller?.reopenActiveWindow()
         return false
     }
 
