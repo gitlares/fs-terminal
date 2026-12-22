@@ -3,6 +3,12 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.29 — 2026-12-22
+
+- Open **Projects** in the sidebar or press **⇧⌘O** to choose a project. An open project comes to the front. A different project opens in its own window.
+- FS Terminal reopens only the last project you used. On first launch, choose **Create Project** to get started.
+- To bring an older ungrouped terminal into a project, open that project and choose **Projects → Restore Ungrouped Terminal** in the sidebar.
+
 ## 0.1.0-beta.28 — 2026-12-17
 
 - Terminal padding now defaults to 6 points horizontally and 4 vertically, down from 14 and 10. Custom padding settings still take precedence.

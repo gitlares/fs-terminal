@@ -37,12 +37,12 @@
 
 ## Get started
 
-[Download FS Terminal 0.1.0-beta.28 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.28/FS-Terminal-0.1.0-beta.28.dmg) · macOS 14 or later
+[Download FS Terminal 0.1.0-beta.29 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.29/FS-Terminal-0.1.0-beta.29.dmg) · macOS 14 or later
 
 1. Open the DMG and drag **FS Terminal** to Applications. This beta is signed with Developer ID
    and is not notarized. If macOS blocks the first launch, verify the download before choosing
    **Open Anyway** under **System Settings → Privacy & Security**.
-2. Choose **Projects → New Project…** (`⇧⌘N`) and pick a folder. Git is optional.
+2. Click **Create Project…** and pick a folder. Git is optional.
 3. Use **+** beside the project to start a shell or an agent. Add another terminal to try
    [Mosaic](#mosaic-view). Sign in to each agent through its own CLI.
 4. Check **FS Terminal → Agent Hooks** for installed integrations. Claude Code and Codex hooks
@@ -54,6 +54,8 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 
 | Action | Default shortcut or menu |
 |---|---|
+| Switch projects | `⇧⌘O` or **Projects** in the sidebar |
+| Open another folder | `⌘O` |
 | Start a terminal | `⌘N` or `fsterm new-terminal` |
 | Switch to an open terminal | `⌘P` |
 | Cycle through terminals in this project | `⌥Tab` / `⇧⌥Tab` |
@@ -67,7 +69,12 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 
 ### Projects
 
-Each folder has a sidebar group. Open two Codex sessions and give them distinct names, such
+Each project has its own window. FS Terminal reopens the last project you used.
+Choose **Projects** in the sidebar to open another project or bring its window forward.
+To recover a terminal saved without a project in an earlier version, open the destination
+project and choose **Restore Ungrouped Terminal** in the sidebar’s **Projects** menu.
+
+Open two Codex sessions and give them distinct names, such
 as **Backend** and **Review**. Each gets a separate tile. Both can use the project's
 [shared panel](#project-tabs-and-markdown).
 
@@ -81,13 +88,12 @@ as **Backend** and **Review**. Each gets a separate tile. Both can use the proje
   bundled for the agent itself. Activity signals depend on the CLI. Session history and resume
   are available for Claude and Codex. To add your own commands to the menu:
   `defaults write dev.fsterminal.app agents -array "npm run dev" aider`
-- Rename, reorder (Move Up / Down), collapse and remove projects from the header's context menu.
-  Drag terminals within a project, or right-click a row → **Move to …**.
-- **Agents come back when you reopen the app.** Claude Code and Codex resume their session (from
+- Right-click the project header to rename or remove the project. Click the header to collapse it.
+  Drag terminals to reorder them within the project.
+- **Agents come back when you reopen their project.** Claude Code and Codex resume their session (from
   their hooks). Any other agent or command you opened a terminal for (Gemini, MiniMax, a dev
   server) starts again in its folder.
-- **Removing a project never touches its files.** You choose whether its terminals close or stay
-  ungrouped.
+- **Removing a project never touches its files.** Removing it closes its terminals.
 - Project folders and layouts are local to this Mac. History uses local session records.
   FS Terminal does not sync folders with ChatGPT Projects or Claude Projects.
 
@@ -103,8 +109,7 @@ for reported work or input requests.
 
 Running commands, background jobs, pending approvals, unsent input and conversations
 waiting for replies keep their terminals awake. If FS Terminal cannot verify that a
-process can be safely restarted, it leaves it running. When the app starts, collapsed
-projects load only their saved layout. Expand a project to start its terminals again.
+process can be safely restarted, it leaves it running. Expand the project to wake its terminals.
 
 A shell starts fresh in its folder. In-memory variables and shell functions are lost.
 Saved output follows the scrollback setting. In **Settings → General**, change the
@@ -147,15 +152,14 @@ session title or list number to jump directly to a match. Use ↑ and ↓ to mov
 the results and Esc to cancel. The switcher includes split panes and background tabs.
 It reveals a collapsed project and puts the keyboard in the chosen terminal.
 
-The sidebar groups terminals under project headers. Claude Code and Codex rows show the
+The sidebar lists the current project’s terminals. Claude Code and Codex rows show the
 latest model reported in the session when available. Double-click a row or right-click →
 **Rename Terminal…** to set a name. Clear the name to restore automatic naming.
 
 ### History and open terminals
 
 Use `⌥Tab` and `⇧⌥Tab` to cycle within the active project in either view. Mosaic follows the
-tile order. Single view follows the project’s terminal list. Ungrouped terminals cycle only
-among themselves. Use `⌘P` to switch across projects.
+tile order. Single view follows the project’s terminal list. Use `⇧⌘O` to switch projects.
 
 To resume a closed
 Claude Code or Codex chat, press `⇧⌘H` (**View → Search History**). Each result shows the agent
@@ -214,7 +218,7 @@ These captures use the native app with scripted sample sessions.
 ### Project tabs and Markdown
 
 The right panel belongs to the project. Switch between Claude, Codex and other terminals
-to keep the same selected tab, page and draft. Ungrouped terminals have separate panels.
+to keep the same selected tab, page and draft.
 Use **+** for **New Personal Tab**, **New Agent Tab**, **Project Usage** or **Open Markdown…**.
 Ask the next agent to use `browser_list` and reuse the tab ID with `browser_snapshot`
 and `browser_click`. Opening another page creates a new tab. Agent tabs use the shared
@@ -264,7 +268,7 @@ re-rendered locally.
   default browser, and so does everything when the app isn't running.
 - ⌘-click an artifact link (`https://claude.ai/artifact/…`) in any terminal to open it there too.
 - **The Artifacts button** appears when the selected project has a connected Claude session.
-  For an ungrouped terminal, the session must be in that terminal. The searchable list
+  The searchable list
   belongs to your Claude account and is shared across projects. When you're signed in to claude.ai in the side browser, the list is your claude.ai
   gallery as that browser shows it: FS Terminal opens the gallery with the same session in a
   hidden web view, reads the artifact links (address and title) and closes it, at most every 10
@@ -317,7 +321,7 @@ Isolation:
 
 Enable **Settings → General → Agents can talk to each other** to let agents in the same project
 exchange messages using FS Terminal’s MCP server. This is off by default. An agent can list
-only its project’s terminals. Ungrouped terminals see only themselves.
+only its project’s terminals.
 
 The sender’s project determines which terminals it can reach, even when another project
 is on screen. This applies to both MCP and the CLI. Pending replies are withheld if either
