@@ -1,22 +1,22 @@
 import AppKit
 import SwiftUI
 
-/// A snapshot built only while switching. IDs keep a closed shell out of the selection.
-struct TerminalChoice: Identifiable {
+/// A terminal pane ID or project path identifies each row, even for duplicate names.
+struct SwitcherChoice: Identifiable {
     let id: String
     let number: Int
-    let cli: String
+    let cli: String?
     let title: String
     let detail: String
 
     static func matches(_ choices: [Self], query: String) -> [Self] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return choices }
-        if words.count == 1, let n = Int(words[0].drop(while: { $0 == "#" })) {
+        if choices.first?.cli != nil, words.count == 1, let n = Int(words[0].drop(while: { $0 == "#" })) {
             return choices.filter { $0.number == n }
         }
         return choices.filter { item in
-            let text = "\(item.title) \(item.detail) \(item.cli)"
+            let text = "\(item.title) \(item.detail) \(item.cli ?? "")"
             return words.allSatisfy { text.localizedStandardContains($0) }
         }
     }
@@ -29,8 +29,8 @@ extension LmuxController {
         recentPane = pane
     }
 
-    func terminalChoices() -> [TerminalChoice] {
-        var choices: [TerminalChoice] = []
+    func terminalChoices() -> [SwitcherChoice] {
+        var choices: [SwitcherChoice] = []
         for ws in model.workspaces {
             let project = model.project(ws.projectID)?.name ?? "Ungrouped"
             let title = ws.title
@@ -65,7 +65,7 @@ extension LmuxController {
 
     @objc func menuSwitchTerminal(_ sender: Any?) {
         guard window.attachedSheet == nil else { return }
-        let panel = TerminalSwitcher(terminalChoices(), width: min(560, window.frame.width - 32))
+        let panel = SearchSwitcher(terminalChoices(), width: min(560, window.frame.width - 32))
         window.beginSheet(panel) { [weak self, panel] result in
             if result == .OK, let id = panel.selection { self?.jumpToTerminal(id) }
         }
@@ -73,30 +73,33 @@ extension LmuxController {
     }
 }
 
-final class TerminalSwitcher: NSPanel, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+final class SearchSwitcher: NSPanel, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     let search = NSSearchField()
     private let table = NSTableView()
     private let empty = NSTextField(labelWithString: "No matching terminals")
-    private let choices: [TerminalChoice]
-    private var rows: [TerminalChoice]
+    private let choices: [SwitcherChoice]
+    private var rows: [SwitcherChoice]
     var selection: String? { rows.indices.contains(table.selectedRow) ? rows[table.selectedRow].id : nil }
 
-    init(_ choices: [TerminalChoice], width: CGFloat) {
+    init(_ choices: [SwitcherChoice], width: CGFloat, projects: Bool = false) {
         self.choices = choices
         rows = choices
         let h = CGFloat(max(1, min(8, choices.count))) * 46
         super.init(contentRect: NSRect(x: 0, y: 0, width: width, height: h + 86),
                    styleMask: [.titled], backing: .buffered, defer: false)
-        title = "Switch Terminal"
+        title = projects ? "Open Project in New Window" : "Switch Terminal"
+        if projects {
+            empty.stringValue = choices.isEmpty ? "No saved projects. Choose Projects → New Project… to get started." : "No matching projects"
+        }
         search.frame = NSRect(x: 12, y: h + 46, width: width - 24, height: 28)
-        search.placeholderString = "Project, agent, title or number"
-        search.setAccessibilityLabel("Find a terminal")
+        search.placeholderString = projects ? "Project name or path" : "Project, agent, title or number"
+        search.setAccessibilityLabel(projects ? "Find a project" : "Find a terminal")
         search.delegate = self
         contentView?.addSubview(search)
         let scroll = NSScrollView(frame: NSRect(x: 8, y: 36, width: width - 16, height: h))
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        let col = NSTableColumn(identifier: .init("Terminal"))
+        let col = NSTableColumn(identifier: .init(projects ? "Project" : "Terminal"))
         col.width = scroll.contentSize.width
         table.addTableColumn(col)
         table.headerView = nil
@@ -111,7 +114,7 @@ final class TerminalSwitcher: NSPanel, NSSearchFieldDelegate, NSTableViewDataSou
         contentView?.addSubview(scroll)
         empty.frame = NSRect(x: 20, y: h + 4, width: width - 40, height: 22)
         contentView?.addSubview(empty)
-        let hint = NSTextField(labelWithString: "↑ ↓  Select       Return  Switch       Esc  Cancel")
+        let hint = NSTextField(labelWithString: projects ? "↑ ↓  Select       Return  Open       Esc  Cancel" : "↑ ↓  Select       Return  Switch       Esc  Cancel")
         hint.font = .systemFont(ofSize: 12)
         hint.textColor = .secondaryLabelColor
         hint.frame = NSRect(x: 16, y: 8, width: width - 32, height: 18)
@@ -122,7 +125,7 @@ final class TerminalSwitcher: NSPanel, NSSearchFieldDelegate, NSTableViewDataSou
     func controlTextDidChange(_ obj: Notification) { reload() }
 
     private func reload() {
-        rows = TerminalChoice.matches(choices, query: search.stringValue)
+        rows = SwitcherChoice.matches(choices, query: search.stringValue)
         table.reloadData()
         empty.isHidden = !rows.isEmpty
         selectRow(0)
@@ -158,7 +161,11 @@ final class TerminalSwitcher: NSPanel, NSSearchFieldDelegate, NSTableViewDataSou
         let item = rows[row]
         return NSHostingView(rootView: HStack(spacing: 10) {
             Text("\(item.number)").monospacedDigit().foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
-            AgentLogo(cli: item.cli)
+            if let cli = item.cli {
+                AgentLogo(cli: cli)
+            } else {
+                Image(systemName: "folder").foregroundStyle(.secondary)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).fontWeight(.medium)
                 Text(item.detail).font(.caption).foregroundStyle(.secondary)

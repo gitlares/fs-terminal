@@ -82,8 +82,13 @@ extension LmuxController {
         file.addItem(.separator())
         add(file, "New Project…", #selector(menuNewProject(_:)), fallback: ("n", [.command, .shift]), id: "newProject")
         if projectWindows != nil {
-            add(file, "Open Project in New Window…", #selector(menuNewProject(_:)), fallback: ("o", .command))
-            add(file, "Switch Project…", #selector(showProjectPicker(_:)), fallback: ("o", [.command, .shift]))
+            add(file, "Open Project in New Window…", #selector(menuOpenProject(_:)), fallback: ("o", .command))
+            let projects = projectPicker()
+            file.addItem(withTitle: projects.title, action: nil, keyEquivalent: "").submenu = projects
+            // AppKit submenu parents don't dispatch keyboard shortcuts.
+            let shortcut = add(file, "Switch Project…", #selector(showProjectPicker(_:)), fallback: ("o", [.command, .shift]))
+            shortcut.isHidden = true
+            shortcut.allowsKeyEquivalentWhenHidden = true
         }
         fileItem.submenu = file
         main.addItem(fileItem)

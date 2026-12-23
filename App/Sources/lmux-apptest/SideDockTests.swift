@@ -105,7 +105,7 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
         r.check("⌘P is wired to Switch Terminal", item?.keyEquivalent == "p" &&
                 item?.keyEquivalentModifierMask == .command && item?.target === c)
         do {
-            let sheet = TerminalSwitcher(choices, width: 480)
+            let sheet = SearchSwitcher(choices, width: 480)
             r.check("switcher preselects the previous terminal", sheet.selection == a.panes[0].id)
             func key(_ code: UInt16) {
                 guard let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
@@ -123,9 +123,9 @@ func checkSideDock(_ c: LmuxController, _ r: Report, _ original: Workspace) asyn
             c.focus(b.panes[0])
         }
         let many = (1...100).map {
-            TerminalChoice(id: String($0), number: $0, cli: "codex", title: "Sesión " + String($0), detail: "Nuboo")
+            SwitcherChoice(id: String($0), number: $0, cli: "codex", title: "Sesión " + String($0), detail: "Nuboo")
         }
-        let picker = TerminalSwitcher(many, width: 480)
+        let picker = SearchSwitcher(many, width: 480)
         picker.search.stringValue = "100"
         picker.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
         r.check("direct choice 100", picker.selection == "100")

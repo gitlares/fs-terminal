@@ -19,10 +19,25 @@ func runProjectWindows(restore: Bool) -> Int32 {
     if restore {
         guard windows.all.count == 1, c.model.projects.first?.path == b.standardizedFileURL.path,
               c.model.workspaces.count == 1, windows.parked.workspaces.count == 2 else { return 1 }
-        guard let item = c.projectPicker().items.first(where: { ($0.representedObject as? String) == a.standardizedFileURL.path }) else {
+        c.buildMainMenu()
+        guard let menu = NSApp.mainMenu?.items.compactMap({ $0.submenu }).first(where: { $0.title == "Projects" }),
+              let open = menu.item(withTitle: "Open Project in New Window…"),
+              open.action == #selector(LmuxController.menuOpenProject(_:)), open.keyEquivalent == "o",
+              let submenu = menu.item(withTitle: "Switch Project")?.submenu,
+              submenu.items.compactMap({ $0.representedObject as? String }) == [a, b].map({ $0.standardizedFileURL.path }),
+              let item = submenu.items.first, item.state == .off, submenu.items[1].state == .on else {
             print("FAIL saved project missing from selector")
             return 1
         }
+        let panel = c.projectPanel()
+        guard panel.selection == a.standardizedFileURL.path else { return 1 }
+        panel.search.stringValue = "/beta"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        guard panel.selection == b.standardizedFileURL.path else { return 1 }
+        panel.search.stringValue = "missing-project"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        guard panel.selection == nil else { return 1 }
+        print("PASS project submenu, active checkmark, search and empty selection")
         c.openRecentProject(item)
         let other = windows.active
         guard other !== c, windows.all.count == 2 else { return 1 }

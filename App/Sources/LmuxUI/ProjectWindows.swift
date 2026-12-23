@@ -79,6 +79,12 @@ final class ProjectWindows {
         return target
     }
 
+    var projectEntries: [(name: String, path: String)] {
+        let projects = all.flatMap { $0.model.projects.map { ($0.name, $0.path) } }
+            + parked.projects.map { ($0.name, $0.path) }
+        return projects.sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
+    }
+
     func recover(_ id: String, into controller: LmuxController) {
         guard let project = controller.model.projects.first,
               let i = parked.workspaces.firstIndex(where: { $0.id == id && $0.projectID == nil }) else { return }
@@ -141,6 +147,23 @@ extension LmuxController {
         if alert.runModal() == .alertFirstButtonReturn { projectWindows?.recover(id, into: self) }
     }
 
+    func projectPanel() -> SearchSwitcher {
+        let choices = (projectWindows?.projectEntries ?? []).enumerated().map { index, project in
+            SwitcherChoice(id: project.path, number: index + 1, cli: nil, title: project.name,
+                           detail: abbreviateHome(project.path))
+        }
+        return SearchSwitcher(choices, width: min(560, window.frame.width - 32), projects: true)
+    }
+
+    @objc func menuOpenProject(_ sender: Any?) {
+        guard window.attachedSheet == nil else { return }
+        let panel = projectPanel()
+        window.beginSheet(panel) { [weak self, panel] result in
+            if result == .OK, let path = panel.selection { self?.projectWindows?.open(path) }
+        }
+        panel.makeFirstResponder(panel.search)
+    }
+
     @objc func showProjectPicker(_ sender: Any?) {
         let menu = projectPicker()
         let point = window.convertPoint(toScreen: NSPoint(x: 18, y: window.frame.height - 64))
@@ -150,8 +173,7 @@ extension LmuxController {
     func projectPicker() -> NSMenu {
         let recent = NSMenu(title: "Switch Project")
         guard let windows = projectWindows else { return recent }
-        let entries = windows.all.flatMap { $0.model.projects.map { ($0.name, $0.path) } }
-            + windows.parked.projects.map { ($0.name, $0.path) }
+        let entries = windows.projectEntries
         for (name, path) in entries {
             let item = recent.addItem(withTitle: name + " — " + abbreviateHome(path),
                                       action: #selector(openRecentProject(_:)), keyEquivalent: "")
