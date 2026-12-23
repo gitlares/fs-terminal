@@ -3,6 +3,12 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.30 — 2026-12-22
+
+- Press **⌘O** to search all saved projects by name or path. Use the arrow keys and Return to open a project, or click its row.
+- **Projects → Switch Project** lists every project alphabetically and marks the current one. Choosing an open project brings its window forward.
+- To choose a folder for a new project, use **Projects → New Project…** (**⇧⌘N**).
+
 ## 0.1.0-beta.29 — 2026-12-22
 
 - Open **Projects** in the sidebar or press **⇧⌘O** to choose a project. An open project comes to the front. A different project opens in its own window.

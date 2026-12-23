@@ -37,7 +37,7 @@
 
 ## Get started
 
-[Download FS Terminal 0.1.0-beta.29 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.29/FS-Terminal-0.1.0-beta.29.dmg) · macOS 14 or later
+[Download FS Terminal 0.1.0-beta.30 for Apple silicon](https://github.com/gitlares/fs-terminal/releases/download/v0.1.0-beta.30/FS-Terminal-0.1.0-beta.30.dmg) · macOS 14 or later
 
 1. Open the DMG and drag **FS Terminal** to Applications. This beta is signed with Developer ID
    and is not notarized. If macOS blocks the first launch, verify the download before choosing
@@ -55,7 +55,8 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 | Action | Default shortcut or menu |
 |---|---|
 | Switch projects | `⇧⌘O` or **Projects** in the sidebar |
-| Open another folder | `⌘O` |
+| Find a saved project by name or path | `⌘O` |
+| Choose a folder for a new project | `⇧⌘N` |
 | Start a terminal | `⌘N` or `fsterm new-terminal` |
 | Switch to an open terminal | `⌘P` |
 | Cycle through terminals in this project | `⌥Tab` / `⇧⌥Tab` |
@@ -70,7 +71,9 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 ### Projects
 
 Each project has its own window. FS Terminal reopens the last project you used.
-Choose **Projects** in the sidebar to open another project or bring its window forward.
+Press **⌘O** to find a saved project by name or path. **Projects → Switch Project**
+lists all projects alphabetically and marks the current one. Selecting an open project
+brings its window forward. You can also switch from **Projects** in the sidebar.
 To recover a terminal saved without a project in an earlier version, open the destination
 project and choose **Restore Ungrouped Terminal** in the sidebar’s **Projects** menu.
 
