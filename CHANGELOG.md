@@ -3,6 +3,13 @@
 Every FS Terminal release, newest first. Updates install from **FS Terminal → Check for
 Updates…**; downloads are on the [releases page](https://github.com/gitlares/fs-terminal/releases).
 
+## 0.1.0-beta.31 — 2026-12-29
+
+- Press **⌘N** to start a separate terminal in your project. **⌘T** no longer opens a terminal tab. Split panes and browser tabs still work as before.
+- When you reopen a project, each hidden terminal tab becomes a separate terminal. The visible pane stays in its original split.
+- **Fork Session** opens the fork in a separate terminal. Existing scripts that use `new-tab` also get a separate terminal.
+- FS Terminal now waits until drawing finishes to read the cursor, reducing the risk of a freeze during rapid updates.
+
 ## 0.1.0-beta.30 — 2026-12-22
 
 - Press **⌘O** to search all saved projects by name or path. Use the arrow keys and Return to open a project, or click its row.
