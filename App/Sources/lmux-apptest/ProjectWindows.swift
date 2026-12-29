@@ -3,7 +3,7 @@ import LmuxTerminal
 @testable import LmuxUI
 
 @MainActor
-func runProjectWindows(restore: Bool) -> Int32 {
+func runProjectWindows(restore: Bool) async -> Int32 {
     guard let runtime = GhosttyRuntime() else { return 2 }
     let c = LmuxController(runtime: runtime, headless: true)
     let root = c.paths.stateDir
@@ -50,7 +50,39 @@ func runProjectWindows(restore: Bool) -> Int32 {
     } else {
         guard c.needsProject, c.model.workspaces.isEmpty, !c.root.content.subviews.isEmpty else { return 1 }
         let first = windows.open(a.path)
-        let ws = first.newWorkspace()
+        first.buildMainMenu()
+        first.focusCurrent()
+        guard let original = first.model.selected, let pane = original.focusedPane,
+              pane.view.tabStrip == nil, first.newTab(pane) == nil,
+              let menus = NSApp.mainMenu?.items.compactMap({ $0.submenu }),
+              !menus.flatMap({ $0.items }).contains(where: { $0.title == "New Tab" || $0.title == "Next Tab" })
+        else { print("FAIL terminal tab controls"); return 1 }
+        await cmd("t", window: first.window)
+        guard first.model.workspaces.count == 1, original.panes.count == 1,
+              original.focusedPane === pane else { print("FAIL ⌘T"); return 1 }
+        await cmd("n", window: first.window)
+        guard let ws = first.model.selected, ws !== original, first.model.workspaces.count == 2,
+              ws.panes.count == 1 else { print("FAIL ⌘N"); return 1 }
+        print("PASS ⌘T leaves the terminal alone and ⌘N opens a separate terminal")
+
+        var saved = first.snapshotLayout().workspaces[0]
+        guard let shown = saved.root.pane else { return 1 }
+        var hidden = shown
+        hidden.id = "old-tab"
+        hidden.pinned = true
+        hidden.title = "Review"
+        var sibling = shown
+        sibling.id = "split"
+        saved.root = .init(axis: .horizontal, ratio: 0.4, children: [
+            .init(pane: shown, tabs: [hidden, shown], selectedTab: 1), .init(pane: sibling)
+        ])
+        let rows = saved.separatingTerminalTabs()
+        guard rows.count == 2, rows[0].root.children?.first?.pane == shown,
+              rows[0].root.children?.last?.pane == sibling, rows[0].root.ratio == 0.4,
+              rows[1].root.pane?.id == hidden.id, rows[1].root.pane?.pinned == nil,
+              rows[1].projectID == saved.projectID, rows[1].customTitle == "Review",
+              rows.flatMap({ $0.separatingTerminalTabs() }) == rows else { print("FAIL migration"); return 1 }
+        print("PASS old tabs become independent terminals, splits preserved")
         ws.customTitle = "selected"
         let other = windows.open(b.path)
         let choices = other.projectPicker().items.filter { $0.representedObject is String }

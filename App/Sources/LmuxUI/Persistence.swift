@@ -137,6 +137,32 @@ public struct LayoutFile: Codable, Equatable {
     }
 }
 
+extension LayoutFile.WorkspaceState {
+    /// Keep the selected pane in each split. Give hidden tabs their own rows,
+    /// preserving their pane IDs, shell state and agent sessions.
+    func separatingTerminalTabs() -> [Self] {
+        var original = self
+        var extra: [Self] = []
+        func visit(_ node: inout LayoutFile.NodeState) {
+            if let shown = node.pane {
+                for var pane in node.leafPanes where pane.id != shown.id {
+                    pane.pinned = nil
+                    extra.append(Self(id: UUID().uuidString, customTitle: pane.title, accent: accent,
+                                      focusedPane: pane.id, root: .init(pane: pane), projectID: projectID))
+                }
+                node.pane?.pinned = nil
+                node.tabs = nil
+                node.selectedTab = nil
+            } else if var children = node.children {
+                for i in children.indices { visit(&children[i]) }
+                node.children = children
+            }
+        }
+        visit(&original.root)
+        return [original] + extra
+    }
+}
+
 extension LmuxController {
     static let saveDelay: TimeInterval = 1.0
 
@@ -309,7 +335,8 @@ extension LmuxController {
 
         var dropped = false
         defer { if dropped { keepAside() } }
-        for w in file.workspaces {
+        let workspaces = projectWindows == nil ? file.workspaces : file.workspaces.flatMap { $0.separatingTerminalTabs() }
+        for w in workspaces {
             // Checked whole first: a split that fails half way would leave its first pane's shell
             // running unseen.
             let deferred = settings.projectSleepMinutes > 0 && model.project(w.projectID)?.expanded == false

@@ -2,7 +2,6 @@
 // which is on PATH inside lmux panes).
 //
 //   lmux new-terminal [--cwd DIR] [--cmd CMD] [--background]   (--background: not selected, the view stays)
-//   lmux new-tab [--pane ID] [--cmd CMD] [--background]   (a tab in that pane; default: this one, else the focused one)
 //   lmux send [--pane ID] TEXT      ("\n" in TEXT presses Return; default pane: $LMUX_PANE_ID)
 //   lmux notify [--title T] TEXT    (attributed to $LMUX_PANE_ID when run inside a pane)
 //   lmux list [--json]              terminals and panes: ids, titles, cwd, agent state
@@ -19,7 +18,6 @@ let env = ProcessInfo.processInfo.environment
 func usage() -> Never {
     FileHandle.standardError.write(Data("""
     usage: fsterm new-terminal [--cwd DIR] [--cmd CMD] [--background]
-           fsterm new-tab [--pane ID] [--cmd CMD] [--background]
            fsterm send [--pane ID|NAME] TEXT
            fsterm notify [--title TITLE] TEXT
            fsterm list [--json]

@@ -60,7 +60,7 @@ Already installed? Choose **FS Terminal → Check for Updates…**.
 | Start a terminal | `⌘N` or `fsterm new-terminal` |
 | Switch to an open terminal | `⌘P` |
 | Cycle through terminals in this project | `⌥Tab` / `⇧⌥Tab` |
-| Open a tab or split right / down | `⌘T` · `⌘D` / `⇧⌘D` |
+| Split right / down | `⌘D` / `⇧⌘D` |
 | Search closed sessions | `⇧⌘H` |
 | Toggle the project browser | `⇧⌘B` |
 | Check tokens and account limits | **View → Project Usage** |

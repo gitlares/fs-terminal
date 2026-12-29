@@ -52,8 +52,10 @@ open class SurfaceView: NSView, NSTextInputClient {
 
     /// lmux: a frame landed on the layer. libghostty's renderer only draws when something on
     /// screen changed, so this is the "screen changed" signal it has no callback for.
+    /// Delivered on the next main-queue turn, coalescing redraws.
     public var onFrame: (() -> Void)?
     private var frameObservation: NSKeyValueObservation?
+    private var framePending = false
 
     /// lmux: the link under the pointer (libghostty's MOUSE_OVER_LINK: a URL with ⌘ held, an
     /// OSC 8 hyperlink), nil when none.
@@ -197,13 +199,26 @@ open class SurfaceView: NSView, NSTextInputClient {
                 // lmux: a frame that was in flight when the pane left the window lands after
                 // `setOcclusion` cleared the layer: let go of it too (that calls back here).
                 if !self.occlusionVisible, !self.keepsHiddenFrame, layer.contents != nil { layer.contents = nil; return }
-                self.onFrame?()
+                self.enqueueFrame()
             }
         }
         terminalBackground = GhosttyRuntime.from(app)?.background
         updateTrackingAreas()
         registerForDraggedTypes(Array(Self.dropTypes))
         sizeDidChange(bounds.size)
+    }
+
+    private func enqueueFrame() {
+        // KVO runs inside Core Animation's display transaction. Reading the cursor
+        // here can wait on Ghostty while its renderer waits for the display lock.
+        guard !framePending, onFrame != nil, let observation = frameObservation else { return }
+        framePending = true
+        DispatchQueue.main.async { [weak self, weak observation] in
+            // Closing and waking a pane reuses this view with a new renderer.
+            guard let self, let observation, self.frameObservation === observation else { return }
+            self.framePending = false
+            self.onFrame?()
+        }
     }
 
     // MARK: - Drag & drop (R18)
@@ -268,6 +283,7 @@ open class SurfaceView: NSView, NSTextInputClient {
     public func close() {
         if let eventMonitor { NSEvent.removeMonitor(eventMonitor); self.eventMonitor = nil }
         frameObservation = nil
+        framePending = false
         pendingTitle = nil
         // lmux: drain the app mailbox first. A pane that just got a lot of output can have its IO
         // thread blocked pushing to a full mailbox (only the main thread empties it), and the free

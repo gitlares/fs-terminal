@@ -312,6 +312,26 @@ func runStatusExtras() async -> Int32 {
     r.check("output (Claude's spinner retitling the pane) clears it", cleared && line2(Q)?.text == "Bash · make test")
     // Drawn frames aren't output: a cursor blink, focus or scrolling never hide the hint.
     r.check("(setup) Q is hidden (not the selected workspace)", c.model.selected !== Q)
+    // A frame observer may read Ghostty's cursor. It must never run inside the
+    // layer's synchronous KVO notification, even during a burst of redraws.
+    if let layer = q.surface.layer {
+        let original = q.surface.onFrame
+        var frames = 0
+        q.surface.onFrame = { frames += 1 }
+        func notifyFrame() {
+            layer.willChangeValue(forKey: "contents")
+            layer.didChangeValue(forKey: "contents")
+        }
+        for _ in 0..<5 { notifyFrame() }
+        r.check("no terminal reads inside layer notification", frames == 0)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        r.check("frame burst delivered once after drawing", frames == 1, "\(frames)")
+        q.surface.onFrame = original
+    } else {
+        r.check("terminal has a layer for frame notifications", false)
+    }
     await advance(11)
     r.check("quiet 11 minutes again: the hint", q.quietMinutes == 11, "\(q.quietMinutes ?? -1)")
     for _ in 0..<5 { q.surface.onFrame?() }

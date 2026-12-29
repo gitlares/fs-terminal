@@ -70,7 +70,6 @@ public final class SettingsModel {
     /// The gallery shows the light or the dark themes.
     public var galleryDark = true
     public var sidebarMatch = false
-    public var tabBarWithOneTab = true
     public var fontFamily = LmuxConfig.defaultFontFamily
     public var fallbacks: [String] = []
     public var fontSize: Double = 13
@@ -114,7 +113,6 @@ public final class SettingsModel {
         darkTheme = t.dark
         galleryDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         sidebarMatch = c.settings.sidebarMatchesTerminal
-        tabBarWithOneTab = c.settings.tabBarWithOneTab
         let chain = LmuxConfig.fontFamilyChain()
         fontFamily = chain.first ?? (c.runtime.fontProfile == .korean ? LmuxConfig.defaultFontFamily : LmuxFonts.embedded)
         fallbacks = Array(chain.dropFirst())
@@ -167,7 +165,6 @@ public final class SettingsModel {
     }
 
     func setSidebarMatch(_ on: Bool) { sidebarMatch = on; controller?.setSidebarMatchesTerminal(on) }
-    func setTabBarWithOneTab(_ on: Bool) { tabBarWithOneTab = on; controller?.setTabBarWithOneTab(on) }
 
     func chooseFont(_ family: String) {
         fontFamily = family
@@ -370,7 +367,6 @@ struct AppearanceTab: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Sidebar matches the terminal background", isOn: Binding(get: { model.sidebarMatch }, set: { model.setSidebarMatch($0) }))
-                Toggle("Tab bar on panes with one tab", isOn: Binding(get: { model.tabBarWithOneTab }, set: { model.setTabBarWithOneTab($0) }))
             }
             Section {
                 Picker("Theme for", selection: $model.galleryDark) {

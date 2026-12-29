@@ -349,6 +349,11 @@ extension LmuxController {
                 return ["ok": false, "error": "No matching terminal in this project."]
             }
             guard !target.sleeping else { return ["ok": false, "error": "Reopen this project first."] }
+            // Older clients can still request a session, always in its own terminal.
+            if projectWindows != nil {
+                let ws = newWorkspace(cwd: target.cwd, command: command, select: req["background"] as? Bool != true, source: target)
+                return ["ok": true, "workspace": ws.id, "pane": ws.focusedPane?.id ?? ""]
+            }
             guard let tab = newTab(target, command: command, select: req["background"] as? Bool != true) else {
                 return ["ok": false, "error": "no such pane: \(target.id)"]
             }

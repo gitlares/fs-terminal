@@ -23,7 +23,7 @@ extension LmuxController {
     /// where a split would (`LmuxConfig.splitInherits`). `select: false` opens it behind.
     @discardableResult
     public func newTab(_ pane: Pane, after: Pane? = nil, command: String? = nil, program: String? = nil, select: Bool = true) -> Pane? {
-        guard let ws = pane.workspace, let leaf = ws.root.find(pane) else { return nil }
+        guard projectWindows == nil, let ws = pane.workspace, let leaf = ws.root.find(pane) else { return nil }
         let from = after ?? leaf.shownTab ?? pane
         let cwd = (LmuxConfig.splitInherits() ? from.cwd : nil) ?? LmuxConfig.workingDirectory()
         let tab = makePane(cwd: cwd, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" }, command: program)
@@ -41,11 +41,17 @@ extension LmuxController {
         return String(resume.dropLast()) + " --fork-session\n"
     }
 
-    /// Fork Session: a new tab right after `pane`, in its directory and with its session's env,
+    /// Fork into an independent terminal in project windows, preserving the session's env,
     /// running a fork of its conversation. `pane` itself is left as it is.
     @discardableResult
     public func forkSession(_ pane: Pane) -> Pane? {
         guard let command = Self.forkCommand(pane), let ws = pane.workspace, let leaf = ws.root.find(pane) else { return nil }
+        if projectWindows != nil {
+            let fork = newWorkspace(cwd: pane.cwd, command: command, source: pane, extraEnvironment: pane.resumeEnvironment)
+            // Never replay --fork-session on restore.
+            fork.focusedPane?.launchCommand = nil
+            return fork.focusedPane
+        }
         let tab = makePane(cwd: pane.cwd, initialInput: command, extraEnvironment: pane.resumeEnvironment)
         insert(tab, into: leaf, at: (leaf.tabs.firstIndex { $0 === pane } ?? leaf.tabs.count - 1) + 1, ws, select: true)
         return tab

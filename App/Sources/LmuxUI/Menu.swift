@@ -69,15 +69,21 @@ extension LmuxController {
         let fileItem = NSMenuItem()
         let file = NSMenu(title: "Projects")
         add(file, "New Terminal", #selector(menuNewWorkspace(_:)), ghostty: "new_window", fallback: ("n", .command))
-        add(file, "New Tab", #selector(menuNewTab(_:)), ghostty: "new_tab", fallback: ("t", .command))
+        if projectWindows == nil {
+            add(file, "New Tab", #selector(menuNewTab(_:)), ghostty: "new_tab", fallback: ("t", .command))
+        }
         add(file, "Split Right", #selector(menuSplitRight(_:)), ghostty: "new_split:right", fallback: ("d", .command))
         add(file, "Split Down", #selector(menuSplitDown(_:)), ghostty: "new_split:down", fallback: ("d", [.command, .shift]))
         add(file, "Fork Session", #selector(menuForkSession(_:)))
         file.addItem(.separator())
         closePaneMenuItem = add(file, "Close Pane", #selector(menuClosePane(_:)), ghostty: "close_surface", fallback: ("w", .command))
-        add(file, "Close Other Tabs", #selector(menuCloseOtherTabs(_:)), fallback: ("t", [.command, .option]), id: "closeOtherTabs")
+        if projectWindows == nil {
+            add(file, "Close Other Tabs", #selector(menuCloseOtherTabs(_:)), fallback: ("t", [.command, .option]), id: "closeOtherTabs")
+        }
         add(file, "Close Terminal", #selector(menuCloseWorkspace(_:)), ghostty: "close_window", fallback: ("w", [.command, .shift]))
-        add(file, "Rename Tab…", #selector(menuRenameTab(_:)), fallback: ("r", .command), id: "renameTab")
+        if projectWindows == nil {
+            add(file, "Rename Tab…", #selector(menuRenameTab(_:)), fallback: ("r", .command), id: "renameTab")
+        }
         add(file, "Rename Terminal…", #selector(menuRename(_:)), id: "renameWorkspace")
         file.addItem(.separator())
         add(file, "New Project…", #selector(menuNewProject(_:)), fallback: ("n", [.command, .shift]), id: "newProject")
@@ -158,18 +164,22 @@ extension LmuxController {
         add(win, "Switch Terminal…", #selector(menuSwitchTerminal(_:)), fallback: ("p", .command), id: "switchTerminal")
         add(win, "Next Pane", #selector(menuNextPane(_:)), ghostty: "goto_split:next", fallback: ("]", .command))
         add(win, "Previous Pane", #selector(menuPreviousPane(_:)), ghostty: "goto_split:previous", fallback: ("[", .command))
-        add(win, "Next Tab", #selector(menuNextTab(_:)), ghostty: "next_tab", fallback: ("]", [.command, .shift]))
-        add(win, "Previous Tab", #selector(menuPreviousTab(_:)), ghostty: "previous_tab", fallback: ("[", [.command, .shift]))
-        add(win, "Move Tab Right", #selector(menuMoveTabRight(_:)), fallback: ("]", [.command, .shift, .option]), id: "moveTabRight")
-        add(win, "Move Tab Left", #selector(menuMoveTabLeft(_:)), fallback: ("[", [.command, .shift, .option]), id: "moveTabLeft")
+        if projectWindows == nil {
+            add(win, "Next Tab", #selector(menuNextTab(_:)), ghostty: "next_tab", fallback: ("]", [.command, .shift]))
+            add(win, "Previous Tab", #selector(menuPreviousTab(_:)), ghostty: "previous_tab", fallback: ("[", [.command, .shift]))
+            add(win, "Move Tab Right", #selector(menuMoveTabRight(_:)), fallback: ("]", [.command, .shift, .option]), id: "moveTabRight")
+            add(win, "Move Tab Left", #selector(menuMoveTabLeft(_:)), fallback: ("[", [.command, .shift, .option]), id: "moveTabLeft")
+        }
         add(win, "Next Terminal", #selector(menuNextWorkspace(_:)), fallback: ("\t", .option), id: "nextWorkspace")
         add(win, "Previous Terminal", #selector(menuPreviousWorkspace(_:)), fallback: ("\t", [.option, .shift]), id: "previousWorkspace")
         win.addItem(.separator())
-        for i in 1...9 {
-            let item = add(win, i == 9 ? "Select Last Tab" : "Select Tab \(i)", #selector(menuSelectTab(_:)), fallback: ("\(i)", .control))
-            item.tag = i
+        if projectWindows == nil {
+            for i in 1...9 {
+                let item = add(win, i == 9 ? "Select Last Tab" : "Select Tab \(i)", #selector(menuSelectTab(_:)), fallback: ("\(i)", .control))
+                item.tag = i
+            }
+            win.addItem(.separator())
         }
-        win.addItem(.separator())
         for i in 1...9 {
             let action = i == 9 ? "last_tab" : "goto_tab:\(i)"
             let item = add(win, i == 9 ? "Select Last Terminal" : "Select Terminal \(i)",

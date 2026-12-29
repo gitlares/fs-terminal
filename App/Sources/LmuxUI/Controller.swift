@@ -249,7 +249,7 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             ownedWindows = ProjectWindows(self)
             projectWindows = ownedWindows
         }
-        SplitNode.stripWithOneTab = settings.tabBarWithOneTab
+        SplitNode.stripWithOneTab = projectWindows == nil && settings.tabBarWithOneTab
         model.mosaic = defaults.object(forKey: "mosaicView") as? Bool ?? true
         model.onPaneAgentChange = { [weak self] p in self?.mosaicAgentChanged(p) }
         loadMosaicSizes()
@@ -776,14 +776,14 @@ public final class LmuxController: NSObject, NSWindowDelegate {
     @discardableResult
     public func newWorkspace(cwd: String? = nil, command: String? = nil, select: Bool = true,
                              program: String? = nil, project: Project? = nil, relaunch: String? = nil,
-                             source: Pane? = nil) -> Workspace {
+                             source: Pane? = nil, extraEnvironment: [String: String] = [:]) -> Workspace {
         let origin = source?.workspace ?? model.selected
         let proj = projectWindows != nil ? model.projects.first : project ?? cwd.flatMap { self.project(containing: $0) }
             ?? (cwd == nil ? model.project(origin?.projectID) : nil)
         let dir = cwd ?? proj?.path ?? (LmuxConfig.newWorkspaceInherits() ? (source ?? origin?.focusedPane)?.cwd : nil)
             ?? LmuxConfig.workingDirectory()
         let pane = makePane(cwd: dir, initialInput: command.map { $0.hasSuffix("\n") ? $0 : $0 + "\n" },
-                            command: program)
+                            command: program, extraEnvironment: extraEnvironment)
         pane.startedPlain = command == nil && program == nil
         pane.launchCommand = (relaunch ?? command).flatMap(Self.replayableLaunch)
         if command != nil { pane.lastSentAt = Date() }
@@ -1448,7 +1448,8 @@ public final class LmuxController: NSObject, NSWindowDelegate {
             onMain { self.toggleSplitZoom(ws) }
             return true
         case GHOSTTY_ACTION_NEW_TAB:
-            // ⌘T: a new tab in the pane (Ghostty's tabs are lmux's pane tabs; its windows, workspaces).
+            // Consume Ghostty's binding even when the terminal has keyboard focus.
+            if projectWindows != nil { return true }
             guard let pane = pane ?? model.selected?.focusedPane else { return false }
             onMain { self.newTab(pane) }
             return true

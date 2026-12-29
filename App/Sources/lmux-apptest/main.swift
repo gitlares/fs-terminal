@@ -72,7 +72,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             let args = CommandLine.arguments
             let code: Int32
             if args.contains("--project-windows") {
-                code = runProjectWindows(restore: args.contains("--restore"))
+                code = await runProjectWindows(restore: args.contains("--restore"))
             } else if args.contains("--real-window") {
                 code = await runRealWindow()
             } else if args.contains("--regressions") {
